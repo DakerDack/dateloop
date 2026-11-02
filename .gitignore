@@ -243,3 +243,6 @@ models/artifacts/
 outputs/
 runs/
 checkpoints/
+
+# Local temporary files
+tmp/
