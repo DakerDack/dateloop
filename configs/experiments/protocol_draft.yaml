@@ -1,0 +1,46 @@
+project: DateLoop
+protocol_version: "0.1"
+status: draft
+
+task:
+  domain: packaging_date_recognition
+  detector: yolov8n
+  recognizer: PP-OCRv5_mobile_rec
+
+dataset:
+  dataset_version: null
+  manifest_path: null
+  locked_test_manifest: null
+  split_strategy: grouped_no_leakage
+
+training:
+  seed: 42
+  device: gpu
+  yolo_imgsz: 640
+  yolo_epochs: null
+  ocr_epochs: null
+
+evolution:
+  baseline: V0
+  rounds: [V1, V2, V3]
+  annotation_budget_per_round: null
+  strategies:
+    - random
+    - feedback_uncertainty_diversity
+
+evaluation:
+  detection:
+    - map50
+    - map50_95
+  recognition:
+    - exact_match
+    - cer
+  deployment:
+    - latency_ms
+    - model_size_mb
+
+reproducibility:
+  require_dataset_hash: true
+  require_config_hash: true
+  require_git_commit: true
+  require_model_hash: true
