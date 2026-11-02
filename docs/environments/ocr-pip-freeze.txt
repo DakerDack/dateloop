@@ -27,6 +27,7 @@ httpx2==2.16.0
 huggingface_hub==2.4.0
 idna==3.20
 imagesize==2.0.1
+iniconfig==2.3.1
 modelscope==1.40.2
 modelscope-hub==0.6.1
 multidict==7.2.1
@@ -55,6 +56,7 @@ paddlepaddle-gpu==3.2.0
 paddlex==3.7.2
 pandas==3.1.0
 pillow==12.1.0
+pluggy==1.7.0
 prettytable==3.18.0
 propcache==0.5.4
 protobuf==6.33.4
@@ -65,7 +67,9 @@ pycparser==3.12
 pycryptodome==4.2.0
 pydantic==2.14.2
 pydantic_core==2.50.2
+Pygments==2.21.0
 pypdfium2==5.14.0
+pytest==9.2.0
 python-bidi==0.6.12
 python-dateutil==4.0.0
 PyYAML==6.0.2
