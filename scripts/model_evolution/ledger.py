@@ -5,6 +5,7 @@
 """
 
 import argparse
+import hmac
 import json
 import math
 import re
@@ -128,6 +129,48 @@ def validate_entry(entry):
     return entry
 
 
+
+EVIDENCE_TO_LEDGER = {
+    "dataset_manifest": "dataset_manifest_sha256",
+    "train_config": "train_config_sha256",
+    "model": "model_sha256",
+    "source_run_metadata": "source_run_metadata_sha256",
+}
+
+
+def verify_entry_evidence(entry, evidence, root):
+    """核验文件本身，并核对账本和证据清单中的哈希。"""
+    validate_entry(entry)
+
+    if __package__:
+        from .verify_artifacts import verify_evidence
+    else:
+        from verify_artifacts import verify_evidence
+
+    actual_hashes = verify_evidence(evidence, root)
+
+    for role, ledger_field in EVIDENCE_TO_LEDGER.items():
+        expected = entry[ledger_field].lower()
+        actual = actual_hashes[role].lower()
+
+        if not hmac.compare_digest(expected, actual):
+            raise ValueError(
+                f"账本哈希与文件证据不一致: {role}"
+            )
+
+    return actual_hashes
+
+
+def register_verified_entry(entry, evidence, registry, root):
+    """仅在证据核验通过后登记，并保存证据快照。"""
+    verify_entry_evidence(entry, evidence, root)
+
+    verified_entry = dict(entry)
+    verified_entry["artifact_evidence"] = evidence
+
+    return register_entry(verified_entry, registry)
+
+
 def register_entry(entry, registry):
     """登记单次实验；已存在的run_id不得覆盖。"""
     validate_entry(entry)
@@ -159,17 +202,38 @@ def main():
         default="outputs/model_evolution/ledger",
     )
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--evidence")
+    parser.add_argument(
+        "--root",
+        default=str(Path(__file__).resolve().parents[2]),
+    )
     args = parser.parse_args()
 
     with Path(args.input).open(encoding="utf-8") as f:
         entry = json.load(f)
 
     validate_entry(entry)
-    print("LEDGER VALIDATION: PASS")
+    print("LEDGER SCHEMA VALIDATION: PASS")
 
-    if not args.check:
-        result = register_entry(entry, args.registry)
-        print("REGISTERED:", result)
+    if not args.evidence:
+        if args.check:
+            print("ARTIFACT INTEGRITY: NOT CHECKED")
+            return
+        parser.error("正式登记必须提供--evidence")
+
+    with Path(args.evidence).open(encoding="utf-8") as f:
+        evidence = json.load(f)
+
+    if args.check:
+        verify_entry_evidence(entry, evidence, args.root)
+        print("ARTIFACT INTEGRITY: PASS")
+        return
+
+    result = register_verified_entry(
+        entry, evidence, args.registry, args.root
+    )
+    print("ARTIFACT INTEGRITY: PASS")
+    print("REGISTERED:", result)
 
 
 if __name__ == "__main__":
