@@ -218,3 +218,28 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# DateLoop environments
+.venv/
+.venv-*/
+.env
+.env.*
+!.env.example
+
+# Raw datasets and generated versions
+data/raw/
+data/versions/
+
+# Model artifacts
+models/artifacts/
+*.pt
+*.pth
+*.onnx
+*.engine
+*.pdparams
+*.pdiparams
+
+# Experiment outputs
+outputs/
+runs/
+checkpoints/
