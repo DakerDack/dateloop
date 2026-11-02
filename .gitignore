@@ -246,3 +246,6 @@ checkpoints/
 
 # Local temporary files
 tmp/
+
+# Pinned third-party source (recreated from upstream)
+third_party/PaddleOCR/
