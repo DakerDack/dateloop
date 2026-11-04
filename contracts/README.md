@@ -27,7 +27,7 @@ python scripts/generate_contracts.py
 python -m pytest tests/contract -q
 ```
 
-当前 **50 个契约测试**，覆盖：示例合法性、非法枚举/坐标/必填字段、
+当前 **51 个契约测试**，覆盖：示例合法性、非法枚举/坐标/必填字段、
 ModelVersion 恰好 detector+recognizer 双组件、组件级 input_shape/preprocess/postprocess、
 framework/artifact_format/runtime 分离、AdmissionReport 非零样本且 eval_split=val、
 registered 必须有 passed admission、验证集/测试集分裂、去重键格式、部署比例、
