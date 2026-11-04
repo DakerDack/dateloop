@@ -1,0 +1,303 @@
+import io
+import time
+from typing import List, Optional
+
+from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, UploadFile
+from PIL import Image
+
+from .config import Settings
+from .ids import new_id, sha256_bytes, utcnow
+from .schemas import (
+    Box,
+    DatasetVersion,
+    Deployment,
+    DeploymentEvent,
+    Detection,
+    Feedback,
+    FeedbackCreate,
+    FeedbackReceipt,
+    FeedbackStats,
+    ModelVersion,
+    OcrResult,
+    ParsedOutput,
+    PredictionSnapshot,
+    RollbackRequest,
+    SwitchRequest,
+)
+from .storage import image_key, make_minio_store, snapshot_key
+from .store import MemoryStore, StoreError
+
+settings = Settings()
+store = MemoryStore()
+object_store = make_minio_store(settings)
+
+router = APIRouter(prefix="/api/v1")
+
+MAX_UPLOAD_BYTES = 20 * 1024 * 1024
+ALLOWED_MIME = {"image/jpeg", "image/png", "image/webp"}
+
+
+def require_internal(authorization: Optional[str] = Header(default=None)):
+    if authorization != "Bearer " + settings.internal_api_token:
+        raise HTTPException(
+            status_code=401,
+            detail={"code": "UNAUTHORIZED", "message": "invalid internal token"},
+        )
+
+
+def require_admin(authorization: Optional[str] = Header(default=None)):
+    if authorization != "Bearer " + settings.admin_api_token:
+        raise HTTPException(
+            status_code=403,
+            detail={"code": "FORBIDDEN", "message": "admin token required"},
+        )
+
+
+def _store_call(fn):
+    try:
+        return fn()
+    except StoreError as exc:
+        raise HTTPException(
+            status_code=exc.status_code,
+            detail={
+                "code": exc.code,
+                "message": exc.message,
+                "details": exc.details,
+            },
+        )
+
+
+def _infer_mime(content_type, pil_format):
+    if content_type in ALLOWED_MIME:
+        return content_type
+    mapping = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp"}
+    return mapping.get((pil_format or "").upper())
+
+
+@router.post("/predict", response_model=PredictionSnapshot, status_code=201)
+async def predict(
+    file: Optional[UploadFile] = File(default=None),
+    sample_id: Optional[str] = Form(default=None),
+    request_id: Optional[str] = Form(default=None),
+    _: None = Depends(require_internal),
+):
+    if file is None and sample_id is None:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "INPUT_REQUIRED", "message": "provide file or sample_id"},
+        )
+
+    image_data = None
+    if file is not None:
+        image_data = await file.read()
+        if not image_data:
+            raise HTTPException(
+                status_code=422,
+                detail={"code": "EMPTY_FILE", "message": "uploaded file is empty"},
+            )
+        if len(image_data) > MAX_UPLOAD_BYTES:
+            raise HTTPException(
+                status_code=400,
+                detail={"code": "FILE_TOO_LARGE", "message": "max upload is 20 MB"},
+            )
+        try:
+            with Image.open(io.BytesIO(image_data)) as image:
+                image.verify()
+            with Image.open(io.BytesIO(image_data)) as image:
+                width, height = image.size
+                pil_format = image.format
+        except Exception:
+            raise HTTPException(
+                status_code=422,
+                detail={"code": "INVALID_IMAGE", "message": "cannot decode image"},
+            )
+        mime = _infer_mime(file.content_type, pil_format)
+        if mime is None:
+            raise HTTPException(
+                status_code=422,
+                detail={"code": "UNSUPPORTED_MIME", "message": "use jpeg/png/webp"},
+            )
+        image_sha256 = sha256_bytes(image_data)
+        key = image_key(image_sha256, mime)
+        try:
+            image_uri = object_store.put_bytes(key, image_data, mime)
+        except Exception as exc:
+            raise HTTPException(
+                status_code=503,
+                detail={"code": "OBJECT_STORE_UNAVAILABLE", "message": str(exc)[:200]},
+            )
+        sample = _store_call(
+            lambda: store.add_uploaded_sample(
+                image_uri, image_sha256, width, height, mime
+            )
+        )
+    else:
+        sample = _store_call(lambda: store.get_sample(sample_id))
+        try:
+            image_data = object_store.get_bytes(sample.image_uri)
+        except Exception as exc:
+            raise HTTPException(
+                status_code=503,
+                detail={"code": "OBJECT_STORE_UNAVAILABLE", "message": str(exc)[:200]},
+            )
+        width, height = sample.width, sample.height
+        image_sha256 = sample.image_sha256
+        image_uri = sample.image_uri
+
+    deployment = _store_call(lambda: store.active_deployment())
+    _store_call(lambda: store.active_model())
+
+    started = time.perf_counter()
+    # Mock pipeline: replace with B's ONNX inference adapter at G1/G2.
+    box = Box(
+        x1=width * 0.1,
+        y1=height * 0.1,
+        x2=width * 0.9,
+        y2=height * 0.3,
+        label="date_region",
+    )
+    parsed = ParsedOutput(
+        detections=[Detection(box=box, label="date_region", score=0.90)],
+        ocr=[
+            OcrResult(
+                box_index=0,
+                text="2026.11.04",
+                normalized_text="2026-11-04",
+                score=0.90,
+            )
+        ],
+        normalized_date="2026-11-04",
+        date_format="YYYY.MM.DD",
+        parse_status="success",
+        warnings=[],
+    )
+    latency_ms = (time.perf_counter() - started) * 1000.0
+    snapshot_id = new_id("snap_")
+    try:
+        raw_output_uri = object_store.put_json(
+            snapshot_key(snapshot_id), parsed.model_dump(mode="json")
+        )
+    except Exception as exc:
+        raise HTTPException(
+            status_code=503,
+            detail={"code": "OBJECT_STORE_UNAVAILABLE", "message": str(exc)[:200]},
+        )
+
+    snapshot = PredictionSnapshot(
+        snapshot_id=snapshot_id,
+        request_id=request_id or new_id("req_"),
+        sample_id=sample.sample_id,
+        deployment_id=deployment.deployment_id,
+        model_id=deployment.model_id,
+        image_sha256=image_sha256,
+        image_uri=image_uri,
+        raw_output_uri=raw_output_uri,
+        parsed_output=parsed,
+        latency_ms=latency_ms,
+        preprocess_version="mock-v1",
+        postprocess_version="mock-v1",
+        simulated=True,
+        created_at=utcnow(),
+    )
+    return _store_call(lambda: store.add_snapshot(snapshot))
+
+
+@router.get("/predictions/{snapshot_id}", response_model=PredictionSnapshot)
+def get_prediction(snapshot_id: str, _: None = Depends(require_internal)):
+    return _store_call(lambda: store.get_snapshot(snapshot_id))
+
+
+@router.post("/feedback", response_model=FeedbackReceipt, status_code=201)
+def create_feedback(
+    payload: FeedbackCreate,
+    idempotency_key: str = Header(alias="Idempotency-Key"),
+    _: None = Depends(require_internal),
+):
+    feedback = _store_call(lambda: store.submit_feedback(payload))
+    return FeedbackReceipt(
+        feedback_id=feedback.feedback_id,
+        report_count=feedback.report_count,
+        status=feedback.status,
+        priority=feedback.priority,
+    )
+
+
+@router.get("/feedback/stats", response_model=FeedbackStats)
+def feedback_stats(_: None = Depends(require_internal)):
+    return _store_call(store.feedback_stats)
+
+
+@router.get("/feedback/{feedback_id}", response_model=Feedback)
+def get_feedback(feedback_id: str, _: None = Depends(require_internal)):
+    return _store_call(lambda: store.get_feedback(feedback_id))
+
+
+@router.post("/datasets/publish", response_model=DatasetVersion, status_code=201)
+def publish_dataset(payload: DatasetVersion, _: None = Depends(require_internal)):
+    return _store_call(lambda: store.publish_dataset(payload))
+
+
+@router.get("/datasets", response_model=List[DatasetVersion])
+def list_datasets(_: None = Depends(require_internal)):
+    return _store_call(store.list_datasets)
+
+
+@router.get("/datasets/{dataset_id}", response_model=DatasetVersion)
+def get_dataset(dataset_id: str, _: None = Depends(require_internal)):
+    return _store_call(lambda: store.get_dataset(dataset_id))
+
+
+@router.post("/models", response_model=ModelVersion, status_code=201)
+def register_model(payload: ModelVersion, _: None = Depends(require_internal)):
+    return _store_call(lambda: store.register_model(payload))
+
+
+@router.get("/models", response_model=List[ModelVersion])
+def list_models(_: None = Depends(require_internal)):
+    return _store_call(store.list_models)
+
+
+@router.get("/models/{model_id}", response_model=ModelVersion)
+def get_model(model_id: str, _: None = Depends(require_internal)):
+    return _store_call(lambda: store.get_model(model_id))
+
+
+@router.post("/deployments/switch", response_model=Deployment)
+def switch_deployment(payload: SwitchRequest, _: None = Depends(require_admin)):
+    return _store_call(
+        lambda: store.switch_model(
+            payload.model_id,
+            operator=payload.operator,
+            reason=payload.reason,
+            admission_report_uri=payload.admission_report_uri,
+        )
+    )
+
+
+@router.post("/deployments/rollback", response_model=Deployment)
+def rollback_deployment(payload: RollbackRequest, _: None = Depends(require_admin)):
+    return _store_call(
+        lambda: store.rollback(
+            operator=payload.operator,
+            reason=payload.reason,
+            target_deployment_id=payload.target_deployment_id,
+        )
+    )
+
+
+@router.get("/deployments", response_model=List[Deployment])
+def list_deployments(_: None = Depends(require_admin)):
+    return _store_call(store.list_deployments)
+
+
+@router.get("/deployments/audit", response_model=List[DeploymentEvent])
+def deployment_audit(_: None = Depends(require_admin)):
+    return _store_call(store.list_events)
+
+
+@router.get("/media/{token}")
+def get_media(token: str):
+    raise HTTPException(
+        status_code=501,
+        detail={"code": "MEDIA_NOT_IMPLEMENTED", "message": "signed media endpoint is planned for G1"},
+    )

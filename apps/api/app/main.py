@@ -2,11 +2,16 @@ import logging
 
 import httpx
 import psycopg
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from minio import Minio
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from .api import router
 from .config import Settings
+from .ids import new_id
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("dateloop.api")
@@ -14,9 +19,43 @@ logger = logging.getLogger("dateloop.api")
 settings = Settings()
 app = FastAPI(
     title="DateLoop API",
-    version="0.1.0",
-    description="Contract-first online service. Baseline health endpoints only.",
+    version="0.2.0",
+    description="Contract-first online service: C-01 skeleton with mock inference.",
 )
+app.include_router(router)
+
+
+@app.middleware("http")
+async def request_id_middleware(request: Request, call_next):
+    request.state.request_id = request.headers.get("X-Request-ID") or new_id("req_")
+    response = await call_next(request)
+    response.headers["X-Request-ID"] = request.state.request_id
+    return response
+
+
+@app.exception_handler(StarletteHTTPException)
+async def http_exception_handler(request: Request, exc: StarletteHTTPException):
+    detail = exc.detail
+    if isinstance(detail, dict):
+        payload = dict(detail)
+    else:
+        payload = {"code": "HTTP_ERROR", "message": str(detail)}
+    payload.setdefault("details", {})
+    payload.setdefault("request_id", getattr(request.state, "request_id", ""))
+    return JSONResponse(payload, status_code=exc.status_code)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    return JSONResponse(
+        {
+            "code": "VALIDATION_ERROR",
+            "message": "invalid request",
+            "details": {"errors": jsonable_encoder(exc.errors())},
+            "request_id": getattr(request.state, "request_id", ""),
+        },
+        status_code=422,
+    )
 
 
 @app.get("/")
@@ -61,10 +100,18 @@ def readiness():
         url = settings.label_studio_url.rstrip("/") + "/health"
         with httpx.Client(timeout=2.0) as client:
             response = client.get(url)
-        checks["label_studio"] = "ok" if response.status_code < 500 else "status_" + str(response.status_code)
+        checks["label_studio"] = (
+            "ok" if response.status_code < 500 else "status_" + str(response.status_code)
+        )
     except Exception as exc:  # pragma: no cover - integration path
         checks["label_studio"] = "unavailable: " + str(exc)[:200]
 
-    checks["model"] = "not_loaded"
+    try:
+        from .api import store
+
+        checks["model"] = store.active_deployment().model_id
+    except Exception:
+        checks["model"] = "not_loaded"
+
     payload = {"status": "ok" if required_ok else "degraded", "checks": checks}
     return JSONResponse(payload, status_code=200 if required_ok else 503)
