@@ -31,6 +31,18 @@ docker compose ps
 | Label Studio | http://localhost:8081 | 首次进入需创建管理员 |
 | MinIO Console | http://localhost:9001 | 使用 `.env` 中的 root 账号 |
 
+## Label Studio 本地管理员
+
+本机 Label Studio 首次启动时没有用户。C-03 的初始化方式与踩坑见
+`docs/evidence/IT-05/README.md`：
+
+- 创建本地管理员/组织；
+- 开启组织的 legacy API token（LS 1.23 默认关闭）；
+- 把项目挂到组织下；
+- token 写入 `deploy/.env` 的 `LABEL_STUDIO_API_TOKEN`（不提交）。
+
+API 鉴权使用 `Authorization: Token <token>`，不是 Bearer。
+
 ## 常用命令
 
 ```bash

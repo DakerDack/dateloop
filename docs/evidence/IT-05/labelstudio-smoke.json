@@ -1,0 +1,15 @@
+{
+  "base_url": "http://localhost:8081",
+  "auth_scheme": "Token",
+  "health_status": 200,
+  "project_created": false,
+  "project_id": 1,
+  "project_title": "DateLoop C-03 Smoke",
+  "task_id": 3,
+  "feedback_id": "fb_C04F8F031602415484008370DB",
+  "snapshot_id": "snap_EA8FEC71DBD64C26AE156478AA",
+  "task_read_status": 200,
+  "external_id_in_task": true,
+  "prediction_created": true,
+  "prediction_id": 1
+}
