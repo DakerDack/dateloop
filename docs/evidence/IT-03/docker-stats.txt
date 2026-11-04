@@ -1,0 +1,6 @@
+CONTAINER ID   NAME                    CPU %     MEM USAGE / LIMIT     MEM %     NET I/O           BLOCK I/O         PIDS
+d29a4457773a   dateloop-label-studio   1.49%     259.3MiB / 15.47GiB   1.64%     135kB / 56.3kB    7.63MB / 25.3MB   25
+4cee68763389   dateloop-api            0.16%     60.56MiB / 15.47GiB   0.38%     15kB / 11kB       11.8MB / 0B       6
+bc93bc0aeede   dateloop-postgres       0.01%     44.35MiB / 15.47GiB   0.28%     5.87kB / 4.34kB   86.8MB / 54.2MB   6
+67a17f937332   dateloop-minio          0.03%     85.45MiB / 15.47GiB   0.54%     10.5kB / 6.27kB   44.5MB / 205kB    27
+8f3dca3ce2c0   mysql80                 0.63%     378MiB / 15.47GiB     2.39%     1.92kB / 126B     84.3MB / 12.3kB   37
