@@ -149,5 +149,9 @@ def readiness():
     except Exception:
         checks["model"] = "not_loaded"
 
+    checks["metadata_store"] = "memory"
+    checks["worker"] = "enabled" if settings.worker_enabled else "disabled"
+    checks["persistence"] = "none (metadata in memory; G1 will use PostgreSQL)"
+
     payload = {"status": "ok" if required_ok else "degraded", "checks": checks}
     return JSONResponse(payload, status_code=200 if required_ok else 503)

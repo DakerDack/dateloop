@@ -153,8 +153,43 @@ class ComponentRole(str, Enum):
 class Framework(str, Enum):
     ultralytics = "ultralytics"
     paddleocr = "paddleocr"
+    other = "other"
+
+
+class ArtifactFormat(str, Enum):
+    pt = "pt"
+    pdparams = "pdparams"
     onnx = "onnx"
     other = "other"
+
+
+class Runtime(str, Enum):
+    ultralytics = "ultralytics"
+    paddleocr = "paddleocr"
+    onnxruntime = "onnxruntime"
+    other = "other"
+
+
+class ColorSpace(str, Enum):
+    rgb = "RGB"
+    bgr = "BGR"
+
+
+class ResizeMode(str, Enum):
+    letterbox = "letterbox"
+    rec_resize_img = "RecResizeImg"
+    resize = "resize"
+    none = "none"
+
+
+class DecodeMode(str, Enum):
+    yolo = "yolo"
+    ctc = "ctc"
+
+
+class CoordinateMapping(str, Enum):
+    letterbox_to_original = "letterbox_to_original"
+    none = "none"
 
 
 class Device(str, Enum):
@@ -205,22 +240,75 @@ class SourceComposition(DateLoopModel):
     synthetic: int = Field(ge=0)
 
 
-class Metrics(DateLoopModel):
+class DetectionMetrics(DateLoopModel):
     mAP50: Optional[float] = Field(default=None, ge=0, le=1)
-    ocr_exact: Optional[float] = Field(default=None, ge=0, le=1)
+    mAP50_95: Optional[float] = Field(default=None, ge=0, le=1)
+
+
+class OcrMetrics(DateLoopModel):
+    exact_match: Optional[float] = Field(default=None, ge=0, le=1)
     cer: Optional[float] = Field(default=None, ge=0)
-    e2e_accuracy: Optional[float] = Field(default=None, ge=0, le=1)
-    sample_count: int = Field(ge=0)
+
+
+class E2EMetrics(DateLoopModel):
+    accuracy: Optional[float] = Field(default=None, ge=0, le=1)
+    definition_version: Optional[str] = None
+
+
+class ValMetrics(DateLoopModel):
     eval_dataset_id: DatasetId
-    eval_split: Literal["val", "locked_test"]
-
-
-class ValMetrics(Metrics):
     eval_split: Literal["val"]
+    sample_count: int = Field(ge=0)
+    detection: Optional[DetectionMetrics] = None
+    ocr: Optional[OcrMetrics] = None
+    e2e: Optional[E2EMetrics] = None
 
 
-class TestMetrics(Metrics):
+class TestMetrics(ValMetrics):
     eval_split: Literal["locked_test"]
+
+
+class AdmissionDetectionMetrics(DateLoopModel):
+    mAP50: float = Field(ge=0, le=1)
+    mAP50_95: Optional[float] = Field(default=None, ge=0, le=1)
+
+
+class AdmissionOcrMetrics(DateLoopModel):
+    exact_match: float = Field(ge=0, le=1)
+    cer: float = Field(ge=0)
+
+
+class AdmissionMetrics(DateLoopModel):
+    eval_dataset_id: DatasetId
+    eval_split: Literal["val"]
+    sample_count: int = Field(ge=1)
+    detection: AdmissionDetectionMetrics
+    ocr: AdmissionOcrMetrics
+    e2e: Optional[E2EMetrics] = None
+
+
+class ComponentWeight(DateLoopModel):
+    artifact_id: ArtifactId
+    weights_sha256: Sha256
+
+
+class AdmissionReport(DateLoopModel):
+    policy_version: str = Field(min_length=1)
+    report_uri: S3Uri
+    decision: Literal["passed", "failed", "pending"]
+    evaluated_at: datetime
+    model_id: ModelId
+    dataset_id: DatasetId
+    component_weights: List[ComponentWeight] = Field(min_length=2, max_length=2)
+    metrics: AdmissionMetrics
+    checks: Optional[Dict[str, object]] = None
+
+    @model_validator(mode="after")
+    def _unique_weights(self):
+        artifacts = [item.artifact_id for item in self.component_weights]
+        if len(set(artifacts)) != len(artifacts):
+            raise ValueError("component_weights must be unique")
+        return self
 
 
 class Latency(DateLoopModel):
@@ -232,13 +320,44 @@ class Latency(DateLoopModel):
     runs: Optional[int] = Field(default=None, ge=1)
 
 
+class Normalize(DateLoopModel):
+    mean: Optional[List[float]] = None
+    std: Optional[List[float]] = None
+    scale: Optional[float] = None
+
+
+class Preprocess(DateLoopModel):
+    version: str = Field(min_length=1)
+    color_space: Optional[ColorSpace] = None
+    resize_mode: Optional[ResizeMode] = None
+    pad_value: Optional[float] = None
+    normalize: Optional[Normalize] = None
+
+
+class Postprocess(DateLoopModel):
+    version: str = Field(min_length=1)
+    decode: Optional[DecodeMode] = None
+    coordinate_mapping: Optional[CoordinateMapping] = None
+
+
 class Component(DateLoopModel):
     artifact_id: ArtifactId
     role: ComponentRole
     weights_uri: S3Uri
     weights_sha256: Sha256
     framework: Framework
+    artifact_format: ArtifactFormat
+    runtime: Runtime
     version: str = Field(min_length=1)
+    input_shape: List[int] = Field(min_length=2, max_length=3)
+    preprocess: Preprocess
+    postprocess: Postprocess
+
+    @model_validator(mode="after")
+    def _positive_shape(self):
+        if any(size <= 0 for size in self.input_shape):
+            raise ValueError("input_shape values must be positive")
+        return self
 
 
 class Optimization(DateLoopModel):
@@ -368,12 +487,11 @@ class ModelVersion(DateLoopModel):
     config_uri: S3Uri
     config_hash: Sha256
     git_commit: GitCommit
-    components: List[Component] = Field(min_length=1)
-    input_size: List[int] = Field(min_length=2, max_length=2)
-    preprocess_version: str = Field(min_length=1)
-    postprocess_version: str = Field(min_length=1)
+    components: List[Component] = Field(min_length=2, max_length=2)
+    pipeline_version: Optional[str] = None
     val_metrics: ValMetrics
     test_metrics: Optional[TestMetrics] = None
+    admission: Optional[AdmissionReport] = None
     latency_ms: Optional[Latency] = None
     size_bytes: Optional[int] = Field(default=None, ge=0)
     optimization: Optional[Optimization] = None
@@ -385,11 +503,12 @@ class ModelVersion(DateLoopModel):
 
     @model_validator(mode="after")
     def _check(self):
-        roles = {c.role for c in self.components}
-        if "detector" not in roles or "recognizer" not in roles:
-            raise ValueError("components must include detector and recognizer")
-        if any(size <= 0 for size in self.input_size):
-            raise ValueError("input_size values must be positive")
+        roles = [c.role for c in self.components]
+        if len(roles) != 2 or set(roles) != {"detector", "recognizer"}:
+            raise ValueError("components must be exactly one detector and one recognizer")
+        if self.status == "registered":
+            if self.admission is None or self.admission.decision != "passed":
+                raise ValueError("registered model requires a passed admission report")
         return self
 
 
@@ -484,6 +603,7 @@ class Deployment(DateLoopModel):
     status: DeploymentStatus
     previous_deployment_id: Optional[DeploymentId] = None
     admission_report_uri: Optional[S3Uri] = None
+    admission_policy_version: Optional[str] = None
     traffic_ratio: float = Field(ge=0, le=100)
     activated_at: Optional[datetime] = None
     operator: str = Field(min_length=1)
@@ -533,7 +653,8 @@ class FeedbackStats(DateLoopModel):
 
 class SwitchRequest(DateLoopModel):
     model_id: ModelId
-    admission_report_uri: Optional[S3Uri] = None
+    admission_report_uri: S3Uri
+    admission_policy_version: str = Field(min_length=1)
     reason: Optional[str] = None
     operator: str = Field(min_length=1)
 

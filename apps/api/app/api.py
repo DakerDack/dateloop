@@ -1,4 +1,5 @@
 import io
+import json
 import time
 from typing import List, Optional
 
@@ -7,9 +8,10 @@ from fastapi.responses import Response
 from PIL import Image
 
 from .config import Settings
-from .ids import new_id, sha256_bytes, utcnow
+from .ids import new_id, sha256_bytes, sha256_text, utcnow
 from .media import MediaTokenError, verify_media_token
 from .schemas import (
+    AdmissionReport,
     Box,
     DatasetVersion,
     Deployment,
@@ -216,7 +218,12 @@ def create_feedback(
     idempotency_key: str = Header(alias="Idempotency-Key"),
     _: None = Depends(require_internal),
 ):
-    feedback = _store_call(lambda: store.submit_feedback(payload))
+    payload_hash = sha256_text(
+        json.dumps(payload.model_dump(mode="json"), sort_keys=True, ensure_ascii=False)
+    )
+    feedback = _store_call(
+        lambda: store.submit_feedback(payload, idempotency_key, payload_hash)
+    )
     return FeedbackReceipt(
         feedback_id=feedback.feedback_id,
         report_count=feedback.report_count,
@@ -252,6 +259,32 @@ def get_dataset(dataset_id: str, _: None = Depends(require_internal)):
 
 @router.post("/models", response_model=ModelVersion, status_code=201)
 def register_model(payload: ModelVersion, _: None = Depends(require_internal)):
+    for component in payload.components:
+        try:
+            data = object_store.get_bytes(component.weights_uri)
+        except Exception as exc:
+            raise HTTPException(
+                status_code=503,
+                detail={
+                    "code": "MODEL_ARTIFACT_UNAVAILABLE",
+                    "message": "cannot read " + component.weights_uri,
+                    "details": {"artifact_id": component.artifact_id, "error": str(exc)[:200]},
+                },
+            )
+        actual = sha256_bytes(data)
+        if actual != component.weights_sha256:
+            raise HTTPException(
+                status_code=422,
+                detail={
+                    "code": "MODEL_ARTIFACT_HASH_MISMATCH",
+                    "message": "weights SHA256 mismatch",
+                    "details": {
+                        "artifact_id": component.artifact_id,
+                        "expected": component.weights_sha256,
+                        "actual": actual,
+                    },
+                },
+            )
     return _store_call(lambda: store.register_model(payload))
 
 
@@ -267,12 +300,31 @@ def get_model(model_id: str, _: None = Depends(require_internal)):
 
 @router.post("/deployments/switch", response_model=Deployment)
 def switch_deployment(payload: SwitchRequest, _: None = Depends(require_admin)):
+    try:
+        raw_report = object_store.get_bytes(payload.admission_report_uri)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=503,
+            detail={"code": "ADMISSION_REPORT_UNAVAILABLE", "message": str(exc)[:200]},
+        )
+    try:
+        report = AdmissionReport.model_validate_json(raw_report)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "ADMISSION_REPORT_INVALID",
+                "message": str(exc)[:300],
+            },
+        )
     return _store_call(
         lambda: store.switch_model(
             payload.model_id,
-            operator=payload.operator,
+            payload.operator,
+            payload.admission_report_uri,
+            payload.admission_policy_version,
+            report.model_dump(mode="json"),
             reason=payload.reason,
-            admission_report_uri=payload.admission_report_uri,
         )
     )
 

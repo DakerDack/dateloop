@@ -19,7 +19,10 @@ from .schemas import (
     FeedbackStats,
     Latency,
     ModelVersion,
+    OcrMetrics,
+    Postprocess,
     PredictionSnapshot,
+    Preprocess,
     ReannotationTask,
     Sample,
     SourceComposition,
@@ -59,6 +62,7 @@ class MemoryStore:
             self.snapshots = {}
             self.feedback = {}
             self.feedback_by_dedup = {}
+            self.idempotency = {}
             self.rtasks = {}
             self.deployments = {}
             self.events = []
@@ -98,31 +102,60 @@ class MemoryStore:
                 Component(
                     artifact_id=new_id("art_"),
                     role="detector",
-                    weights_uri="s3://dateloop/models/mock/detector.onnx",
+                    weights_uri="s3://dateloop/models/mock/detector.pt",
                     weights_sha256=ZERO_HASH,
-                    framework="onnx",
-                    version="mock",
+                    framework="ultralytics",
+                    artifact_format="pt",
+                    runtime="ultralytics",
+                    version="mock-yolov8n",
+                    input_shape=[640, 640],
+                    preprocess=Preprocess(
+                        version="mock-det-pp-v1",
+                        color_space="RGB",
+                        resize_mode="letterbox",
+                        pad_value=0,
+                    ),
+                    postprocess=Postprocess(
+                        version="mock-det-post-v1",
+                        decode="yolo",
+                        coordinate_mapping="letterbox_to_original",
+                    ),
                 ),
                 Component(
                     artifact_id=new_id("art_"),
                     role="recognizer",
-                    weights_uri="s3://dateloop/models/mock/recognizer.onnx",
+                    weights_uri="s3://dateloop/models/mock/ocr_rec.pdparams",
                     weights_sha256=ZERO_HASH,
-                    framework="onnx",
-                    version="mock",
+                    framework="paddleocr",
+                    artifact_format="pdparams",
+                    runtime="paddleocr",
+                    version="mock-ppocr-rec",
+                    input_shape=[3, 48, 320],
+                    preprocess=Preprocess(
+                        version="mock-ocr-pp-v1",
+                        color_space="BGR",
+                        resize_mode="RecResizeImg",
+                        pad_value=None,
+                    ),
+                    postprocess=Postprocess(
+                        version="mock-ocr-post-v1",
+                        decode="ctc",
+                        coordinate_mapping="none",
+                    ),
                 ),
             ],
-            input_size=[640, 640],
-            preprocess_version="mock-v1",
-            postprocess_version="mock-v1",
+            pipeline_version="mock-v0",
             val_metrics=ValMetrics(
                 sample_count=0,
                 eval_dataset_id=dataset.dataset_id,
                 eval_split="val",
+                detection=None,
+                ocr=None,
+                e2e=None,
             ),
             latency_ms=Latency(p50_ms=0.0, p95_ms=0.0, device="cpu"),
             size_bytes=0,
-            status="registered",
+            status="candidate",
             created_by="C-mock",
             eval_script_commit="0000000",
             environment_lock_uri="s3://dateloop/models/mock/environment.lock",
@@ -195,8 +228,18 @@ class MemoryStore:
             raise StoreError(404, "SNAPSHOT_NOT_FOUND", "snapshot does not exist")
         return snapshot
 
-    def submit_feedback(self, payload: FeedbackCreate):
+    def submit_feedback(self, payload: FeedbackCreate, idempotency_key, payload_hash):
         with self.lock:
+            existing_key = self.idempotency.get(idempotency_key)
+            if existing_key is not None:
+                if existing_key["payload_hash"] != payload_hash:
+                    raise StoreError(
+                        409,
+                        "IDEMPOTENCY_CONFLICT",
+                        "Idempotency-Key was reused with a different payload",
+                    )
+                return self.feedback[existing_key["feedback_id"]]
+
             snapshot = self.get_snapshot(payload.snapshot_id)
             if snapshot.sample_id is None:
                 raise StoreError(409, "SNAPSHOT_WITHOUT_SAMPLE", "snapshot has no sample_id")
@@ -214,6 +257,10 @@ class MemoryStore:
                 existing.report_count += 1
                 existing.priority = priority_for(existing.error_types, existing.report_count)
                 existing.updated_at = utcnow()
+                self.idempotency[idempotency_key] = {
+                    "payload_hash": payload_hash,
+                    "feedback_id": existing_id,
+                }
                 return existing
 
             now = utcnow()
@@ -239,6 +286,10 @@ class MemoryStore:
             )
             self.feedback[feedback.feedback_id] = feedback
             self.feedback_by_dedup[dedup_key] = feedback.feedback_id
+            self.idempotency[idempotency_key] = {
+                "payload_hash": payload_hash,
+                "feedback_id": feedback.feedback_id,
+            }
             self.rtasks[feedback.feedback_id] = ReannotationTask(
                 task_link_id=new_id("rtask_"),
                 feedback_id=feedback.feedback_id,
@@ -377,11 +428,60 @@ class MemoryStore:
             raise StoreError(404, "MODEL_NOT_FOUND", "model does not exist")
         return model
 
-    def switch_model(self, model_id, operator, reason=None, admission_report_uri=None):
+    def switch_model(
+        self,
+        model_id,
+        operator,
+        admission_report_uri,
+        admission_policy_version,
+        admission_report,
+        reason=None,
+    ):
         with self.lock:
             model = self.get_model(model_id)
             if model.status not in ("candidate", "registered"):
                 raise StoreError(409, "MODEL_NOT_CANDIDATE", "model is not a candidate/registered version")
+
+            val = model.val_metrics
+            if val.sample_count < 1:
+                raise StoreError(409, "ADMISSION_INVALID", "val sample_count must be > 0")
+            if val.detection is None or val.detection.mAP50 is None:
+                raise StoreError(409, "ADMISSION_INVALID", "val detection mAP50 is required")
+            if val.ocr is None or val.ocr.exact_match is None or val.ocr.cer is None:
+                raise StoreError(409, "ADMISSION_INVALID", "val OCR exact_match/cer are required")
+            if not admission_report_uri or not admission_policy_version:
+                raise StoreError(409, "ADMISSION_INVALID", "admission report and policy version are required")
+
+            report = admission_report or {}
+            if report.get("decision") != "passed":
+                raise StoreError(409, "ADMISSION_INVALID", "admission decision must be passed")
+            if report.get("policy_version") != admission_policy_version:
+                raise StoreError(409, "ADMISSION_INVALID", "admission policy version mismatch")
+            if report.get("model_id") != model_id:
+                raise StoreError(409, "ADMISSION_INVALID", "admission report model_id mismatch")
+            if report.get("dataset_id") != model.dataset_id:
+                raise StoreError(409, "ADMISSION_INVALID", "admission report dataset_id mismatch")
+
+            metrics = report.get("metrics") or {}
+            if metrics.get("eval_split") != "val":
+                raise StoreError(409, "ADMISSION_INVALID", "admission metrics must use eval_split=val")
+            if int(metrics.get("sample_count", 0)) < 1:
+                raise StoreError(409, "ADMISSION_INVALID", "admission sample_count must be > 0")
+            detection = metrics.get("detection") or {}
+            if detection.get("mAP50") is None:
+                raise StoreError(409, "ADMISSION_INVALID", "admission detection.mAP50 missing")
+            ocr = metrics.get("ocr") or {}
+            if ocr.get("exact_match") is None or ocr.get("cer") is None:
+                raise StoreError(409, "ADMISSION_INVALID", "admission OCR metrics missing")
+
+            expected = {c.artifact_id: c.weights_sha256 for c in model.components}
+            reported = {
+                item.get("artifact_id"): item.get("weights_sha256")
+                for item in (report.get("component_weights") or [])
+            }
+            if reported != expected:
+                raise StoreError(409, "ADMISSION_INVALID", "admission component weights mismatch")
+
             current = self.active_deployment()
             now = utcnow()
             deployment = Deployment(
@@ -390,6 +490,7 @@ class MemoryStore:
                 status="active",
                 previous_deployment_id=current.deployment_id,
                 admission_report_uri=admission_report_uri,
+                admission_policy_version=admission_policy_version,
                 traffic_ratio=100,
                 activated_at=now,
                 operator=operator,

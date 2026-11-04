@@ -1,0 +1,17 @@
+{
+  "predict": 201,
+  "feedback": 201,
+  "feedback_status": "converted",
+  "ls_task_id": "5",
+  "idempotent_same_key": 201,
+  "idempotent_report_count": 1,
+  "idempotent_conflict": 409,
+  "idempotent_conflict_code": "IDEMPOTENCY_CONFLICT",
+  "dataset_publish": 201,
+  "model_register": 201,
+  "switch": 200,
+  "switch_status": "active",
+  "switch_admission_policy": "admission-v1",
+  "rollback": 200,
+  "rollback_status": "active"
+}
