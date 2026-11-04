@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dateloop.local/schemas/reannotation_task.schema.json",
+  "title": "DateLoop Reannotation Task",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "task_link_id",
+    "feedback_id",
+    "ls_project_id",
+    "ls_task_id",
+    "external_id",
+    "sync_status",
+    "attempts",
+    "created_at"
+  ],
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/SchemaVersion"
+    },
+    "task_link_id": {
+      "$ref": "common.schema.json#/$defs/TaskLinkId"
+    },
+    "feedback_id": {
+      "$ref": "common.schema.json#/$defs/FeedbackId"
+    },
+    "ls_project_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ls_task_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "external_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sync_status": {
+      "$ref": "common.schema.json#/$defs/SyncStatus"
+    },
+    "attempts": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "last_error": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "next_retry_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "created_at": {
+      "$ref": "common.schema.json#/$defs/DateTime"
+    },
+    "synced_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    }
+  },
+  "description": "Mapping between feedback and a Label Studio task."
+}

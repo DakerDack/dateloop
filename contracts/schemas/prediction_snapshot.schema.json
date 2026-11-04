@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dateloop.local/schemas/prediction_snapshot.schema.json",
+  "title": "DateLoop Prediction Snapshot",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "snapshot_id",
+    "request_id",
+    "sample_id",
+    "deployment_id",
+    "model_id",
+    "image_sha256",
+    "image_uri",
+    "raw_output_uri",
+    "parsed_output",
+    "latency_ms",
+    "preprocess_version",
+    "postprocess_version",
+    "simulated",
+    "created_at"
+  ],
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/SchemaVersion"
+    },
+    "snapshot_id": {
+      "$ref": "common.schema.json#/$defs/SnapshotId"
+    },
+    "request_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sample_id": {
+      "oneOf": [
+        {
+          "$ref": "common.schema.json#/$defs/SampleId"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "deployment_id": {
+      "$ref": "common.schema.json#/$defs/DeploymentId"
+    },
+    "model_id": {
+      "$ref": "common.schema.json#/$defs/ModelId"
+    },
+    "image_sha256": {
+      "$ref": "common.schema.json#/$defs/Sha256"
+    },
+    "image_uri": {
+      "$ref": "common.schema.json#/$defs/S3Uri"
+    },
+    "raw_output_uri": {
+      "$ref": "common.schema.json#/$defs/S3Uri"
+    },
+    "parsed_output": {
+      "$ref": "common.schema.json#/$defs/ParsedOutput"
+    },
+    "latency_ms": {
+      "type": "number",
+      "minimum": 0
+    },
+    "preprocess_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "postprocess_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "simulated": {
+      "type": "boolean"
+    },
+    "created_at": {
+      "$ref": "common.schema.json#/$defs/DateTime"
+    }
+  },
+  "description": "Immutable prediction record referenced by feedback."
+}

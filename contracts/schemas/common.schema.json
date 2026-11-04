@@ -1,0 +1,700 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dateloop.local/schemas/common.schema.json",
+  "title": "DateLoop Common Types",
+  "type": "object",
+  "$defs": {
+    "SchemaVersion": {
+      "const": "v1"
+    },
+    "DateTime": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "Sha256": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "GitCommit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{7,64}$"
+    },
+    "S3Uri": {
+      "type": "string",
+      "pattern": "^s3://[A-Za-z0-9][A-Za-z0-9._-]*/.+$"
+    },
+    "GroupId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.-]{1,64}$"
+    },
+    "PseudoId": {
+      "type": "string",
+      "pattern": "^anon_[A-Za-z0-9_-]{4,64}$"
+    },
+    "SampleId": {
+      "type": "string",
+      "pattern": "^smp_[0-9A-HJKMNP-TV-Z]{26}$"
+    },
+    "AnnotationId": {
+      "type": "string",
+      "pattern": "^ann_[0-9A-HJKMNP-TV-Z]{26}$"
+    },
+    "DatasetId": {
+      "type": "string",
+      "pattern": "^ds_[0-9A-HJKMNP-TV-Z]{26}$"
+    },
+    "ModelId": {
+      "type": "string",
+      "pattern": "^mdl_[0-9A-HJKMNP-TV-Z]{26}$"
+    },
+    "ArtifactId": {
+      "type": "string",
+      "pattern": "^art_[0-9A-HJKMNP-TV-Z]{26}$"
+    },
+    "DeploymentId": {
+      "type": "string",
+      "pattern": "^dep_[0-9A-HJKMNP-TV-Z]{26}$"
+    },
+    "SnapshotId": {
+      "type": "string",
+      "pattern": "^snap_[0-9A-HJKMNP-TV-Z]{26}$"
+    },
+    "FeedbackId": {
+      "type": "string",
+      "pattern": "^fb_[0-9A-HJKMNP-TV-Z]{26}$"
+    },
+    "TaskLinkId": {
+      "type": "string",
+      "pattern": "^rtask_[0-9A-HJKMNP-TV-Z]{26}$"
+    },
+    "EventId": {
+      "type": "string",
+      "pattern": "^evt_[0-9A-HJKMNP-TV-Z]{26}$"
+    },
+    "Source": {
+      "type": "string",
+      "enum": [
+        "initial_self_capture",
+        "public_dataset",
+        "online_feedback",
+        "synthetic"
+      ]
+    },
+    "Split": {
+      "type": "string",
+      "enum": [
+        "train",
+        "val",
+        "locked_test",
+        "candidate_pool"
+      ]
+    },
+    "Mime": {
+      "type": "string",
+      "enum": [
+        "image/jpeg",
+        "image/png",
+        "image/webp"
+      ]
+    },
+    "Origin": {
+      "type": "string",
+      "enum": [
+        "manual",
+        "preannotated"
+      ]
+    },
+    "ReviewStatus": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "accepted",
+        "corrected",
+        "rejected"
+      ]
+    },
+    "BoxLabel": {
+      "type": "string",
+      "enum": [
+        "date_region",
+        "batch_code"
+      ]
+    },
+    "FeedbackStatus": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "syncing",
+        "converted",
+        "failed",
+        "rejected"
+      ]
+    },
+    "SyncStatus": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "synced",
+        "failed"
+      ]
+    },
+    "ModelStatus": {
+      "type": "string",
+      "enum": [
+        "candidate",
+        "registered",
+        "retired"
+      ]
+    },
+    "DeploymentStatus": {
+      "type": "string",
+      "enum": [
+        "candidate",
+        "active",
+        "rolled_back",
+        "retired"
+      ]
+    },
+    "DeploymentEventType": {
+      "type": "string",
+      "enum": [
+        "switch",
+        "rollback",
+        "health_fail",
+        "admission_pass",
+        "admission_fail"
+      ]
+    },
+    "ParseStatus": {
+      "type": "string",
+      "enum": [
+        "success",
+        "partial",
+        "failed"
+      ]
+    },
+    "NullReason": {
+      "type": "string",
+      "enum": [
+        "no_text",
+        "unreadable",
+        "out_of_scope",
+        "other"
+      ]
+    },
+    "OptimizationKind": {
+      "type": "string",
+      "enum": [
+        "none",
+        "onnx",
+        "int8",
+        "pruned"
+      ]
+    },
+    "ComponentRole": {
+      "type": "string",
+      "enum": [
+        "detector",
+        "recognizer"
+      ]
+    },
+    "Framework": {
+      "type": "string",
+      "enum": [
+        "ultralytics",
+        "paddleocr",
+        "onnx",
+        "other"
+      ]
+    },
+    "Device": {
+      "type": "string",
+      "enum": [
+        "cpu",
+        "cuda"
+      ]
+    },
+    "ErrorType": {
+      "type": "string",
+      "enum": [
+        "missed_date_region",
+        "false_positive_region",
+        "box_offset",
+        "wrong_character",
+        "missing_character",
+        "extra_character",
+        "format_parse_error",
+        "blur",
+        "glare",
+        "tilt",
+        "occlusion",
+        "low_resolution",
+        "other"
+      ]
+    },
+    "Box": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "x1",
+        "y1",
+        "x2",
+        "y2",
+        "label"
+      ],
+      "properties": {
+        "x1": {
+          "type": "number",
+          "minimum": 0
+        },
+        "y1": {
+          "type": "number",
+          "minimum": 0
+        },
+        "x2": {
+          "type": "number",
+          "minimum": 0
+        },
+        "y2": {
+          "type": "number",
+          "minimum": 0
+        },
+        "label": {
+          "$ref": "#/$defs/BoxLabel"
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "OcrItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "box_index",
+        "raw_text",
+        "normalize_rule_version"
+      ],
+      "properties": {
+        "box_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "raw_text": {
+          "type": "string"
+        },
+        "normalized_text": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "normalize_rule_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "null_reason": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/NullReason"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "Counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "total",
+        "train",
+        "val",
+        "locked_test",
+        "candidate_pool"
+      ],
+      "properties": {
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "train": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "val": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "locked_test": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "candidate_pool": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "SourceComposition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "initial_self_capture",
+        "public_dataset",
+        "online_feedback",
+        "synthetic"
+      ],
+      "properties": {
+        "initial_self_capture": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "public_dataset": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "online_feedback": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "synthetic": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "Metrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sample_count",
+        "eval_dataset_id",
+        "eval_split"
+      ],
+      "properties": {
+        "mAP50": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "ocr_exact": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "cer": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "e2e_accuracy": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "sample_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "eval_dataset_id": {
+          "$ref": "#/$defs/DatasetId"
+        },
+        "eval_split": {
+          "type": "string",
+          "enum": [
+            "val",
+            "locked_test"
+          ]
+        }
+      }
+    },
+    "ValMetrics": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/Metrics"
+        },
+        {
+          "properties": {
+            "eval_split": {
+              "const": "val"
+            }
+          }
+        }
+      ]
+    },
+    "TestMetrics": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/Metrics"
+        },
+        {
+          "properties": {
+            "eval_split": {
+              "const": "locked_test"
+            }
+          }
+        }
+      ]
+    },
+    "Latency": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "p50_ms",
+        "p95_ms",
+        "device"
+      ],
+      "properties": {
+        "p50_ms": {
+          "type": "number",
+          "minimum": 0
+        },
+        "p95_ms": {
+          "type": "number",
+          "minimum": 0
+        },
+        "device": {
+          "$ref": "#/$defs/Device"
+        },
+        "batch_size": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "warmup": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "runs": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "Component": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "artifact_id",
+        "role",
+        "weights_uri",
+        "weights_sha256",
+        "framework",
+        "version"
+      ],
+      "properties": {
+        "artifact_id": {
+          "$ref": "#/$defs/ArtifactId"
+        },
+        "role": {
+          "$ref": "#/$defs/ComponentRole"
+        },
+        "weights_uri": {
+          "$ref": "#/$defs/S3Uri"
+        },
+        "weights_sha256": {
+          "$ref": "#/$defs/Sha256"
+        },
+        "framework": {
+          "$ref": "#/$defs/Framework"
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "Optimization": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/OptimizationKind"
+        },
+        "source_model_id": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ModelId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "accuracy_delta": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "notes": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "Detection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "box",
+        "label",
+        "score"
+      ],
+      "properties": {
+        "box": {
+          "$ref": "#/$defs/Box"
+        },
+        "label": {
+          "$ref": "#/$defs/BoxLabel"
+        },
+        "score": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "OcrResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "box_index",
+        "text"
+      ],
+      "properties": {
+        "box_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "text": {
+          "type": "string"
+        },
+        "normalized_text": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "score": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "ParsedOutput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "detections",
+        "ocr",
+        "normalized_date",
+        "date_format",
+        "parse_status",
+        "warnings"
+      ],
+      "properties": {
+        "detections": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Detection"
+          }
+        },
+        "ocr": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/OcrResult"
+          }
+        },
+        "normalized_date": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "date_format": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "parse_status": {
+          "$ref": "#/$defs/ParseStatus"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "ManifestRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sample_id",
+        "annotation_id",
+        "split",
+        "image_sha256",
+        "annotation_sha256"
+      ],
+      "properties": {
+        "sample_id": {
+          "$ref": "#/$defs/SampleId"
+        },
+        "annotation_id": {
+          "$ref": "#/$defs/AnnotationId"
+        },
+        "split": {
+          "$ref": "#/$defs/Split"
+        },
+        "image_sha256": {
+          "$ref": "#/$defs/Sha256"
+        },
+        "annotation_sha256": {
+          "$ref": "#/$defs/Sha256"
+        },
+        "group_id": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/GroupId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

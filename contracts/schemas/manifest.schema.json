@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dateloop.local/schemas/manifest.schema.json",
+  "title": "DateLoop Dataset Manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "dataset_id",
+    "parent_dataset_id",
+    "created_at",
+    "split_policy_version",
+    "label_config_version",
+    "rows"
+  ],
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/SchemaVersion"
+    },
+    "dataset_id": {
+      "$ref": "common.schema.json#/$defs/DatasetId"
+    },
+    "parent_dataset_id": {
+      "oneOf": [
+        {
+          "$ref": "common.schema.json#/$defs/DatasetId"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "created_at": {
+      "$ref": "common.schema.json#/$defs/DateTime"
+    },
+    "split_policy_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "label_config_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "rows": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/ManifestRow"
+      }
+    }
+  },
+  "description": "Canonical dataset manifest; rows sorted by sample_id before hashing."
+}

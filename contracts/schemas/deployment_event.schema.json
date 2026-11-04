@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dateloop.local/schemas/deployment_event.schema.json",
+  "title": "DateLoop Deployment Event",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "event_id",
+    "deployment_id",
+    "event_type",
+    "operator",
+    "result",
+    "created_at"
+  ],
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/SchemaVersion"
+    },
+    "event_id": {
+      "$ref": "common.schema.json#/$defs/EventId"
+    },
+    "deployment_id": {
+      "$ref": "common.schema.json#/$defs/DeploymentId"
+    },
+    "event_type": {
+      "$ref": "common.schema.json#/$defs/DeploymentEventType"
+    },
+    "from_model_id": {
+      "oneOf": [
+        {
+          "$ref": "common.schema.json#/$defs/ModelId"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "to_model_id": {
+      "oneOf": [
+        {
+          "$ref": "common.schema.json#/$defs/ModelId"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "operator": {
+      "type": "string",
+      "minLength": 1
+    },
+    "reason": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "result": {
+      "type": "string",
+      "enum": [
+        "success",
+        "failed"
+      ]
+    },
+    "created_at": {
+      "$ref": "common.schema.json#/$defs/DateTime"
+    }
+  },
+  "description": "Append-only deployment audit event."
+}
