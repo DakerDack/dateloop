@@ -152,6 +152,9 @@ ID 正则（JSON Schema 使用）：
 | report_uri | S3Uri | 是 | 准入报告对象 |
 | decision | string | 是 | `passed` / `failed` / `pending` |
 | evaluated_at | datetime | 是 | |
+| model_id | string | 是 | 绑定模型版本 |
+| dataset_id | string | 是 | 绑定训练数据版本 |
+| component_weights | object[] | 是 | 恰好 2 个 `{artifact_id, weights_sha256}` |
 | metrics | AdmissionMetrics | 是 | 准入依据 |
 | checks | object | 否 | 附加检查 |
 
@@ -502,6 +505,12 @@ AdmissionReport 示例：
   "report_uri": "s3://dateloop-models/mdl_.../admission_report.json",
   "decision": "passed",
   "evaluated_at": "2026-11-04T13:30:00Z",
+  "model_id": "mdl_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3",
+  "dataset_id": "ds_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3",
+  "component_weights": [
+    {"artifact_id": "art_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3", "weights_sha256": "sha256:11aa...."},
+    {"artifact_id": "art_01J8Z3K4Q5R6S7T8V9W0X1Y2Z4", "weights_sha256": "sha256:22bb...."}
+  ],
   "metrics": {
     "eval_dataset_id": "ds_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3",
     "eval_split": "val",
@@ -522,6 +531,7 @@ AdmissionReport 示例：
 - 每个组件 `weights_sha256` 与对象内容一致；注册时校验对象存在；
 - `val_metrics.eval_split == "val"`；`test_metrics` 只能为 `locked_test`；
 - **准入/切换只能读 `val_metrics` 与 `admission.metrics`；`admission.metrics.eval_split` 必须为 `val`，`sample_count >=1`**；
+- `admission.model_id` / `dataset_id` 必须与模型注册记录一致；`component_weights` 的 `artifact_id`/`weights_sha256` 必须与组件一致；
 - `status=registered` 时 `admission` 必填且 `decision=passed`；
 - `optimization.source_model_id` 必须存在，且 `accuracy_delta` 在验证集上计算；
 - `retired` 不删除产物。

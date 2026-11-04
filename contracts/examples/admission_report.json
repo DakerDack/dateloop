@@ -3,6 +3,18 @@
   "report_uri": "s3://dateloop-models/mdl_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3/admission_report.json",
   "decision": "passed",
   "evaluated_at": "2026-11-04T10:05:00Z",
+  "model_id": "mdl_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3",
+  "dataset_id": "ds_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3",
+  "component_weights": [
+    {
+      "artifact_id": "art_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3",
+      "weights_sha256": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    },
+    {
+      "artifact_id": "art_01J8Z3K4Q5R6S7T8V9W0X1Y2Z4",
+      "weights_sha256": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+    }
+  ],
   "metrics": {
     "eval_dataset_id": "ds_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3",
     "eval_split": "val",

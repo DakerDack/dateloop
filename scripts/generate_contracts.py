@@ -294,12 +294,37 @@ def common_defs():
         "AdmissionReport": {
             "type": "object",
             "additionalProperties": False,
-            "required": ["policy_version", "report_uri", "decision", "evaluated_at", "metrics"],
+            "required": [
+                "policy_version",
+                "report_uri",
+                "decision",
+                "evaluated_at",
+                "model_id",
+                "dataset_id",
+                "component_weights",
+                "metrics",
+            ],
             "properties": {
                 "policy_version": {"type": "string", "minLength": 1},
                 "report_uri": ref("S3Uri"),
                 "decision": {"type": "string", "enum": ["passed", "failed", "pending"]},
                 "evaluated_at": ref("DateTime"),
+                "model_id": ref("ModelId"),
+                "dataset_id": ref("DatasetId"),
+                "component_weights": {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": False,
+                        "required": ["artifact_id", "weights_sha256"],
+                        "properties": {
+                            "artifact_id": ref("ArtifactId"),
+                            "weights_sha256": ref("Sha256"),
+                        },
+                    },
+                },
                 "metrics": ref("AdmissionMetrics"),
                 "checks": {"type": "object"},
             },
@@ -1053,6 +1078,12 @@ def examples():
             "report_uri": "s3://dateloop-models/" + MDL + "/admission_report.json",
             "decision": "passed",
             "evaluated_at": UPDATED,
+            "model_id": MDL,
+            "dataset_id": DS,
+            "component_weights": [
+                {"artifact_id": ART1, "weights_sha256": H5},
+                {"artifact_id": ART2, "weights_sha256": H6},
+            ],
             "metrics": {
                 "eval_dataset_id": DS,
                 "eval_split": "val",

@@ -673,6 +673,9 @@
         "report_uri",
         "decision",
         "evaluated_at",
+        "model_id",
+        "dataset_id",
+        "component_weights",
         "metrics"
       ],
       "properties": {
@@ -693,6 +696,33 @@
         },
         "evaluated_at": {
           "$ref": "#/$defs/DateTime"
+        },
+        "model_id": {
+          "$ref": "#/$defs/ModelId"
+        },
+        "dataset_id": {
+          "$ref": "#/$defs/DatasetId"
+        },
+        "component_weights": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "artifact_id",
+              "weights_sha256"
+            ],
+            "properties": {
+              "artifact_id": {
+                "$ref": "#/$defs/ArtifactId"
+              },
+              "weights_sha256": {
+                "$ref": "#/$defs/Sha256"
+              }
+            }
+          }
         },
         "metrics": {
           "$ref": "#/$defs/AdmissionMetrics"

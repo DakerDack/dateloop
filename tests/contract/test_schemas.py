@@ -128,6 +128,16 @@ def test_admission_rejects_locked_test(validators, examples):
     assert errors(validators["admission_report"], bad)
 
 
+def test_admission_binds_model_and_weights(validators, examples):
+    missing_model = copy.deepcopy(examples["admission_report"])
+    del missing_model["model_id"]
+    assert errors(validators["admission_report"], missing_model)
+
+    missing_weight = copy.deepcopy(examples["admission_report"])
+    missing_weight["component_weights"] = missing_weight["component_weights"][:1]
+    assert errors(validators["admission_report"], missing_weight)
+
+
 def test_registered_model_requires_passed_admission(validators, examples):
     model = copy.deepcopy(examples["model_version"])
     model["status"] = "registered"
