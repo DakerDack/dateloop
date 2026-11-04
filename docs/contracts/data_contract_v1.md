@@ -538,7 +538,7 @@ Manifest 文件示例：
 | schema_version | string | 是 | `v1` |
 | feedback_id | string | 是 | FK → Feedback，唯一 |
 | ls_project_id | string | 是 | Label Studio 项目 |
-| ls_task_id | string | 是 | LS 返回的 task id |
+| ls_task_id | string/null | 否 | LS 返回的 task id；`synced` 时必填 |
 | external_id | string | 是 | 固定为 `feedback_id` |
 | sync_status | string | 是 | `pending/synced/failed` |
 | attempts | integer | 是 | `>=0` |

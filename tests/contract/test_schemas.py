@@ -112,6 +112,21 @@ def test_reannotation_rejects_unknown_sync_status(validators, examples):
     assert errors(validators["reannotation_task"], bad)
 
 
+def test_reannotation_synced_requires_task_id(validators, examples):
+    bad = copy.deepcopy(examples["reannotation_task"])
+    bad["sync_status"] = "synced"
+    bad["ls_task_id"] = None
+    assert errors(validators["reannotation_task"], bad)
+
+
+def test_reannotation_pending_can_have_no_task_id(validators, examples):
+    pending = copy.deepcopy(examples["reannotation_task"])
+    pending["sync_status"] = "pending"
+    pending["ls_task_id"] = None
+    pending["synced_at"] = None
+    assert errors(validators["reannotation_task"], pending) == []
+
+
 def test_deployment_rejects_traffic_ratio_above_100(validators, examples):
     bad = copy.deepcopy(examples["deployment"])
     bad["traffic_ratio"] = 101

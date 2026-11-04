@@ -617,7 +617,6 @@ def object_schemas():
             "task_link_id",
             "feedback_id",
             "ls_project_id",
-            "ls_task_id",
             "external_id",
             "sync_status",
             "attempts",
@@ -628,7 +627,7 @@ def object_schemas():
             "task_link_id": sref("TaskLinkId"),
             "feedback_id": sref("FeedbackId"),
             "ls_project_id": {"type": "string", "minLength": 1},
-            "ls_task_id": {"type": "string", "minLength": 1},
+            "ls_task_id": {"oneOf": [{"type": "string", "minLength": 1}, {"type": "null"}]},
             "external_id": {"type": "string", "minLength": 1},
             "sync_status": sref("SyncStatus"),
             "attempts": {"type": "integer", "minimum": 0},
@@ -639,6 +638,14 @@ def object_schemas():
         },
         "Mapping between feedback and a Label Studio task.",
     )
+    schemas["reannotation_task"]["if"] = {"properties": {"sync_status": {"const": "synced"}}}
+    schemas["reannotation_task"]["then"] = {
+        "required": ["ls_task_id", "synced_at"],
+        "properties": {
+            "ls_task_id": {"type": "string", "minLength": 1},
+            "synced_at": {"type": "string", "format": "date-time"},
+        },
+    }
 
     schemas["deployment"] = obj(
         "deployment",

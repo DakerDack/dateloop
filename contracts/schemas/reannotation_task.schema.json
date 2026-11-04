@@ -9,7 +9,6 @@
     "task_link_id",
     "feedback_id",
     "ls_project_id",
-    "ls_task_id",
     "external_id",
     "sync_status",
     "attempts",
@@ -30,8 +29,15 @@
       "minLength": 1
     },
     "ls_task_id": {
-      "type": "string",
-      "minLength": 1
+      "oneOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "external_id": {
       "type": "string",
@@ -68,5 +74,28 @@
       "format": "date-time"
     }
   },
-  "description": "Mapping between feedback and a Label Studio task."
+  "description": "Mapping between feedback and a Label Studio task.",
+  "if": {
+    "properties": {
+      "sync_status": {
+        "const": "synced"
+      }
+    }
+  },
+  "then": {
+    "required": [
+      "ls_task_id",
+      "synced_at"
+    ],
+    "properties": {
+      "ls_task_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "synced_at": {
+        "type": "string",
+        "format": "date-time"
+      }
+    }
+  }
 }
