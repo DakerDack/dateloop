@@ -203,8 +203,55 @@
       "enum": [
         "ultralytics",
         "paddleocr",
+        "other"
+      ]
+    },
+    "ArtifactFormat": {
+      "type": "string",
+      "enum": [
+        "pt",
+        "pdparams",
         "onnx",
         "other"
+      ]
+    },
+    "Runtime": {
+      "type": "string",
+      "enum": [
+        "ultralytics",
+        "paddleocr",
+        "onnxruntime",
+        "other"
+      ]
+    },
+    "ColorSpace": {
+      "type": "string",
+      "enum": [
+        "RGB",
+        "BGR"
+      ]
+    },
+    "ResizeMode": {
+      "type": "string",
+      "enum": [
+        "letterbox",
+        "RecResizeImg",
+        "resize",
+        "none"
+      ]
+    },
+    "DecodeMode": {
+      "type": "string",
+      "enum": [
+        "yolo",
+        "ctc"
+      ]
+    },
+    "CoordinateMapping": {
+      "type": "string",
+      "enum": [
+        "letterbox_to_original",
+        "none"
       ]
     },
     "Device": {
@@ -373,14 +420,9 @@
         }
       }
     },
-    "Metrics": {
+    "DetectionMetrics": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "sample_count",
-        "eval_dataset_id",
-        "eval_split"
-      ],
       "properties": {
         "mAP50": {
           "type": [
@@ -390,7 +432,21 @@
           "minimum": 0,
           "maximum": 1
         },
-        "ocr_exact": {
+        "mAP50_95": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "OcrMetrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "exact_match": {
           "type": [
             "number",
             "null"
@@ -404,8 +460,14 @@
             "null"
           ],
           "minimum": 0
-        },
-        "e2e_accuracy": {
+        }
+      }
+    },
+    "E2EMetrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "accuracy": {
           "type": [
             "number",
             "null"
@@ -413,49 +475,232 @@
           "minimum": 0,
           "maximum": 1
         },
-        "sample_count": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "eval_dataset_id": {
-          "$ref": "#/$defs/DatasetId"
-        },
-        "eval_split": {
-          "type": "string",
-          "enum": [
-            "val",
-            "locked_test"
+        "definition_version": {
+          "type": [
+            "string",
+            "null"
           ]
         }
       }
     },
     "ValMetrics": {
-      "allOf": [
-        {
-          "$ref": "#/$defs/Metrics"
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "eval_dataset_id",
+        "eval_split",
+        "sample_count",
+        "detection",
+        "ocr",
+        "e2e"
+      ],
+      "properties": {
+        "eval_dataset_id": {
+          "$ref": "#/$defs/DatasetId"
         },
-        {
-          "properties": {
-            "eval_split": {
-              "const": "val"
+        "eval_split": {
+          "const": "val"
+        },
+        "sample_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "detection": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/DetectionMetrics"
+            },
+            {
+              "type": "null"
             }
-          }
+          ]
+        },
+        "ocr": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/OcrMetrics"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "e2e": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/E2EMetrics"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
-      ]
+      }
     },
     "TestMetrics": {
-      "allOf": [
-        {
-          "$ref": "#/$defs/Metrics"
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "eval_dataset_id",
+        "eval_split",
+        "sample_count",
+        "detection",
+        "ocr",
+        "e2e"
+      ],
+      "properties": {
+        "eval_dataset_id": {
+          "$ref": "#/$defs/DatasetId"
         },
-        {
+        "eval_split": {
+          "const": "locked_test"
+        },
+        "sample_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "detection": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/DetectionMetrics"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ocr": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/OcrMetrics"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "e2e": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/E2EMetrics"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "AdmissionMetrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "eval_dataset_id",
+        "eval_split",
+        "sample_count",
+        "detection",
+        "ocr"
+      ],
+      "properties": {
+        "eval_dataset_id": {
+          "$ref": "#/$defs/DatasetId"
+        },
+        "eval_split": {
+          "const": "val"
+        },
+        "sample_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "detection": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "mAP50"
+          ],
           "properties": {
-            "eval_split": {
-              "const": "locked_test"
+            "mAP50": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "mAP50_95": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 1
             }
           }
+        },
+        "ocr": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "exact_match",
+            "cer"
+          ],
+          "properties": {
+            "exact_match": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "cer": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        },
+        "e2e": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/E2EMetrics"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
-      ]
+      }
+    },
+    "AdmissionReport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "policy_version",
+        "report_uri",
+        "decision",
+        "evaluated_at",
+        "metrics"
+      ],
+      "properties": {
+        "policy_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "report_uri": {
+          "$ref": "#/$defs/S3Uri"
+        },
+        "decision": {
+          "type": "string",
+          "enum": [
+            "passed",
+            "failed",
+            "pending"
+          ]
+        },
+        "evaluated_at": {
+          "$ref": "#/$defs/DateTime"
+        },
+        "metrics": {
+          "$ref": "#/$defs/AdmissionMetrics"
+        },
+        "checks": {
+          "type": "object"
+        }
+      }
     },
     "Latency": {
       "type": "object",
@@ -500,7 +745,12 @@
         "weights_uri",
         "weights_sha256",
         "framework",
-        "version"
+        "artifact_format",
+        "runtime",
+        "version",
+        "input_shape",
+        "preprocess",
+        "postprocess"
       ],
       "properties": {
         "artifact_id": {
@@ -518,9 +768,127 @@
         "framework": {
           "$ref": "#/$defs/Framework"
         },
+        "artifact_format": {
+          "$ref": "#/$defs/ArtifactFormat"
+        },
+        "runtime": {
+          "$ref": "#/$defs/Runtime"
+        },
         "version": {
           "type": "string",
           "minLength": 1
+        },
+        "input_shape": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 3,
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "preprocess": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "version"
+          ],
+          "properties": {
+            "version": {
+              "type": "string",
+              "minLength": 1
+            },
+            "color_space": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/ColorSpace"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "resize_mode": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/ResizeMode"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "pad_value": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "normalize": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "mean": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      }
+                    },
+                    "std": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      }
+                    },
+                    "scale": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "postprocess": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "version"
+          ],
+          "properties": {
+            "version": {
+              "type": "string",
+              "minLength": 1
+            },
+            "decode": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/DecodeMode"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "coordinate_mapping": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/CoordinateMapping"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
         }
       }
     },

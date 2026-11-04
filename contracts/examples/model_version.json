@@ -9,36 +9,101 @@
     {
       "artifact_id": "art_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3",
       "role": "detector",
-      "weights_uri": "s3://dateloop-models/mdl_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3/detector.onnx",
+      "weights_uri": "s3://dateloop-models/mdl_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3/detector.pt",
       "weights_sha256": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
-      "framework": "onnx",
-      "version": "yolov8n-onnx"
+      "framework": "ultralytics",
+      "artifact_format": "pt",
+      "runtime": "ultralytics",
+      "version": "yolov8n",
+      "input_shape": [
+        640,
+        640
+      ],
+      "preprocess": {
+        "version": "det-pp-v1",
+        "color_space": "RGB",
+        "resize_mode": "letterbox",
+        "pad_value": 114,
+        "normalize": {
+          "mean": [
+            0,
+            0,
+            0
+          ],
+          "std": [
+            1,
+            1,
+            1
+          ],
+          "scale": 0.0039215686
+        }
+      },
+      "postprocess": {
+        "version": "det-post-v1",
+        "decode": "yolo",
+        "coordinate_mapping": "letterbox_to_original"
+      }
     },
     {
       "artifact_id": "art_01J8Z3K4Q5R6S7T8V9W0X1Y2Z4",
       "role": "recognizer",
-      "weights_uri": "s3://dateloop-models/mdl_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3/ocr_rec.onnx",
+      "weights_uri": "s3://dateloop-models/mdl_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3/ocr_rec.pdparams",
       "weights_sha256": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
-      "framework": "onnx",
-      "version": "ppocr-mobile-onnx"
+      "framework": "paddleocr",
+      "artifact_format": "pdparams",
+      "runtime": "paddleocr",
+      "version": "PP-OCRv5_mobile_rec",
+      "input_shape": [
+        3,
+        48,
+        320
+      ],
+      "preprocess": {
+        "version": "ocr-pp-v1",
+        "color_space": "BGR",
+        "resize_mode": "RecResizeImg",
+        "pad_value": null,
+        "normalize": {
+          "mean": [
+            0.5,
+            0.5,
+            0.5
+          ],
+          "std": [
+            0.5,
+            0.5,
+            0.5
+          ],
+          "scale": 1.0
+        }
+      },
+      "postprocess": {
+        "version": "ocr-post-v1",
+        "decode": "ctc",
+        "coordinate_mapping": "none"
+      }
     }
   ],
-  "input_size": [
-    640,
-    640
-  ],
-  "preprocess_version": "pp-v1",
-  "postprocess_version": "post-v1",
+  "pipeline_version": "v0-yolo-ppocr",
   "val_metrics": {
-    "mAP50": 0.82,
-    "ocr_exact": 0.91,
-    "cer": 0.04,
-    "e2e_accuracy": 0.88,
-    "sample_count": 120,
     "eval_dataset_id": "ds_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3",
-    "eval_split": "val"
+    "eval_split": "val",
+    "sample_count": 120,
+    "detection": {
+      "mAP50": 0.82,
+      "mAP50_95": 0.55
+    },
+    "ocr": {
+      "exact_match": 0.91,
+      "cer": 0.04
+    },
+    "e2e": {
+      "accuracy": 0.88,
+      "definition_version": "e2e-v1"
+    }
   },
   "test_metrics": null,
+  "admission": null,
   "latency_ms": {
     "p50_ms": 180,
     "p95_ms": 320,
@@ -49,10 +114,10 @@
   },
   "size_bytes": 25165824,
   "optimization": {
-    "kind": "onnx",
+    "kind": "none",
     "source_model_id": null,
     "accuracy_delta": null,
-    "notes": "FP32 ONNX"
+    "notes": "V0 native weights"
   },
   "eval_script_commit": "515f816260cc20226b5ccf8a8c308b35f771a86a",
   "environment_lock_uri": "s3://dateloop-models/mdl_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3/environment.lock",

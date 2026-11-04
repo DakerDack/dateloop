@@ -123,7 +123,13 @@ def common_defs():
         "NullReason": {"type": "string", "enum": ["no_text", "unreadable", "out_of_scope", "other"]},
         "OptimizationKind": {"type": "string", "enum": ["none", "onnx", "int8", "pruned"]},
         "ComponentRole": {"type": "string", "enum": ["detector", "recognizer"]},
-        "Framework": {"type": "string", "enum": ["ultralytics", "paddleocr", "onnx", "other"]},
+        "Framework": {"type": "string", "enum": ["ultralytics", "paddleocr", "other"]},
+        "ArtifactFormat": {"type": "string", "enum": ["pt", "pdparams", "onnx", "other"]},
+        "Runtime": {"type": "string", "enum": ["ultralytics", "paddleocr", "onnxruntime", "other"]},
+        "ColorSpace": {"type": "string", "enum": ["RGB", "BGR"]},
+        "ResizeMode": {"type": "string", "enum": ["letterbox", "RecResizeImg", "resize", "none"]},
+        "DecodeMode": {"type": "string", "enum": ["yolo", "ctc"]},
+        "CoordinateMapping": {"type": "string", "enum": ["letterbox_to_original", "none"]},
         "Device": {"type": "string", "enum": ["cpu", "cuda"]},
         "ErrorType": {
             "type": "string",
@@ -192,31 +198,111 @@ def common_defs():
                 "synthetic": {"type": "integer", "minimum": 0},
             },
         },
-        "Metrics": {
+        "DetectionMetrics": {
             "type": "object",
             "additionalProperties": False,
-            "required": ["sample_count", "eval_dataset_id", "eval_split"],
             "properties": {
                 "mAP50": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
-                "ocr_exact": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+                "mAP50_95": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+            },
+        },
+        "OcrMetrics": {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                "exact_match": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
                 "cer": {"type": ["number", "null"], "minimum": 0},
-                "e2e_accuracy": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
-                "sample_count": {"type": "integer", "minimum": 0},
-                "eval_dataset_id": ref("DatasetId"),
-                "eval_split": {"type": "string", "enum": ["val", "locked_test"]},
+            },
+        },
+        "E2EMetrics": {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                "accuracy": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+                "definition_version": {"type": ["string", "null"]},
             },
         },
         "ValMetrics": {
-            "allOf": [
-                ref("Metrics"),
-                {"properties": {"eval_split": {"const": "val"}}},
-            ]
+            "type": "object",
+            "additionalProperties": False,
+            "required": [
+                "eval_dataset_id",
+                "eval_split",
+                "sample_count",
+                "detection",
+                "ocr",
+                "e2e",
+            ],
+            "properties": {
+                "eval_dataset_id": ref("DatasetId"),
+                "eval_split": {"const": "val"},
+                "sample_count": {"type": "integer", "minimum": 0},
+                "detection": {"oneOf": [ref("DetectionMetrics"), {"type": "null"}]},
+                "ocr": {"oneOf": [ref("OcrMetrics"), {"type": "null"}]},
+                "e2e": {"oneOf": [ref("E2EMetrics"), {"type": "null"}]},
+            },
         },
         "TestMetrics": {
-            "allOf": [
-                ref("Metrics"),
-                {"properties": {"eval_split": {"const": "locked_test"}}},
-            ]
+            "type": "object",
+            "additionalProperties": False,
+            "required": [
+                "eval_dataset_id",
+                "eval_split",
+                "sample_count",
+                "detection",
+                "ocr",
+                "e2e",
+            ],
+            "properties": {
+                "eval_dataset_id": ref("DatasetId"),
+                "eval_split": {"const": "locked_test"},
+                "sample_count": {"type": "integer", "minimum": 0},
+                "detection": {"oneOf": [ref("DetectionMetrics"), {"type": "null"}]},
+                "ocr": {"oneOf": [ref("OcrMetrics"), {"type": "null"}]},
+                "e2e": {"oneOf": [ref("E2EMetrics"), {"type": "null"}]},
+            },
+        },
+        "AdmissionMetrics": {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["eval_dataset_id", "eval_split", "sample_count", "detection", "ocr"],
+            "properties": {
+                "eval_dataset_id": ref("DatasetId"),
+                "eval_split": {"const": "val"},
+                "sample_count": {"type": "integer", "minimum": 1},
+                "detection": {
+                    "type": "object",
+                    "additionalProperties": False,
+                    "required": ["mAP50"],
+                    "properties": {
+                        "mAP50": {"type": "number", "minimum": 0, "maximum": 1},
+                        "mAP50_95": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+                    },
+                },
+                "ocr": {
+                    "type": "object",
+                    "additionalProperties": False,
+                    "required": ["exact_match", "cer"],
+                    "properties": {
+                        "exact_match": {"type": "number", "minimum": 0, "maximum": 1},
+                        "cer": {"type": "number", "minimum": 0},
+                    },
+                },
+                "e2e": {"oneOf": [ref("E2EMetrics"), {"type": "null"}]},
+            },
+        },
+        "AdmissionReport": {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["policy_version", "report_uri", "decision", "evaluated_at", "metrics"],
+            "properties": {
+                "policy_version": {"type": "string", "minLength": 1},
+                "report_uri": ref("S3Uri"),
+                "decision": {"type": "string", "enum": ["passed", "failed", "pending"]},
+                "evaluated_at": ref("DateTime"),
+                "metrics": ref("AdmissionMetrics"),
+                "checks": {"type": "object"},
+            },
         },
         "Latency": {
             "type": "object",
@@ -240,7 +326,12 @@ def common_defs():
                 "weights_uri",
                 "weights_sha256",
                 "framework",
+                "artifact_format",
+                "runtime",
                 "version",
+                "input_shape",
+                "preprocess",
+                "postprocess",
             ],
             "properties": {
                 "artifact_id": ref("ArtifactId"),
@@ -248,7 +339,58 @@ def common_defs():
                 "weights_uri": ref("S3Uri"),
                 "weights_sha256": ref("Sha256"),
                 "framework": ref("Framework"),
+                "artifact_format": ref("ArtifactFormat"),
+                "runtime": ref("Runtime"),
                 "version": {"type": "string", "minLength": 1},
+                "input_shape": {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 3,
+                    "items": {"type": "integer", "minimum": 1},
+                },
+                "preprocess": {
+                    "type": "object",
+                    "additionalProperties": False,
+                    "required": ["version"],
+                    "properties": {
+                        "version": {"type": "string", "minLength": 1},
+                        "color_space": {"oneOf": [ref("ColorSpace"), {"type": "null"}]},
+                        "resize_mode": {"oneOf": [ref("ResizeMode"), {"type": "null"}]},
+                        "pad_value": {"type": ["number", "null"]},
+                        "normalize": {
+                            "oneOf": [
+                                {
+                                    "type": "object",
+                                    "additionalProperties": False,
+                                    "properties": {
+                                        "mean": {
+                                            "type": "array",
+                                            "items": {"type": "number"},
+                                        },
+                                        "std": {
+                                            "type": "array",
+                                            "items": {"type": "number"},
+                                        },
+                                        "scale": {"type": ["number", "null"]},
+                                    },
+                                },
+                                {"type": "null"},
+                            ]
+                        },
+                    },
+                },
+                "postprocess": {
+                    "type": "object",
+                    "additionalProperties": False,
+                    "required": ["version"],
+                    "properties": {
+                        "version": {"type": "string", "minLength": 1},
+                        "decode": {"oneOf": [ref("DecodeMode"), {"type": "null"}]},
+                        "coordinate_mapping": {
+                            "oneOf": [ref("CoordinateMapping"), {"type": "null"}]
+                        },
+                    },
+                },
             },
         },
         "Optimization": {
@@ -470,9 +612,6 @@ def object_schemas():
             "config_hash",
             "git_commit",
             "components",
-            "input_size",
-            "preprocess_version",
-            "postprocess_version",
             "val_metrics",
             "eval_script_commit",
             "environment_lock_uri",
@@ -487,21 +626,16 @@ def object_schemas():
             "config_uri": sref("S3Uri"),
             "config_hash": sref("Sha256"),
             "git_commit": sref("GitCommit"),
-            "components": {"type": "array", "minItems": 1, "items": sref("Component")},
-            "input_size": {
+            "components": {
                 "type": "array",
-                "prefixItems": [
-                    {"type": "integer", "minimum": 1},
-                    {"type": "integer", "minimum": 1},
-                ],
-                "items": False,
                 "minItems": 2,
                 "maxItems": 2,
+                "items": sref("Component"),
             },
-            "preprocess_version": {"type": "string", "minLength": 1},
-            "postprocess_version": {"type": "string", "minLength": 1},
+            "pipeline_version": {"type": "string", "minLength": 1},
             "val_metrics": sref("ValMetrics"),
             "test_metrics": {"oneOf": [sref("TestMetrics"), {"type": "null"}]},
+            "admission": {"oneOf": [sref("AdmissionReport"), {"type": "null"}]},
             "latency_ms": {"oneOf": [sref("Latency"), {"type": "null"}]},
             "size_bytes": {"type": ["integer", "null"], "minimum": 0},
             "optimization": {"oneOf": [sref("Optimization"), {"type": "null"}]},
@@ -511,12 +645,44 @@ def object_schemas():
             "created_by": {"type": "string", "minLength": 1},
             "created_at": sref("DateTime"),
         },
-        "A deployable model version: detector + recognizer components.",
+        "A deployable model version: exactly one detector and one recognizer.",
     )
     schemas["model_version"]["properties"]["components"]["allOf"] = [
-        {"contains": {"required": ["role"], "properties": {"role": {"const": "detector"}}}},
-        {"contains": {"required": ["role"], "properties": {"role": {"const": "recognizer"}}}},
+        {
+            "contains": {
+                "required": ["role"],
+                "properties": {"role": {"const": "detector"}},
+            },
+            "minContains": 1,
+            "maxContains": 1,
+        },
+        {
+            "contains": {
+                "required": ["role"],
+                "properties": {"role": {"const": "recognizer"}},
+            },
+            "minContains": 1,
+            "maxContains": 1,
+        },
     ]
+    schemas["model_version"]["if"] = {"properties": {"status": {"const": "registered"}}}
+    schemas["model_version"]["then"] = {
+        "required": ["admission"],
+        "properties": {
+            "admission": {
+                "type": "object",
+                "required": ["decision"],
+                "properties": {"decision": {"const": "passed"}},
+            }
+        },
+    }
+
+    schemas["admission_report"] = {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$id": SCHEMA_URI + "admission_report.schema.json",
+        "title": "DateLoop Admission Report",
+        "$ref": "common.schema.json#/$defs/AdmissionReport",
+    }
 
     schemas["prediction_snapshot"] = obj(
         "prediction_snapshot",
@@ -667,6 +833,7 @@ def object_schemas():
             "status": sref("DeploymentStatus"),
             "previous_deployment_id": {"oneOf": [sref("DeploymentId"), {"type": "null"}]},
             "admission_report_uri": {"oneOf": [sref("S3Uri"), {"type": "null"}]},
+            "admission_policy_version": {"type": ["string", "null"]},
             "traffic_ratio": {"type": "number", "minimum": 0, "maximum": 100},
             "activated_at": {"type": ["string", "null"], "format": "date-time"},
             "operator": {"type": "string", "minLength": 1},
@@ -797,33 +964,69 @@ def examples():
                 {
                     "artifact_id": ART1,
                     "role": "detector",
-                    "weights_uri": "s3://dateloop-models/" + MDL + "/detector.onnx",
+                    "weights_uri": "s3://dateloop-models/" + MDL + "/detector.pt",
                     "weights_sha256": H5,
-                    "framework": "onnx",
-                    "version": "yolov8n-onnx",
+                    "framework": "ultralytics",
+                    "artifact_format": "pt",
+                    "runtime": "ultralytics",
+                    "version": "yolov8n",
+                    "input_shape": [640, 640],
+                    "preprocess": {
+                        "version": "det-pp-v1",
+                        "color_space": "RGB",
+                        "resize_mode": "letterbox",
+                        "pad_value": 114,
+                        "normalize": {
+                            "mean": [0, 0, 0],
+                            "std": [1, 1, 1],
+                            "scale": 0.0039215686,
+                        },
+                    },
+                    "postprocess": {
+                        "version": "det-post-v1",
+                        "decode": "yolo",
+                        "coordinate_mapping": "letterbox_to_original",
+                    },
                 },
                 {
                     "artifact_id": ART2,
                     "role": "recognizer",
-                    "weights_uri": "s3://dateloop-models/" + MDL + "/ocr_rec.onnx",
+                    "weights_uri": "s3://dateloop-models/" + MDL + "/ocr_rec.pdparams",
                     "weights_sha256": H6,
-                    "framework": "onnx",
-                    "version": "ppocr-mobile-onnx",
+                    "framework": "paddleocr",
+                    "artifact_format": "pdparams",
+                    "runtime": "paddleocr",
+                    "version": "PP-OCRv5_mobile_rec",
+                    "input_shape": [3, 48, 320],
+                    "preprocess": {
+                        "version": "ocr-pp-v1",
+                        "color_space": "BGR",
+                        "resize_mode": "RecResizeImg",
+                        "pad_value": None,
+                        "normalize": {
+                            "mean": [0.5, 0.5, 0.5],
+                            "std": [0.5, 0.5, 0.5],
+                            "scale": 1.0,
+                        },
+                    },
+                    "postprocess": {
+                        "version": "ocr-post-v1",
+                        "decode": "ctc",
+                        "coordinate_mapping": "none",
+                    },
                 },
             ],
-            "input_size": [640, 640],
-            "preprocess_version": "pp-v1",
-            "postprocess_version": "post-v1",
+            "pipeline_version": "v0-yolo-ppocr",
             "val_metrics": {
-                "mAP50": 0.82,
-                "ocr_exact": 0.91,
-                "cer": 0.04,
-                "e2e_accuracy": 0.88,
-                "sample_count": 120,
                 "eval_dataset_id": DS,
                 "eval_split": "val",
+                "sample_count": 120,
+                "detection": {"mAP50": 0.82, "mAP50_95": 0.55},
+                "ocr": {"exact_match": 0.91, "cer": 0.04},
+                "e2e": {"accuracy": 0.88, "definition_version": "e2e-v1"},
             },
             "test_metrics": None,
+            "admission": None,
             "latency_ms": {
                 "p50_ms": 180,
                 "p95_ms": 320,
@@ -834,16 +1037,31 @@ def examples():
             },
             "size_bytes": 25165824,
             "optimization": {
-                "kind": "onnx",
+                "kind": "none",
                 "source_model_id": None,
                 "accuracy_delta": None,
-                "notes": "FP32 ONNX",
+                "notes": "V0 native weights",
             },
             "eval_script_commit": COMMIT,
             "environment_lock_uri": "s3://dateloop-models/" + MDL + "/environment.lock",
             "status": "candidate",
             "created_by": "B",
             "created_at": CREATED,
+        },
+        "admission_report": {
+            "policy_version": "admission-v1",
+            "report_uri": "s3://dateloop-models/" + MDL + "/admission_report.json",
+            "decision": "passed",
+            "evaluated_at": UPDATED,
+            "metrics": {
+                "eval_dataset_id": DS,
+                "eval_split": "val",
+                "sample_count": 120,
+                "detection": {"mAP50": 0.82, "mAP50_95": 0.55},
+                "ocr": {"exact_match": 0.91, "cer": 0.04},
+                "e2e": {"accuracy": 0.88, "definition_version": "e2e-v1"},
+            },
+            "checks": {"val_metrics_present": True},
         },
         "prediction_snapshot": {
             "schema_version": "v1",
@@ -918,6 +1136,7 @@ def examples():
             "status": "active",
             "previous_deployment_id": None,
             "admission_report_uri": "s3://dateloop-models/" + MDL + "/admission_report.json",
+            "admission_policy_version": "admission-v1",
             "traffic_ratio": 100,
             "activated_at": UPDATED,
             "operator": "C",
@@ -1002,10 +1221,16 @@ def openapi_doc():
         "SwitchRequest": {
             "type": "object",
             "additionalProperties": False,
-            "required": ["model_id", "operator"],
+            "required": [
+                "model_id",
+                "admission_report_uri",
+                "admission_policy_version",
+                "operator",
+            ],
             "properties": {
                 "model_id": {"type": "string"},
-                "admission_report_uri": {"type": ["string", "null"]},
+                "admission_report_uri": {"type": "string"},
+                "admission_policy_version": {"type": "string"},
                 "reason": {"type": ["string", "null"]},
                 "operator": {"type": "string"},
             },

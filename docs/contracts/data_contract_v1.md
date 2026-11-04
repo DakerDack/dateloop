@@ -1,10 +1,10 @@
-# DateLoop 数据契约 v0.1（草案）
+# DateLoop 数据契约 v0.2（草案）
 
-> 状态：草案，待 A/B 评审；目标在 G0 末冻结为 **v1**。
+> 状态：草案；已按 B 2026-11-04 的评审修订，待 A/B 再次确认；目标在 G0 末冻结为 **v1**。
 > 负责人：C（在线系统与集成）
 > 评审：A（数据与标注）、B（模型与实验）
 > 更新日期：2026-11-04
-> 关联：`docs/architecture/closed_loop.md`、`contracts/schemas/*.json`（待生成）、`contracts/openapi.json`（待生成）
+> 关联：`docs/architecture/closed_loop.md`、`contracts/schemas/*.json`、`contracts/openapi.json`
 
 ---
 
@@ -110,17 +110,61 @@ ID 正则（JSON Schema 使用）：
 
 不变量：四项之和等于 `counts.total`；若为离线模拟反馈，必须在 `notes` 中标注 `offline_simulated`。
 
-### 2.5 Metrics
+### 2.5 指标与准入报告
+
+#### DetectionMetrics
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
 | mAP50 | number/null | 否 | 检测 mAP@0.5 |
-| ocr_exact | number/null | 否 | OCR 文本完全匹配率 |
+| mAP50_95 | number/null | 否 | 检测 mAP@0.5:0.95 |
+
+#### OcrMetrics
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| exact_match | number/null | 否 | OCR 文本完全匹配率 |
 | cer | number/null | 否 | 字符错误率 |
-| e2e_accuracy | number/null | 否 | 端到端日期识别准确率 |
-| sample_count | integer | 是 | 评估样本数 |
+
+#### E2EMetrics
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| accuracy | number/null | 否 | 端到端日期识别准确率 |
+| definition_version | string/null | 否 | E2E 分母/日期标准化规则版本 |
+
+#### ValMetrics / TestMetrics
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
 | eval_dataset_id | string | 是 | 评估所用数据集版本 |
-| eval_split | string | 是 | `val` / `locked_test` |
+| eval_split | string | 是 | ValMetrics 固定 `val`；TestMetrics 固定 `locked_test` |
+| sample_count | integer | 是 | 评估样本数；正式准入必须 > 0 |
+| detection | DetectionMetrics/null | 是 | 检测指标 |
+| ocr | OcrMetrics/null | 是 | 识别指标 |
+| e2e | E2EMetrics/null | 是 | 端到端指标（定义待冻结） |
+
+#### AdmissionMetrics / AdmissionReport
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| policy_version | string | 是 | 版本化准入策略 |
+| report_uri | S3Uri | 是 | 准入报告对象 |
+| decision | string | 是 | `passed` / `failed` / `pending` |
+| evaluated_at | datetime | 是 | |
+| metrics | AdmissionMetrics | 是 | 准入依据 |
+| checks | object | 否 | 附加检查 |
+
+AdmissionMetrics：
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| eval_dataset_id | string | 是 | 只能引用验证集所属版本 |
+| eval_split | string | 是 | 固定 `val`；不得为 `locked_test` |
+| sample_count | integer | 是 | `>=1` |
+| detection | object | 是 | 至少 `mAP50`（number） |
+| ocr | object | 是 | `exact_match`、`cer`（number） |
+| e2e | E2EMetrics/null | 否 | 待统一定义 |
 
 ### 2.6 Latency
 
@@ -138,11 +182,18 @@ ID 正则（JSON Schema 使用）：
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
 | artifact_id | string | 是 | `art_...` |
-| role | string | 是 | `detector` / `recognizer` |
+| role | string | 是 | `detector` / `recognizer`；V0 恰好各一个 |
 | weights_uri | string | 是 | MinIO 权重路径 |
 | weights_sha256 | string | 是 | 权重哈希 |
-| framework | string | 是 | `ultralytics` / `paddleocr` / `onnx` / `other` |
+| framework | string | 是 | 训练框架：`ultralytics` / `paddleocr` / `other` |
+| artifact_format | string | 是 | 产物格式：`pt` / `pdparams` / `onnx` / `other` |
+| runtime | string | 是 | 推理运行时：`ultralytics` / `paddleocr` / `onnxruntime` / `other` |
 | version | string | 是 | 框架/模型版本 |
+| input_shape | integer[] | 是 | 2–3 维：detector `[640,640]`；recognizer `[3,48,320]` |
+| preprocess | object | 是 | `{version, color_space, resize_mode, pad_value, normalize{mean,std,scale}}` |
+| postprocess | object | 是 | `{version, decode, coordinate_mapping}` |
+
+> `framework`、`artifact_format`、`runtime` 是不同维度：V0 是 Ultralytics/PaddleOCR 原生权重，ONNX 是后续导出产物。不能用全局 `input_size`/pre/post 版本代替组件级规格。
 
 ### 2.8 Optimization
 
@@ -349,20 +400,21 @@ Manifest 文件示例：
 | config_uri | string | 是 | `s3://...` | 训练配置 |
 | config_hash | string | 是 | `sha256:...` | 三元组之一 |
 | git_commit | string | 是 | 7–64 位 hex | 代码版本（三元组之一） |
-| components | Component[] | 是 | 至少检测+识别 | 模型组件 |
-| input_size | integer[] | 是 | `[width, height]` | 推理输入 |
-| preprocess_version | string | 是 | 如 `pp-v1` | |
-| postprocess_version | string | 是 | 如 `post-v1` | |
-| val_metrics | Metrics | 是 | `eval_split=val` | **准入只看这里** |
-| test_metrics | Metrics/null | 否 | `eval_split=locked_test` | 只记录，不参与准入 |
+| components | Component[] | 是 | **恰好 2 个**，role 唯一：detector + recognizer | 模型组件 |
+| pipeline_version | string/null | 否 | 如 `v0-yolo-ppocr` | 管线版本，不替代组件规格 |
+| val_metrics | ValMetrics | 是 | `eval_split=val`；正式准入需 `sample_count>0` 且 detection/ocr 非空 | **准入只看这里** |
+| test_metrics | TestMetrics/null | 否 | `eval_split=locked_test` | 只记录，不参与准入 |
+| admission | AdmissionReport/null | 否 | `status=registered` 时必填且 `decision=passed` | 准入报告 |
 | latency_ms | Latency/null | 否 | | C 基准脚本产出 |
 | size_bytes | integer/null | 否 | `>=0` | 模型总体积 |
-| optimization | Optimization/null | 否 | | ONNX/INT8 等 |
+| optimization | Optimization/null | 否 | | ONNX/INT8 等后续优化 |
 | eval_script_commit | string | 是 | 与 git_commit 同格式 | 评估脚本版本 |
 | environment_lock_uri | string | 是 | `s3://...` | 依赖锁/镜像信息 |
 | status | string | 是 | `candidate/registered/retired` | |
 | created_by | string | 是 | | |
 | created_at | datetime | 是 | | |
+
+> V0 组件：YOLOv8n（Ultralytics，640×640，letterbox） + PP-OCRv5_mobile_rec（PaddleOCR，[3,48,320]，BGR/RecResizeImg/CTCLabelDecode）。V0 不要求 ONNX；`artifact_format` 记录原生 `pt`/`pdparams`，ONNX 作为后续导出。
 
 ```json
 {
@@ -376,36 +428,64 @@ Manifest 文件示例：
     {
       "artifact_id": "art_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3",
       "role": "detector",
-      "weights_uri": "s3://dateloop-models/mdl_.../detector.onnx",
+      "weights_uri": "s3://dateloop-models/mdl_.../detector.pt",
       "weights_sha256": "sha256:11aa....",
-      "framework": "onnx",
-      "version": "yolov8n-onnx"
+      "framework": "ultralytics",
+      "artifact_format": "pt",
+      "runtime": "ultralytics",
+      "version": "yolov8n",
+      "input_shape": [640, 640],
+      "preprocess": {
+        "version": "det-pp-v1",
+        "color_space": "RGB",
+        "resize_mode": "letterbox",
+        "pad_value": 114,
+        "normalize": {"mean": [0, 0, 0], "std": [1, 1, 1], "scale": 0.0039215686}
+      },
+      "postprocess": {
+        "version": "det-post-v1",
+        "decode": "yolo",
+        "coordinate_mapping": "letterbox_to_original"
+      }
     },
     {
       "artifact_id": "art_01J8Z3K4Q5R6S7T8V9W0X1Y2Z4",
       "role": "recognizer",
-      "weights_uri": "s3://dateloop-models/mdl_.../ocr_rec.onnx",
+      "weights_uri": "s3://dateloop-models/mdl_.../ocr_rec.pdparams",
       "weights_sha256": "sha256:22bb....",
-      "framework": "onnx",
-      "version": "ppocr-mobile-onnx"
+      "framework": "paddleocr",
+      "artifact_format": "pdparams",
+      "runtime": "paddleocr",
+      "version": "PP-OCRv5_mobile_rec",
+      "input_shape": [3, 48, 320],
+      "preprocess": {
+        "version": "ocr-pp-v1",
+        "color_space": "BGR",
+        "resize_mode": "RecResizeImg",
+        "pad_value": null,
+        "normalize": {"mean": [0.5, 0.5, 0.5], "std": [0.5, 0.5, 0.5], "scale": 1.0}
+      },
+      "postprocess": {
+        "version": "ocr-post-v1",
+        "decode": "ctc",
+        "coordinate_mapping": "none"
+      }
     }
   ],
-  "input_size": [640, 640],
-  "preprocess_version": "pp-v1",
-  "postprocess_version": "post-v1",
+  "pipeline_version": "v0-yolo-ppocr",
   "val_metrics": {
-    "mAP50": 0.82,
-    "ocr_exact": 0.91,
-    "cer": 0.04,
-    "e2e_accuracy": 0.88,
-    "sample_count": 120,
     "eval_dataset_id": "ds_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3",
-    "eval_split": "val"
+    "eval_split": "val",
+    "sample_count": 120,
+    "detection": {"mAP50": 0.82, "mAP50_95": 0.55},
+    "ocr": {"exact_match": 0.91, "cer": 0.04},
+    "e2e": {"accuracy": 0.88, "definition_version": "e2e-v1"}
   },
   "test_metrics": null,
+  "admission": null,
   "latency_ms": {"p50_ms": 180, "p95_ms": 320, "device": "cpu", "batch_size": 1, "warmup": 5, "runs": 30},
   "size_bytes": 25165824,
-  "optimization": {"kind": "onnx", "source_model_id": null, "accuracy_delta": null, "notes": "FP32 ONNX"},
+  "optimization": {"kind": "none", "source_model_id": null, "accuracy_delta": null, "notes": "V0 native weights"},
   "eval_script_commit": "515f816260cc20226b5ccf8a8c308b35f771a86a",
   "environment_lock_uri": "s3://dateloop-models/mdl_.../environment.lock",
   "status": "candidate",
@@ -414,15 +494,37 @@ Manifest 文件示例：
 }
 ```
 
+AdmissionReport 示例：
+
+```json
+{
+  "policy_version": "admission-v1",
+  "report_uri": "s3://dateloop-models/mdl_.../admission_report.json",
+  "decision": "passed",
+  "evaluated_at": "2026-11-04T13:30:00Z",
+  "metrics": {
+    "eval_dataset_id": "ds_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3",
+    "eval_split": "val",
+    "sample_count": 120,
+    "detection": {"mAP50": 0.82, "mAP50_95": 0.55},
+    "ocr": {"exact_match": 0.91, "cer": 0.04},
+    "e2e": {"accuracy": 0.88, "definition_version": "e2e-v1"}
+  },
+  "checks": {"val_metrics_present": true}
+}
+```
+
 不变量：
 
 - `dataset_id` 必须存在且 `frozen=true`；
 - `config_hash` 与 `config_uri` 内容一致；
-- 每个组件 `weights_sha256` 与对象内容一致；
+- `components` 恰好 2 个，detector/recognizer 各一个；每个组件携带自己的 `input_shape`/preprocess/postprocess；
+- 每个组件 `weights_sha256` 与对象内容一致；注册时校验对象存在；
 - `val_metrics.eval_split == "val"`；`test_metrics` 只能为 `locked_test`；
-- **准入/切换只能读 `val_metrics`**；
+- **准入/切换只能读 `val_metrics` 与 `admission.metrics`；`admission.metrics.eval_split` 必须为 `val`，`sample_count >=1`**；
+- `status=registered` 时 `admission` 必填且 `decision=passed`；
 - `optimization.source_model_id` 必须存在，且 `accuracy_delta` 在验证集上计算；
-- `status=registered` 前必须通过准入；`retired` 不删除产物。
+- `retired` 不删除产物。
 
 ---
 
@@ -640,8 +742,16 @@ Manifest 文件示例：
 | `null_reason` | `no_text`, `unreadable`, `out_of_scope`, `other` | |
 | `optimization_kind` | `none`, `onnx`, `int8`, `pruned` | |
 | `component_role` | `detector`, `recognizer` | |
-| `framework` | `ultralytics`, `paddleocr`, `onnx`, `other` | |
+| `framework` | `ultralytics`, `paddleocr`, `other` | 训练框架 |
+| `artifact_format` | `pt`, `pdparams`, `onnx`, `other` | 产物格式 |
+| `runtime` | `ultralytics`, `paddleocr`, `onnxruntime`, `other` | 推理运行时 |
+| `color_space` | `RGB`, `BGR` | 组件预处理 |
+| `resize_mode` | `letterbox`, `RecResizeImg`, `resize`, `none` | 组件预处理 |
+| `decode_mode` | `yolo`, `ctc` | 组件后处理 |
+| `coordinate_mapping` | `letterbox_to_original`, `none` | 组件后处理 |
 | `device` | `cpu`, `cuda` | |
+
+> `framework`、`artifact_format`、`runtime` 是三个独立维度。V0 使用 Ultralytics/PaddleOCR 原生权重；ONNX 是后续导出产物，不能把 `framework` 写成 `onnx`。
 
 **错误类型**：
 
@@ -793,6 +903,7 @@ FOR UPDATE SKIP LOCKED;
 | GET | `/api/v1/predictions/{snapshot_id}` | 读取快照 | 内部 token | - |
 | POST | `/api/v1/feedback` | 提交/合并反馈 | 内部 token | Idempotency-Key |
 | GET | `/api/v1/feedback/{feedback_id}` | 状态查询 | 内部 token | - |
+| POST | `/api/v1/feedback/{feedback_id}/sync` | 手动触发单条回流 | 内部 token | feedback_id |
 | GET | `/api/v1/feedback/stats` | 待处理/同步/错误类型统计 | 内部 token | - |
 | POST | `/api/v1/datasets/publish` | 发布不可变数据集版本 | 内部 token | dataset_id |
 | GET | `/api/v1/datasets` / `/{id}` | 版本列表/详情 | 内部 token | - |
@@ -832,10 +943,18 @@ FOR UPDATE SKIP LOCKED;
 {
   "model_id": "mdl_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3",
   "admission_report_uri": "s3://dateloop-models/mdl_.../admission_report.json",
+  "admission_policy_version": "admission-v1",
   "reason": "G3 V2 验证集提升",
   "operator": "C"
 }
 ```
+
+切换前必须校验：准入报告存在；`decision=passed`；`metrics.eval_split=val`；`metrics.sample_count>=1`；检测/OCR 指标非空；报告中的 `model_id`/`dataset_id`/权重 SHA256 与注册记录一致。阈值来自版本化 admission policy，不在契约里硬编码。
+
+`Idempotency-Key` 与 `dedup_key` 分工：
+
+- `Idempotency-Key`：同一客户端请求重试，key 相同且 payload 相同返回原结果；key 相同但 payload 不同返回 409。
+- `dedup_key`：跨用户/跨时间的同类问题聚合，只增加 `report_count` 与优先级，不重复建 LS 任务。
 
 **状态码**：
 
@@ -853,6 +972,7 @@ FOR UPDATE SKIP LOCKED;
 
 **鉴权**：
 
+- readiness 必须区分“数据库服务可用”和“元数据已持久化”；内存 store 必须显式报告 `metadata_store=memory`，不能冒充已持久化。
 - `Authorization: Bearer <INTERNAL_API_TOKEN>`：预测、反馈、数据集、模型注册；
 - `Authorization: Bearer <ADMIN_API_TOKEN>`：切换/回滚/审计；
 - `Idempotency-Key`：反馈请求必填（客户端生成 UUID）；
@@ -889,15 +1009,16 @@ FOR UPDATE SKIP LOCKED;
 
 | 问题 | 负责人 | 影响 |
 | --- | --- | --- |
-| YOLO/PP-OCR 能否导出 ONNX；前后处理参数/参考代码 | B | 推理适配器、镜像、延迟 |
-| 模型组件是否固定为 detector + recognizer 两件套 | B | ModelVersion/Component 字段 |
-| 验证集指标与准入门槛；是否接受 nano/mobile | B | 准入校验 |
+| ~~模型组件是否固定为 detector + recognizer 两件套~~ | B | **已确认**：恰好两个，V0 = YOLOv8n + PP-OCRv5_mobile_rec |
+| 组件字段命名/取值（input_shape、preprocess/postprocess、artifact_format、runtime） | B | Component schema；C 已按 B 描述落初版，待确认 |
+| ONNX 导出与逐样本一致性/延迟验证 | B | V0 不前置；后续叠加，C 保留 `artifact_format=onnx`/`runtime=onnxruntime` |
+| 验证集指标与准入阈值；E2E 分母/日期标准化定义 | B | 准入策略与报告；C 不臆造阈值 |
 | 训练配置格式与 `config_hash` 计算方式 | B | 三元组重放 |
-| 权重交付方式与哈希 | B | ModelVersion 注册 |
-| Label Studio 项目/标签配置/Token/测试样例 | A | C-03、G4 |
-| 数据集 manifest 字段、split 策略、`group_id` 规则 | A | DatasetVersion、泄漏核查 |
-| 锁定测试集名单/哈希与冻结流程 | A | 评估隔离 |
-| 反馈错误类型是否满足主动学习分层统计 | B/A | UI、LS 标签、选样 |
+| 权重交付方式与哈希；MinIO/S3 对象路径 | B | ModelVersion 注册/产物校验 |
+| Label Studio 项目/标签配置/Token/测试样例 | A | **仍未回复**；C-03/G4 |
+| 数据集 manifest 字段、split 策略、`group_id` 规则 | A | **仍未回复**；DatasetVersion/泄漏核查 |
+| 锁定测试集名单/哈希与冻结流程 | A | **仍未回复**；评估隔离 |
+| 反馈错误类型是否满足主动学习分层统计 | B/A | 13 个原始枚举保留；feedback_score 映射待 B 定义 |
 | 批次码是否纳入 `box_label`/OCR 字段 | A/B | 主场景范围 |
 | 线上反馈是否允许进入 locked_test（默认否） | A/B | 评估有效性 |
 
@@ -908,3 +1029,4 @@ FOR UPDATE SKIP LOCKED;
 | 日期 | 版本 | 变更 | 作者 |
 | --- | --- | --- | --- |
 | 2026-11-04 | v0.1 | 初稿：约定、7 个核心对象、枚举、去重/优先级、API 摘要、manifest、版本治理 | C |
+| 2026-11-04 | v0.2 | 按 B 评审修订：Component 级规格、恰好双组件、framework/artifact_format/runtime 分离、指标拆分、AdmissionReport/策略、locked_test 可执行约束、Idempotency-Key 语义 | C |

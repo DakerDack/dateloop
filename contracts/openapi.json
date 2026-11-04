@@ -175,6 +175,8 @@
         "additionalProperties": false,
         "required": [
           "model_id",
+          "admission_report_uri",
+          "admission_policy_version",
           "operator"
         ],
         "properties": {
@@ -182,10 +184,10 @@
             "type": "string"
           },
           "admission_report_uri": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
+          },
+          "admission_policy_version": {
+            "type": "string"
           },
           "reason": {
             "type": [

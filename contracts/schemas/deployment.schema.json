@@ -47,6 +47,12 @@
         }
       ]
     },
+    "admission_policy_version": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "traffic_ratio": {
       "type": "number",
       "minimum": 0,

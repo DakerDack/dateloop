@@ -8,6 +8,7 @@ EXAMPLE_NAMES = [
     "dataset_version",
     "manifest",
     "model_version",
+    "admission_report",
     "prediction_snapshot",
     "feedback",
     "reannotation_task",
@@ -35,6 +36,9 @@ def test_common_error_type_enum_is_frozen_size(schemas):
 
 def test_all_object_schemas_reject_extra_fields(schemas):
     for name in EXAMPLE_NAMES:
+        if name == "admission_report":
+            assert schemas[name]["$ref"].endswith("AdmissionReport")
+            continue
         assert schemas[name]["additionalProperties"] is False
 
 
@@ -80,12 +84,62 @@ def test_model_requires_both_component_roles(validators, examples):
 def test_model_test_metrics_must_be_locked_test(validators, examples):
     bad = copy.deepcopy(examples["model_version"])
     bad["test_metrics"] = {
-        "mAP50": 0.80,
-        "sample_count": 10,
         "eval_dataset_id": bad["dataset_id"],
         "eval_split": "val",
+        "sample_count": 10,
+        "detection": {"mAP50": 0.80, "mAP50_95": 0.50},
+        "ocr": {"exact_match": 0.80, "cer": 0.10},
+        "e2e": None,
     }
     assert errors(validators["model_version"], bad)
+
+
+def test_model_requires_exactly_two_components(validators, examples):
+    bad = copy.deepcopy(examples["model_version"])
+    bad["components"].append(copy.deepcopy(bad["components"][0]))
+    assert errors(validators["model_version"], bad)
+
+
+def test_component_requires_component_level_specs(validators, examples):
+    bad = copy.deepcopy(examples["model_version"])
+    del bad["components"][0]["input_shape"]
+    assert errors(validators["model_version"], bad)
+
+
+def test_component_separates_framework_and_artifact_format(validators, examples):
+    bad = copy.deepcopy(examples["model_version"])
+    bad["components"][0]["framework"] = "onnx"
+    assert errors(validators["model_version"], bad)
+
+
+def test_admission_report_example_is_valid(validators, examples):
+    assert errors(validators["admission_report"], examples["admission_report"]) == []
+
+
+def test_admission_rejects_zero_samples(validators, examples):
+    bad = copy.deepcopy(examples["admission_report"])
+    bad["metrics"]["sample_count"] = 0
+    assert errors(validators["admission_report"], bad)
+
+
+def test_admission_rejects_locked_test(validators, examples):
+    bad = copy.deepcopy(examples["admission_report"])
+    bad["metrics"]["eval_split"] = "locked_test"
+    assert errors(validators["admission_report"], bad)
+
+
+def test_registered_model_requires_passed_admission(validators, examples):
+    model = copy.deepcopy(examples["model_version"])
+    model["status"] = "registered"
+    assert errors(validators["model_version"], model)
+
+    pending = copy.deepcopy(examples["admission_report"])
+    pending["decision"] = "pending"
+    model["admission"] = pending
+    assert errors(validators["model_version"], model)
+
+    model["admission"]["decision"] = "passed"
+    assert errors(validators["model_version"], model) == []
 
 
 def test_prediction_rejects_unknown_parse_status(validators, examples):
@@ -192,4 +246,16 @@ def test_model_components_roles_and_metrics(examples):
     model = examples["model_version"]
     roles = {component["role"] for component in model["components"]}
     assert roles == {"detector", "recognizer"}
+    assert len(model["components"]) == 2
+    detector, recognizer = model["components"]
+    assert detector["input_shape"] == [640, 640]
+    assert detector["artifact_format"] == "pt"
+    assert detector["runtime"] == "ultralytics"
+    assert recognizer["input_shape"] == [3, 48, 320]
+    assert recognizer["artifact_format"] == "pdparams"
+    assert recognizer["runtime"] == "paddleocr"
+    for component in model["components"]:
+        assert "preprocess" in component
+        assert "postprocess" in component
     assert model["val_metrics"]["eval_split"] == "val"
+    assert model["val_metrics"]["detection"]["mAP50"] is not None

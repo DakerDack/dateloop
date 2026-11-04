@@ -1,6 +1,6 @@
-# DateLoop 数据闭环架构设计（v0.1 草案）
+# DateLoop 数据闭环架构设计（v0.2 草案）
 
-> 状态：草案，待 A/B 评审；目标在 G0 末冻结为 v1。
+> 状态：已按 B 2026-11-04 评审修订（V0 原生权重、组件级规格、准入报告），待 A/B 再次确认；目标在 G0 末冻结为 v1。
 > 负责人：C（在线系统、反馈回流、模型部署与系统集成）
 > 评审：A（数据与标注）、B（模型与实验）
 > 更新日期：2026-11-04
@@ -67,7 +67,7 @@
 flowchart LR
   U["用户 / 标注员"] -->|浏览器| WEB["Gradio 前端"]
   WEB --> API["FastAPI /api/v1"]
-  API --> INF["推理适配器<br/>YOLO + PP-OCR ONNX"]
+  API --> INF["推理适配器<br/>YOLOv8n + PP-OCRv5_mobile_rec<br/>V0 原生 / ONNX 后续"]
   INF --> MODEL["模型产物<br/>MinIO"]
   API --> SNAP["预测快照<br/>MinIO + PostgreSQL"]
   API --> FBSVC["反馈服务"]
@@ -150,7 +150,7 @@ sequenceDiagram
 | --- | --- | --- | --- |
 | 在线 API | C | `apps/api`：FastAPI + Pydantic，OpenAPI | 训练、数据清洗 |
 | 前端 | C | `apps/web`：Gradio，显示框/OCR/反馈/统计 | 直接访问数据库/对象存储 |
-| 推理适配 | C | `services/inference`：ONNX Runtime，复用 B 的 pre/post | 重新实现 B 的预处理 |
+| 推理适配 | C | `services/inference`：V0 原生 Ultralytics/PaddleOCR，复用 B 的组件级 pre/post；ONNX 后置 | 重新实现 B 的预处理 |
 | 反馈回流 | C | `services/feedback`：worker、去重、重试、LS 客户端 | Label Studio 内部业务逻辑 |
 | 部署管理 | C | 模型加载、原子切换、回滚、审计 | 训练与评估 |
 | 标注平台 | A | Label Studio 项目、标签配置、标注质量 | C 不直接写 LS 数据库 |
@@ -161,9 +161,9 @@ sequenceDiagram
 ### 6.1 契约文件
 
 - `docs/contracts/data_contract_v1.md`：7 个核心对象 + 枚举 + 不变量；
-- `contracts/schemas/*.json`：JSON Schema（待生成）；
-- `contracts/openapi.json`：FastAPI 导出的 OpenAPI（待生成）；
-- `contracts/README.md`：契约版本与冻结记录（待创建）。
+- `contracts/schemas/*.json`：JSON Schema（已生成，Draft 2020-12）；
+- `contracts/openapi.json`：OpenAPI 3.1 draft（已生成；C-01 后由 FastAPI 重新导出）；
+- `contracts/README.md`：契约版本与冻结记录。
 
 ---
 
@@ -186,8 +186,11 @@ model_version.config_hash + git_commit + weights_sha256 ──> 可重放评估
 | `config_uri` / `config_hash` | 训练配置与哈希 |
 | `git_commit` | 训练/推理代码版本 |
 | `components[].weights_sha256` | 检测/识别权重哈希 |
-| `preprocess_version` / `postprocess_version` | 推理前后处理版本 |
-| `val_metrics` | 准入依据（只看验证集） |
+| `components[].input_shape` / `preprocess` / `postprocess` | **组件级**输入与前后处理规格（detector 与 recognizer 分开） |
+| `components[].framework` / `artifact_format` / `runtime` | 训练框架、产物格式（pt/pdparams/onnx）、推理运行时 |
+| `pipeline_version` | 管线版本；不能替代组件规格 |
+| `val_metrics` | 准入依据（detection/ocr/e2e；只看 `eval_split=val`） |
+| `admission` | 准入报告（policy_version、report_uri、decision、metrics） |
 | `test_metrics` | 锁定测试集评估记录，不参与准入 |
 | `eval_script_commit` / `environment_lock_uri` | 复现评估脚本与环境 |
 
@@ -223,7 +226,7 @@ model_version.config_hash + git_commit + weights_sha256 ──> 可重放评估
 
 - 原图按内容寻址写入 MinIO：`samples/sha256/<hash>.<ext>`。
 - 快照 JSON 写入：`snapshots/<yyyy>/<mm>/<snapshot_id>/raw_output.json`。
-- 快照记录当时的 `deployment_id`、`model_id`、`preprocess_version`、`postprocess_version`。
+- 快照记录当时的 `deployment_id`、`model_id`、`pipeline_version` 与管线级 pre/post 版本；组件级规格以 ModelVersion 的 Component 为准。
 - 反馈只引用 `snapshot_id`；模型切换/回滚后仍能还原当时预测。
 - 快照/原图不做覆盖写；清理只能按保留策略归档，不能改写。
 
@@ -293,9 +296,11 @@ stateDiagram-v2
 B 通过 `POST /api/v1/models` 注册模型版本，状态 `candidate`；必须提供：
 
 - `dataset_id`、`config_hash`、`git_commit`；
-- 各组件权重 URI + `weights_sha256`；
-- `val_metrics`（准入依据）；
+- **恰好两个组件**：detector + recognizer；每个组件携带 `input_shape`、preprocess/postprocess、`framework`、`artifact_format`、`runtime`、权重 URI + `weights_sha256`；
+- V0 允许原生权重（YOLOv8n `pt` / PP-OCRv5_mobile_rec `pdparams`）；ONNX 不是前置条件；
+- `val_metrics`（detection/ocr/e2e，`eval_split=val`）；
 - 可选 `test_metrics`（只记录，不参与准入）；
+- `admission`（正式切换前必须提供通过的报告）；
 - `eval_script_commit`、`environment_lock_uri`。
 
 ### 9.2 准入校验（只读验证集）
@@ -303,12 +308,14 @@ B 通过 `POST /api/v1/models` 注册模型版本，状态 `candidate`；必须�
 | 校验项 | 规则 | 数据来源 |
 | --- | --- | --- |
 | 数据集冻结 | `dataset_version.frozen == true` | 数据集注册表 |
-| 指标门槛 | `val_metrics.mAP50` / `ocr_exact` / `cer` / `e2e` 达到配置阈值 | 验证集 |
+| 指标门槛 | `val_metrics.detection.mAP50`、`ocr.exact_match`、`ocr.cer` 达到配置阈值 | 验证集 |
+| 样本数 | 准入报告 `metrics.sample_count >= 1` | 验证集 |
+| 准入报告 | `admission.decision=passed`；`admission.metrics.eval_split=val`；`policy_version` 有效 | 准入报告 |
 | 延迟门槛 | `p95` 延迟 ≤ 配置上限 | C 的基准脚本 |
 | 体积门槛 | `size_bytes` ≤ 配置上限 | 模型产物 |
-| 产物完整性 | 每个组件权重存在，SHA256 匹配 | MinIO |
+| 产物完整性 | 每个组件权重存在，SHA256 匹配；报告中的 model/dataset/weights 与注册记录一致 | MinIO |
 | 健康检查 | 固定 smoke 图可推理 | 推理服务 |
-| 契约兼容 | 输入/输出 schema 版本一致 | OpenAPI/契约测试 |
+| 契约兼容 | 组件级 input/pre/post schema 版本一致 | OpenAPI/契约测试 |
 
 **硬约束**：`locked_test` 指标不得用于准入、模型选择、超参调整或权重筛选。
 
@@ -316,7 +323,8 @@ B 通过 `POST /api/v1/models` 注册模型版本，状态 `candidate`；必须�
 
 ```text
 POST /api/v1/deployments/switch
-  → 校验候选模型 + 准入报告
+  → 校验候选模型 + admission report/policy（缺失或未通过直接拒绝）
+  → 校验报告 eval_split=val、sample_count>=1、指标非空、哈希一致
   → 加载新模型到内存（不变对象）
   → 固定 smoke 图推理 + 健康检查
   → 锁内原子替换 active 引用
@@ -397,7 +405,7 @@ Windows 11 + Docker Desktop (WSL2)
   ├─ label-studio      :8081（本机；A 可局域网访问）
   ├─ postgres          内部网络 only
   ├─ minio             内部网络 only
-  ├─ dateloop-api      :8080（FastAPI + Gradio + ONNX + worker）
+  ├─ dateloop-api      :8080（FastAPI + Gradio + inference + worker）
   └─ 数据卷/绑定       <DATA_DIR>（如 ./dateloop-data）
 浏览器 → http://localhost:8080
 ```
@@ -407,7 +415,7 @@ Windows 11 + Docker Desktop (WSL2)
 
 ### 11.2 云端备份（可选）
 
-- 阿里云 2C2G：Nginx + 单进程 API/Gradio/ONNX + PG/MinIO，LS 外置；仅作备份/远程入口。
+- 阿里云 2C2G：Nginx + 单进程 API/Gradio/inference + PG/MinIO，LS 外置；仅作备份/远程入口。
 - 不把 LS 和推理同时放在 2C2G 上；资源预算见迭代记录/计划文件。
 - 云端不删除现有服务，直到本机演示稳定并确认不需要。
 
@@ -430,7 +438,7 @@ Windows 11 + Docker Desktop (WSL2)
 | 去重 | 确定性 dedup_key + 唯一索引 | 模糊相似度 / 不去重 | 可审计、可复现；合并重复上报 |
 | 模型切换 | 不可变模型对象 + 锁内原子引用 | 重启进程 / 改路径 | 无中断、可立即回滚；在途请求不受影响 |
 | 回流并发 | PG 轮询 + SKIP LOCKED | Celery/RabbitMQ | 课程规模够用、少一个组件 |
-| 推理 | ONNX Runtime（YOLO + PP-OCR） | Paddle 原生推理 | 跨平台、镜像小、与 B 训练解耦 |
+| 推理 | V0 原生 Ultralytics + PaddleOCR（组件级 pre/post） | 先做 ONNX | B 已确认 V0 原生权重；ONNX 需先完成逐样本一致性/延迟验证，后置 |
 | 演示环境 | 本机全栈 | 阿里云 2C2G | 本机 32 GB RAM + 8 GB GPU；避免 OOM |
 | 外网入口 | localhost，必要时 Tunnel | 公网 80/443 | 降低安全组/备案/网络风险 |
 
@@ -440,7 +448,7 @@ Windows 11 + Docker Desktop (WSL2)
 
 | 风险/问题 | 影响 | 负责人 | 缓解 |
 | --- | --- | --- | --- |
-| B 只提供 Paddle 权重，无法 ONNX | 推理部署受阻 | B/C | Issue #2 确认；备选容器内 Paddle，标为风险 |
+| 原生权重/依赖版本未锁定 | 推理环境不匹配 | B/C | 组件级 `framework/runtime/artifact_format` + 版本锁；ONNX 后置 |
 | A 的 LS 本机访问方式/Token 未定 | G4 回流演示受阻 | A/C | 转交确认清单；本机 LS 优先 |
 | 锁定测试集泄漏 | 评估失效 | A/B/C | `datasets/publish` 校验 split/group_id；A 做近重复 |
 | 契约频繁变更 | 返工 | A/B/C | G0 末冻结 v1；破坏性变更走 v2 |
@@ -455,8 +463,10 @@ Windows 11 + Docker Desktop (WSL2)
 
 - [ ] A/B 评审本文与 `data_contract_v1.md`；
 - [ ] 7 个核心对象字段与枚举冻结；
+- [ ] Component 级输入/pre/post、framework/artifact_format/runtime 冻结；
+- [ ] AdmissionReport/policy 字段与切换准入门槛冻结；
 - [ ] `locked_test` 划分与哈希由 A 冻结；
-- [ ] B 确认 ONNX 模型包格式与前后处理接口；
+- [ ] B 确认组件级原生权重、输入形状与前后处理规格；ONNX 后置；
 - [ ] A 确认 LS 项目/标签配置/Token/测试样例；
 - [ ] 生成 JSON Schema 与 `contracts/openapi.json`；
 - [ ] 契约测试通过（序列化、非法值、坐标边界、版本字段）；
