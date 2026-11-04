@@ -72,6 +72,11 @@ services:
       MINIO_BUCKET: ${MINIO_BUCKET:-dateloop}
       LABEL_STUDIO_URL: http://label-studio:8080
       LABEL_STUDIO_API_TOKEN: ${LABEL_STUDIO_API_TOKEN:-}
+      LABEL_STUDIO_PROJECT_ID: ${LABEL_STUDIO_PROJECT_ID:-1}
+      MEDIA_BASE_URL: ${MEDIA_BASE_URL:-http://localhost:8080}
+      MEDIA_SIGNING_SECRET: ${MEDIA_SIGNING_SECRET:-dev-media-secret}
+      WORKER_ENABLED: ${WORKER_ENABLED:-true}
+      WORKER_INTERVAL_SEC: ${WORKER_INTERVAL_SEC:-3}
       INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-dev-internal-token}
       ADMIN_API_TOKEN: ${ADMIN_API_TOKEN:-dev-admin-token}
     ports:

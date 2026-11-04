@@ -13,6 +13,15 @@ class Settings(BaseSettings):
 
     label_studio_url: str = "http://label-studio:8080"
     label_studio_api_token: str = ""
+    label_studio_project_id: int = 1
+
+    media_base_url: str = "http://localhost:8080"
+    media_signing_secret: str = "dev-media-secret"
+    media_token_ttl_sec: int = 3600
+
+    worker_enabled: bool = False
+    worker_interval_sec: int = 3
+    worker_max_attempts: int = 5
 
     internal_api_token: str = "dev-internal-token"
     admin_api_token: str = "dev-admin-token"

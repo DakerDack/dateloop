@@ -1,0 +1,44 @@
+{
+  "schema_version": "v1",
+  "snapshot_id": "snap_0D8BF415A7744943A101C382C5",
+  "request_id": "req_7DCE0837FE9541BDB7A7945DC8",
+  "sample_id": "smp_E4248B6B06D4447BB6DD4DC71F",
+  "deployment_id": "dep_4633EB78EDD8466FAA140C3303",
+  "model_id": "mdl_81B34A900F914094B4D85405F4",
+  "image_sha256": "sha256:ebc8b58a610c5ba142807dee4eea6d62965699581bdef8aba5b44b0bd2285d64",
+  "image_uri": "s3://dateloop/samples/sha256/ebc8b58a610c5ba142807dee4eea6d62965699581bdef8aba5b44b0bd2285d64.png",
+  "raw_output_uri": "s3://dateloop/snapshots/snap_0D8BF415A7744943A101C382C5/raw_output.json",
+  "parsed_output": {
+    "detections": [
+      {
+        "box": {
+          "x1": 6.4,
+          "y1": 3.2,
+          "x2": 57.6,
+          "y2": 9.6,
+          "label": "date_region",
+          "confidence": null
+        },
+        "label": "date_region",
+        "score": 0.9
+      }
+    ],
+    "ocr": [
+      {
+        "box_index": 0,
+        "text": "2026.11.04",
+        "normalized_text": "2026-11-04",
+        "score": 0.9
+      }
+    ],
+    "normalized_date": "2026-11-04",
+    "date_format": "YYYY.MM.DD",
+    "parse_status": "success",
+    "warnings": []
+  },
+  "latency_ms": 0.040901999454945326,
+  "preprocess_version": "mock-v1",
+  "postprocess_version": "mock-v1",
+  "simulated": true,
+  "created_at": "2026-11-04T15:09:16.582274Z"
+}

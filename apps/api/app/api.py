@@ -3,10 +3,12 @@ import time
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, UploadFile
+from fastapi.responses import Response
 from PIL import Image
 
 from .config import Settings
 from .ids import new_id, sha256_bytes, utcnow
+from .media import MediaTokenError, verify_media_token
 from .schemas import (
     Box,
     DatasetVersion,
@@ -26,6 +28,7 @@ from .schemas import (
 )
 from .storage import image_key, make_minio_store, snapshot_key
 from .store import MemoryStore, StoreError
+from .worker import FeedbackWorker, WorkerError
 
 settings = Settings()
 store = MemoryStore()
@@ -295,9 +298,53 @@ def deployment_audit(_: None = Depends(require_admin)):
     return _store_call(store.list_events)
 
 
+@router.post("/feedback/{feedback_id}/sync", response_model=Feedback)
+def sync_feedback(feedback_id: str, _: None = Depends(require_internal)):
+    feedback = _store_call(lambda: store.get_feedback(feedback_id))
+    if feedback.status == "converted":
+        return feedback
+    if feedback.status == "rejected":
+        raise HTTPException(
+            status_code=409,
+            detail={"code": "FEEDBACK_REJECTED", "message": "feedback was rejected"},
+        )
+    worker = FeedbackWorker(store, object_store, settings)
+    try:
+        worker.run_once(feedback_id)
+    except WorkerError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail={"code": "LABEL_STUDIO_UNAVAILABLE", "message": str(exc)},
+        )
+    except StoreError as exc:
+        raise HTTPException(
+            status_code=exc.status_code,
+            detail={"code": exc.code, "message": exc.message, "details": exc.details},
+        )
+    finally:
+        worker.close()
+    return _store_call(lambda: store.get_feedback(feedback_id))
+
+
 @router.get("/media/{token}")
 def get_media(token: str):
-    raise HTTPException(
-        status_code=501,
-        detail={"code": "MEDIA_NOT_IMPLEMENTED", "message": "signed media endpoint is planned for G1"},
+    try:
+        sample_id = verify_media_token(token, settings.media_signing_secret)
+    except MediaTokenError:
+        raise HTTPException(
+            status_code=404,
+            detail={"code": "MEDIA_TOKEN_INVALID", "message": "invalid or expired media token"},
+        )
+    sample = _store_call(lambda: store.get_sample(sample_id))
+    try:
+        data = object_store.get_bytes(sample.image_uri)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=503,
+            detail={"code": "OBJECT_STORE_UNAVAILABLE", "message": str(exc)[:200]},
+        )
+    return Response(
+        content=data,
+        media_type=sample.mime,
+        headers={"Cache-Control": "private, max-age=300"},
     )

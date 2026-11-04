@@ -1,5 +1,6 @@
 import threading
 from collections import Counter
+from datetime import timedelta
 
 from .ids import (
     make_dedup_key,
@@ -274,6 +275,71 @@ class MemoryStore:
                 by_error_type=dict(by_error),
                 avg_priority=(sum(priorities) / len(priorities)) if priorities else 0.0,
             )
+
+    def list_due_feedback(self, limit=10):
+        now = utcnow()
+        with self.lock:
+            due = []
+            for feedback in self.feedback.values():
+                if feedback.status not in ("pending", "failed"):
+                    continue
+                rtask = self.rtasks.get(feedback.feedback_id)
+                if rtask is not None and rtask.next_retry_at is not None:
+                    if rtask.next_retry_at > now:
+                        continue
+                due.append(feedback)
+            due.sort(key=lambda item: (-item.priority, item.created_at))
+            return due[:limit]
+
+    def mark_syncing(self, feedback_id):
+        with self.lock:
+            feedback = self.get_feedback(feedback_id)
+            feedback.status = "syncing"
+            feedback.updated_at = utcnow()
+            self.feedback[feedback_id] = feedback
+            return feedback
+
+    def mark_converted(self, feedback_id, ls_task_id):
+        with self.lock:
+            now = utcnow()
+            feedback = self.get_feedback(feedback_id)
+            feedback.status = "converted"
+            feedback.ls_task_id = str(ls_task_id)
+            feedback.updated_at = now
+            self.feedback[feedback_id] = feedback
+            rtask = self.rtasks.get(feedback_id)
+            if rtask is not None:
+                rtask.ls_task_id = str(ls_task_id)
+                rtask.sync_status = "synced"
+                rtask.attempts += 1
+                rtask.last_error = None
+                rtask.next_retry_at = None
+                rtask.synced_at = now
+                self.rtasks[feedback_id] = rtask
+            return feedback
+
+    def mark_failed(self, feedback_id, error, max_attempts=5):
+        with self.lock:
+            now = utcnow()
+            feedback = self.get_feedback(feedback_id)
+            feedback.updated_at = now
+            feedback.ls_task_id = None
+            rtask = self.rtasks.get(feedback_id)
+            attempts = 1
+            if rtask is not None:
+                rtask.attempts += 1
+                attempts = rtask.attempts
+                rtask.sync_status = "failed"
+                rtask.last_error = str(error)[:500]
+                if attempts >= max_attempts:
+                    rtask.next_retry_at = None
+                else:
+                    delay = min(60, 5 * (2 ** (attempts - 1)))
+                    rtask.next_retry_at = now + timedelta(seconds=delay)
+                self.rtasks[feedback_id] = rtask
+            feedback.status = "rejected" if attempts >= max_attempts else "failed"
+            self.feedback[feedback_id] = feedback
+            return feedback
 
     def publish_dataset(self, version: DatasetVersion):
         with self.lock:
