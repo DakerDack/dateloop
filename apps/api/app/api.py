@@ -28,12 +28,17 @@ from .schemas import (
     RollbackRequest,
     SwitchRequest,
 )
+from .postgres_store import PostgresStore
 from .storage import image_key, make_minio_store, snapshot_key
 from .store import MemoryStore, StoreError
 from .worker import FeedbackWorker, WorkerError
 
 settings = Settings()
-store = MemoryStore()
+store = (
+    PostgresStore(settings.database_url)
+    if settings.store_backend == "postgres"
+    else MemoryStore()
+)
 object_store = make_minio_store(settings)
 
 router = APIRouter(prefix="/api/v1")

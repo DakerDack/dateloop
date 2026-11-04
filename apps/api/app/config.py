@@ -11,6 +11,8 @@ class Settings(BaseSettings):
     minio_secure: bool = False
     minio_bucket: str = "dateloop"
 
+    store_backend: str = "memory"
+
     label_studio_url: str = "http://label-studio:8080"
     label_studio_api_token: str = ""
     label_studio_project_id: int = 1

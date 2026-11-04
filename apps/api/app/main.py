@@ -149,9 +149,11 @@ def readiness():
     except Exception:
         checks["model"] = "not_loaded"
 
-    checks["metadata_store"] = "memory"
+    checks["metadata_store"] = "postgres" if settings.store_backend == "postgres" else "memory"
     checks["worker"] = "enabled" if settings.worker_enabled else "disabled"
-    checks["persistence"] = "none (metadata in memory; G1 will use PostgreSQL)"
+    checks["persistence"] = (
+        "postgres" if settings.store_backend == "postgres" else "none (metadata in memory)"
+    )
 
     payload = {"status": "ok" if required_ok else "degraded", "checks": checks}
     return JSONResponse(payload, status_code=200 if required_ok else 503)
