@@ -1,0 +1,39 @@
+SNAPSHOT snap_8388BEB626EF42A8B7EDE67B4D
+INFO
+### 识别结果
+- **snapshot_id**：`snap_8388BEB626EF42A8B7EDE67B4D`
+- **model / deployment**：`mdl_AB1AE64A9EF74E028F8700F727` / `dep_62E0596E7E55481AB6761AE928`
+- **归一化日期**：`2026-11-04`
+- **解析状态**：`success`
+- **OCR**：
+- `2026.11.04` (score=0.9)
+
+> **simulated=True**：当前为 Mock 推理，正式演示前会切到 B 的真实模型。
+ANNOTATED (120, 60)
+FEEDBACK_MESSAGE
+反馈已提交：`fb_F7110AEE55B944F2AC68FDFB17`，status=`pending`，report_count=1，priority=4.00。
+
+worker 会在数秒内同步到 Label Studio；可在 `http://localhost:8081` 查看任务。
+STATS_AFTER
+### 反馈统计
+
+| 状态 | 数量 |
+| --- | --- |
+| pending | 0 |
+| syncing | 0 |
+| converted | 4 |
+| failed | 0 |
+| rejected | 0 |
+
+**平均优先级**：3.15
+
+| 错误类型 | 次数 |
+| --- | --- |
+| `glare` | 2 |
+| `wrong_character` | 2 |
+DEPLOYMENTS
+### 模型版本
+- `mdl_AB1AE64A9EF74E028F8700F727` status=`candidate` dataset=`ds_61759228DD9C48048C1A770B7C`
+
+### 部署记录
+- `dep_62E0596E7E55481AB6761AE928` model=`mdl_AB1AE64A9EF74E028F8700F727` status=`active` previous=`None`

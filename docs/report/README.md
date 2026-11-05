@@ -25,10 +25,11 @@ npx @mermaid-js/mermaid-cli -i figures/switch_rollback.mmd -o figures/switch_rol
 ## 当前写作边界
 
 **已实现（可写）：**
-- 闭环架构、数据流、契约 v0.2、反馈去重/幂等、独立 worker、PG 持久化、Alembic、签名媒体、准入/切换/回滚（dummy 流程验证）、镜像固定/凭据隔离。
+- 闭环架构、数据流、契约 v0.2、反馈去重/幂等、独立 worker、PG 持久化、Alembic、签名媒体、准入/切换/回滚（dummy 流程验证）、镜像固定/凭据隔离；
+- Gradio 基础版（上传/框/OCR/反馈/统计/部署管理，`docs/evidence/IT-13`）。
 
 **未完成（必须标注，不得写成已完成）：**
-- Gradio 前端；
+- “正确”反馈未持久化；Gradio 生产级认证未做；
 - 真实 YOLO/PP-OCR 推理（当前 Mock `simulated=true`）；
 - 模型轻量化/ONNX；
 - 正式模型指标/延迟/体积（待 B）；
@@ -42,4 +43,4 @@ npx @mermaid-js/mermaid-cli -i figures/switch_rollback.mmd -o figures/switch_rol
 
 ## 证据索引
 
-`docs/evidence/IT-03`–`IT-11`；PR #3（契约）、PR #4（系统实现）。
+`docs/evidence/IT-03`–`IT-13`；PR #3（契约）、PR #4（系统实现）。

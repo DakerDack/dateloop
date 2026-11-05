@@ -27,7 +27,8 @@ docker compose ps
 | --- | --- | --- |
 | FastAPI | http://localhost:8080/health | 存活 |
 | FastAPI readiness | http://localhost:8080/health/ready | DB/MinIO/LS 检查 |
-| FastAPI docs | http://localhost:8080/docs | OpenAPI 空壳 |
+| FastAPI docs | http://localhost:8080/docs | OpenAPI |
+| Gradio UI | http://localhost:7860 | 识别/反馈/统计/部署管理 |
 | Label Studio | http://localhost:8081 | 首次进入需创建管理员 |
 | MinIO Console | http://localhost:9001 | 使用 `.env` 中的 root 账号 |
 

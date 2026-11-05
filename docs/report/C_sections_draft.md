@@ -3,7 +3,7 @@
 > 状态：草稿 v0.1（2026-11-05）
 > 作者：成员 C
 > 边界：本文件只覆盖 C 负责/主笔的“系统设计（架构、数据流、数据契约、反馈链路、部署与回滚）”“在线服务与反馈回流”“讨论与局限”。数据与冷启动由 A 主笔，模型进化与归因由 B 主笔。
-> 原则：**已实现/未实现严格区分**。当前推理仍是 Mock（`simulated=true`），Gradio 前端与模型轻量化尚未完成；正式模型指标由 B 提供，本文不填 Mock 数字。
+> 原则：**已实现/未实现严格区分**。当前推理仍是 Mock（`simulated=true`）；Gradio 基础版已实现；模型轻量化尚未完成；正式模型指标由 B 提供，本文不填 Mock 数字。
 
 ---
 
@@ -30,7 +30,7 @@ DateLoop 的目标不是单次训练一个模型，而是构建一条**可运行
 | 边界 | 负责方 | 职责 |
 | --- | --- | --- |
 | 浏览器/用户 | 用户、标注员 | 上传图片、查看结果、提交错误反馈 |
-| 在线服务 | C | FastAPI、Gradio（待完成）、推理适配、快照、反馈、回流 worker、部署管理 |
+| 在线服务 | C | FastAPI、Gradio UI、推理适配、快照、反馈、回流 worker、部署管理 |
 | 标注平台 | A | Label Studio 项目、标签配置、复核、导出 |
 | 数据资产 | A | 数据审计、manifest、split、锁定测试集、来源构成 |
 | 模型与实验 | B | YOLO/PP-OCR 训练、评估、模型产物、进化账本 |
@@ -91,7 +91,7 @@ model_versions.config_hash + git_commit + weights_sha256 -> 重放评估
 7. 成功写回 `ls_task_id`、`status=converted`、rtask `synced`；失败指数退避，5 次后 `rejected`；
 8. `/feedback/stats` 按状态、错误类型、优先级聚合，前端/演示可展示待处理量。
 
-当前实现：反馈、去重、优先级、幂等冲突、worker、签名媒体、Label Studio 任务创建均已实测（`docs/evidence/IT-06`、`IT-07`、`IT-11`）；Gradio 前端尚未完成。
+当前实现：反馈、去重、优先级、幂等冲突、worker、签名媒体、Label Studio 任务创建均已实测（`docs/evidence/IT-06`、`IT-07`、`IT-11`）；Gradio 基础版已实现（`docs/evidence/IT-13`）。
 
 ### 3.6 模型准入、切换与回滚
 
@@ -130,7 +130,7 @@ model_versions.config_hash + git_commit + weights_sha256 -> 重放评估
 | 幂等 | Idempotency-Key（payload hash） | 只靠 dedup | 请求重试与跨用户聚合职责分离 |
 | 模型切换 | 不可变对象 + 原子引用 | 重启/改路径 | 无中断、可回滚 |
 | V0 推理 | 原生 YOLO/PP-OCR | 先做 ONNX | B 确认原生权重；ONNX 后置 |
-| 前端 | Gradio（待完成） | 只提供 API | 课程要求前端；当前先用 API/LS 验证链路 |
+| 前端 | Gradio UI（基础版） | 只提供 API | 课程要求前端；已实现上传/框/OCR/反馈/统计/部署管理 |
 
 ---
 
@@ -156,9 +156,22 @@ model_versions.config_hash + git_commit + weights_sha256 -> 重放评估
 
 内部 token 与 admin token 分离；OpenAPI 由 FastAPI 自动生成（`/docs`）。测试：17 个 API 测试覆盖 predict、feedback 去重、幂等冲突、模型双组件、准入拒绝、媒体签名、worker 成功/失败。
 
-### 5.2 前端与交互（待完成）
+### 5.2 前端与交互（基础版已实现）
 
-课程要求展示检测框、OCR 结果和反馈控件。当前已完成 API 与 Label Studio 界面，但 **Gradio 前端尚未实现**；报告/答辩不得把 API 当作已完成的前端。下一步应实现：上传图片、画框/OCR 展示、正确/有误/错误类型/改正文本、一键回流、待处理统计、模型版本切换/回滚按钮。
+Gradio UI（`http://localhost:7860`）已实现基础版：
+
+- 上传图片、调用 `/predict`、显示检测框与 OCR/归一化日期/snapshot_id；
+- 正确/有误标记、13 类错误多选、可选改正文本与备注；
+- 提交反馈后显示 feedback_id/status/report_count/priority，并刷新统计；
+- 待处理/已同步/失败统计、按错误类型计数；
+- 部署管理页：模型/部署列表、切换（需 admission report + policy）与回滚按钮。
+
+限制（必须如实说明）：
+
+- **“正确”标记当前不持久化**，不会写反馈/重标注；有误反馈才会创建 Label Studio 任务；
+- 推理仍是 Mock（`simulated=true`），框中文字来自固定 Mock 输出；
+- UI 管理操作使用服务端 env token，本地演示可用，生产需加登录/权限；
+- 真实模型、轻量化、正式指标待 B。
 
 ### 5.3 反馈去重与优先级
 
@@ -179,7 +192,7 @@ Label Studio 1.23.2，公开 REST API；实测 `Authorization: Token`、组织 l
 ### 5.7 当前局限
 
 - 预测仍是 Mock（`simulated=true`），正式演示前必须切 B 的真实 detector→recognizer；
-- Gradio 前端未完成；
+- “正确”反馈未持久化；UI 生产级认证未做；
 - 轻量化未做；
 - 正式指标/延迟/体积待 B；
 - A 的 manifest/split/label config 未回复，契约 v1 未冻结；

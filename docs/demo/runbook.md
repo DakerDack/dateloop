@@ -1,8 +1,8 @@
 # DateLoop 现场演示 Runbook（C 侧）
 
 > 状态：v0.1（2026-11-05）
-> 当前限制：推理仍是 Mock（`simulated=true`）；Gradio 前端未完成；轻量化未做；正式模型/指标待 B；A 的 manifest/split 未回复。
-> 演示原则：**明确标注 Mock/待完成，不把 API 冒充当完成的前端，不把 dummy 准入当真实模型指标。**
+> 当前限制：推理仍是 Mock（`simulated=true`）；Gradio 基础版已实现，但“正确”反馈未持久化、未做生产级认证；轻量化未做；正式模型/指标待 B；A 的 manifest/split 未回复。
+> 演示原则：**明确标注 Mock/待完成，不把 Mock 当真实模型，不把 dummy 准入当真实模型指标。**
 
 ## 0. 启动与健康检查
 
@@ -37,6 +37,10 @@ set -a; . ./.env; set +a
 
 ### Step 2：识别 + 快照（1 min）
 
+优先使用 Gradio：`http://localhost:7860`，上传图片 → 识别，展示检测框、OCR、归一化日期、snapshot_id，并明确显示 `simulated=true`。
+
+API 备选（不依赖 UI）：
+
 浏览器打开 `http://localhost:8080/docs`，用 `/api/v1/predict` 上传图片；或：
 
 ```bash
@@ -48,6 +52,10 @@ curl -sS -X POST http://localhost:8080/api/v1/predict \
 讲解：返回 `snapshot_id`、检测/OCR/日期；`simulated=true` 明确是 Mock，B 模型接入后替换。
 
 ### Step 3：反馈 + 去重 + 幂等（1 min）
+
+优先在 Gradio 中选择“有误”、勾选错误类型、填写改正文本并提交；页面会显示 feedback_id/status/report_count，并刷新统计。
+
+API 备选：
 
 ```bash
 curl -sS -X POST http://localhost:8080/api/v1/feedback \
@@ -108,7 +116,7 @@ curl -sS -X POST http://localhost:8080/api/v1/deployments/switch \
 
 | 项 | 状态 | 演示处理 |
 | --- | --- | --- |
-| Gradio 前端 | 未完成 | 用 `/docs` + Label Studio；明确说明前端待补 |
+| Gradio 前端 | 基础版已实现 | `http://localhost:7860`；说明“正确”标记未持久化、生产认证未做 |
 | 真实模型 | 未接入 | Mock `simulated=true`；不宣称真实识别 |
 | 正式指标 | 待 B | 不填数字；引用 A/B 后续交付 |
 | 轻量化 | 未做 | 跳过；不造假 |
