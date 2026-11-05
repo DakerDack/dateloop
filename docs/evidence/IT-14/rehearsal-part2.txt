@@ -1,0 +1,5 @@
+feedback_status: 200 converted
+ls_task_id: 10
+stats: 200 {'pending': 0, 'syncing': 0, 'converted': 5, 'failed': 0, 'rejected': 0, 'by_error_type': {'wrong_character': 2, 'glare': 3}, 'avg_priority': 2.9169925001442314}
+web: 200 bytes 41809
+readiness: {'status': 'ok', 'checks': {'database': 'ok', 'object_store': 'ok', 'label_studio': 'ok', 'model': 'mdl_AB1AE64A9EF74E028F8700F727', 'metadata_store': 'postgres', 'worker': 'ok', 'persistence': 'postgres'}}
