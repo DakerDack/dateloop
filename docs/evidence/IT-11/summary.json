@@ -1,0 +1,23 @@
+{
+  "alembic": "0001_initial",
+  "feedback_id": "fb_8DD014877FA3492CAC7E2A098E",
+  "status": "converted",
+  "ls_task_id": 8,
+  "media_status": 200,
+  "same_key_status": 201,
+  "same_key_report_count": 1,
+  "conflict_status": 409,
+  "conflict_code": "IDEMPOTENCY_CONFLICT",
+  "readiness": {
+    "status": "ok",
+    "checks": {
+      "database": "ok",
+      "object_store": "ok",
+      "label_studio": "ok",
+      "model": "mdl_AB1AE64A9EF74E028F8700F727",
+      "metadata_store": "postgres",
+      "worker": "ok",
+      "persistence": "postgres"
+    }
+  }
+}

@@ -556,3 +556,9 @@ class MemoryStore:
     def list_events(self):
         with self.lock:
             return list(self.events)
+
+    def worker_heartbeat(self):
+        return None
+
+    def worker_status(self, max_age_seconds=30):
+        return "disabled"

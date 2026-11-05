@@ -1,6 +1,4 @@
 import logging
-import threading
-from contextlib import asynccontextmanager
 
 import httpx
 import psycopg
@@ -14,49 +12,16 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from .api import router
 from .config import Settings
 from .ids import new_id
-from .worker import FeedbackWorker
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("dateloop.api")
 
 settings = Settings()
 
-
-def _worker_loop(stop_event):
-    from .api import object_store, store
-
-    worker = FeedbackWorker(store, object_store, settings)
-    try:
-        while not stop_event.is_set():
-            try:
-                worker.run_once()
-            except Exception:
-                logger.exception("feedback worker iteration failed")
-            stop_event.wait(settings.worker_interval_sec)
-    finally:
-        worker.close()
-
-
-@asynccontextmanager
-async def lifespan(app):
-    stop_event = threading.Event()
-    thread = None
-    if settings.worker_enabled:
-        thread = threading.Thread(
-            target=_worker_loop, args=(stop_event,), daemon=True
-        )
-        thread.start()
-    yield
-    stop_event.set()
-    if thread is not None:
-        thread.join(timeout=2)
-
-
 app = FastAPI(
     title="DateLoop API",
     version="0.2.0",
     description="Contract-first online service: C-01 skeleton with mock inference.",
-    lifespan=lifespan,
 )
 app.include_router(router)
 
@@ -150,7 +115,14 @@ def readiness():
         checks["model"] = "not_loaded"
 
     checks["metadata_store"] = "postgres" if settings.store_backend == "postgres" else "memory"
-    checks["worker"] = "enabled" if settings.worker_enabled else "disabled"
+    try:
+        from .api import store
+
+        checks["worker"] = store.worker_status(
+            max_age_seconds=max(10, settings.worker_interval_sec * 3)
+        )
+    except Exception:
+        checks["worker"] = "unknown"
     checks["persistence"] = (
         "postgres" if settings.store_backend == "postgres" else "none (metadata in memory)"
     )

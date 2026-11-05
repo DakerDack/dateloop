@@ -37,6 +37,8 @@ class FeedbackWorker:
     def run_once(self, feedback_id=None, limit=10):
         if feedback_id:
             items = [self.store.get_feedback(feedback_id)]
+        elif hasattr(self.store, "claim_due_feedback"):
+            items = self.store.claim_due_feedback(limit)
         else:
             items = self.store.list_due_feedback(limit)
 

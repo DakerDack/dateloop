@@ -2,11 +2,11 @@
 
 G1 persistence: objects are stored as JSONB payloads with indexed feedback
 state, idempotency keys, and a system_state pointer for the active deployment.
-This is intentionally a small, explicit schema; Alembic migrations can replace
-the CREATE TABLE bootstrap later.
+Schema is managed by Alembic (`alembic upgrade head`); this class assumes the
+migration has already been applied.
 """
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import psycopg
 from psycopg.types.json import Jsonb
@@ -33,43 +33,6 @@ from .schemas import (
 )
 from .store import StoreError, ZERO_HASH
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS objects (
-    object_type text NOT NULL,
-    object_id text NOT NULL,
-    payload jsonb NOT NULL,
-    created_at timestamptz NOT NULL DEFAULT now(),
-    updated_at timestamptz NOT NULL DEFAULT now(),
-    PRIMARY KEY (object_type, object_id)
-);
-CREATE INDEX IF NOT EXISTS objects_type_created_idx
-    ON objects(object_type, created_at DESC);
-
-CREATE TABLE IF NOT EXISTS feedback_index (
-    feedback_id text PRIMARY KEY,
-    dedup_key text UNIQUE NOT NULL,
-    status text NOT NULL,
-    priority double precision NOT NULL,
-    next_retry_at timestamptz,
-    created_at timestamptz NOT NULL,
-    updated_at timestamptz NOT NULL
-);
-CREATE INDEX IF NOT EXISTS feedback_due_idx
-    ON feedback_index(status, next_retry_at, priority DESC, created_at ASC);
-
-CREATE TABLE IF NOT EXISTS idempotency (
-    key text PRIMARY KEY,
-    payload_hash text NOT NULL,
-    feedback_id text NOT NULL,
-    created_at timestamptz NOT NULL DEFAULT now()
-);
-
-CREATE TABLE IF NOT EXISTS system_state (
-    key text PRIMARY KEY,
-    value text NOT NULL
-);
-"""
-
 NOT_FOUND = {
     "sample": "SAMPLE_NOT_FOUND",
     "snapshot": "SNAPSHOT_NOT_FOUND",
@@ -84,8 +47,9 @@ class PostgresStore:
     def __init__(self, database_url):
         self.database_url = database_url
         with self._connect() as conn:
-            conn.execute(SCHEMA)
-            conn.commit()
+            row = conn.execute("SELECT to_regclass('public.objects')").fetchone()
+        if row is None or row[0] is None:
+            raise RuntimeError("database schema missing; run alembic upgrade head")
         self._seed_mock()
 
     def _connect(self):
@@ -431,6 +395,48 @@ class PostgresStore:
                 (limit,),
             ).fetchall()
             return [self._get(conn, "feedback", row[0], Feedback) for row in rows]
+
+    def claim_due_feedback(self, limit=10):
+        """Atomically claim due feedback for the standalone worker.
+
+        FOR UPDATE SKIP LOCKED allows more than one worker without duplicates.
+        """
+        with self._connect() as conn, conn.transaction():
+            rows = conn.execute(
+                """
+                WITH due AS (
+                    SELECT feedback_id FROM feedback_index
+                    WHERE status IN ('pending', 'failed')
+                      AND (next_retry_at IS NULL OR next_retry_at <= now())
+                    ORDER BY priority DESC, created_at ASC
+                    LIMIT %s
+                    FOR UPDATE SKIP LOCKED
+                )
+                UPDATE feedback_index
+                SET status = 'syncing', updated_at = now()
+                WHERE feedback_id IN (SELECT feedback_id FROM due)
+                RETURNING feedback_id
+                """,
+                (limit,),
+            ).fetchall()
+            return [self._get(conn, "feedback", row[0], Feedback) for row in rows]
+
+    def worker_heartbeat(self):
+        with self._connect() as conn:
+            self._state_set(conn, "worker_heartbeat", utcnow().isoformat())
+            conn.commit()
+
+    def worker_status(self, max_age_seconds=30):
+        with self._connect() as conn:
+            value = self._state_get(conn, "worker_heartbeat")
+        if not value:
+            return "unknown"
+        try:
+            timestamp = datetime.fromisoformat(value)
+        except ValueError:
+            return "unknown"
+        age = (utcnow() - timestamp).total_seconds()
+        return "ok" if age <= max_age_seconds else "stale"
 
     def mark_syncing(self, feedback_id):
         with self._connect() as conn, conn.transaction():

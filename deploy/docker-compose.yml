@@ -60,6 +60,21 @@ services:
     networks:
       - dateloop
 
+  migrate:
+    build:
+      context: ../apps/api
+      dockerfile: Dockerfile
+    container_name: dateloop-migrate
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-dateloop}:${POSTGRES_PASSWORD:-dateloop_dev_password}@postgres:5432/${POSTGRES_DB:-dateloop}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+    networks:
+      - dateloop
+
   api:
     build:
       context: ../apps/api
@@ -86,6 +101,8 @@ services:
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
+      migrate:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       minio:
@@ -95,6 +112,38 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+    networks:
+      - dateloop
+
+  worker:
+    build:
+      context: ../apps/api
+      dockerfile: Dockerfile
+    container_name: dateloop-worker
+    restart: unless-stopped
+    command: ["python", "-m", "app.worker_main"]
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-dateloop}:${POSTGRES_PASSWORD:-dateloop_dev_password}@postgres:5432/${POSTGRES_DB:-dateloop}
+      MINIO_ENDPOINT: minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-dateloop}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-dateloop_dev_password}
+      MINIO_SECURE: "false"
+      MINIO_BUCKET: ${MINIO_BUCKET:-dateloop}
+      LABEL_STUDIO_URL: http://label-studio:8080
+      LABEL_STUDIO_API_TOKEN: ${LABEL_STUDIO_API_TOKEN:-}
+      LABEL_STUDIO_PROJECT_ID: ${LABEL_STUDIO_PROJECT_ID:-1}
+      MEDIA_BASE_URL: ${MEDIA_BASE_URL:-http://localhost:8080}
+      MEDIA_SIGNING_SECRET: ${MEDIA_SIGNING_SECRET:-dev-media-secret}
+      WORKER_INTERVAL_SEC: ${WORKER_INTERVAL_SEC:-3}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      label-studio:
+        condition: service_started
     networks:
       - dateloop
 
