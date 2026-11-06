@@ -13,7 +13,7 @@ contracts/         JSON Schema、示例、OpenAPI
 configs/           准入策略等版本化配置
 deploy/            docker-compose 与启动说明
 docs/              架构、数据契约、演示 runbook、报告草稿、迭代证据
-scripts/           契约生成、Label Studio smoke、manifest 校验
+scripts/           契约生成、Label Studio smoke、manifest 校验、一键 E2E
 tests/             契约测试（tests/contract）与 API 测试（tests/api）
 ```
 
@@ -38,10 +38,19 @@ curl -sS http://localhost:8080/health/ready
 
 ```bash
 python -m pip install -r apps/api/requirements.txt -r requirements-dev.txt -r apps/web/requirements.txt
-python -m pytest tests/api tests/contract -q
+python -m pytest tests/contract -q
+python -m pytest tests/api tests/unit -q
 ```
 
-当前基线：**62 个契约测试 + 23 个 API 测试**。
+当前基线：**62 个契约测试 + 31 个 API 测试 + 8 个适配器单测**。CI 在 Python 3.12 上运行同一套契约/API 测试与 manifest 示例校验。
+
+## 一键 E2E（需要 Compose 已启动）
+
+```bash
+python scripts/e2e_smoke.py
+```
+
+依次执行 readiness → predict → 快照读回 → 正确反馈 → 有误反馈 → worker `converted` → 统计增量 → 准入策略 → draft 切换拒绝；结果写入 `docs/evidence/IT-17/`，任一步失败返回非零。
 
 ## 关键设计
 
@@ -51,6 +60,8 @@ python -m pytest tests/api tests/contract -q
 - **锁定测试集隔离**：准入与切换只读 `val`；`locked_test` 不参与训练、调参、模型选择或准入。
 - **manifest 拆分**：已标注 train/val/locked_test 与候选池分别成清单，强制 `group_id` 且禁止跨 split。
 - **可追溯**：`dataset_id + config_hash + git_commit + weights_sha256`，配合环境锁与评估脚本 commit。
+- **升级不破坏旧数据**：Alembic `0002` 为历史 model payload 补 `pad_stage`，可幂等执行与回退。
+- **原生推理 fail-closed**：`services/inference/adapters/native.py` 在权重/前后处理未就绪时显式报错，不回退 Mock、不伪造结果。
 
 ## 校验 manifest
 

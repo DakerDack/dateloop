@@ -1,0 +1,11 @@
+# Test runs (2026-11-06T11:36:30Z)
+
+$ python -m pytest tests/contract
+..............................................................           [100%]
+62 passed in 0.30s
+
+$ .venv/Scripts/python.exe -m pytest tests/api tests/unit
+.......................................                                  [100%]
+39 passed in 1.16s
+
+Totals: 62 contract + 31 API + 8 adapter unit = 101

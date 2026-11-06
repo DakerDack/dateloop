@@ -1,0 +1,29 @@
+# DateLoop E2E smoke
+
+- run_id: e2e-20261106T112714Z-5400aa
+- api_url: http://localhost:8080
+- started_at: 2026-11-06T11:27:14.353094+00:00
+- finished_at: 2026-11-06T11:27:42.158608+00:00
+- result: PASS
+
+| step | status | http | detail |
+| --- | --- | --- | --- |
+| health/ready | pass | 200 | {"metadata_store": "postgres", "persistence": "postgres"} |
+| feedback/stats baseline | info | 200 | {"pending": 0, "syncing": 0, "converted": 9, "confirmed": 3, "failed": 0, "rejected": 0, "by_error_type": {"wrong_character": 5, "glare": 4}, "avg_priority": 2.3820802083934294} |
+| predict | pass | 201 | {"snapshot_id": "snap_D84B37D5EDF242A9AB267454F5", "model_id": "mdl_AB1AE64A9EF74E028F8700F727", "deployment_id": "dep_62E0596E7E55481AB6761AE928", "simulated": true, "normalized_date": "2026-11-04"} |
+| prediction snapshot read-back | pass | 200 | {"snapshot_id": "snap_D84B37D5EDF242A9AB267454F5"} |
+| feedback/correct | pass | 201 | {"feedback_id": "fb_AB3390E51A6E4DAC898E0D56F6", "status": "confirmed", "priority": 0.0, "ls_task_id": null} |
+| feedback/error | pass | 201 | {"feedback_id": "fb_9CA8849B934B46C4AAD7B77160", "status": "pending", "priority": 4.0} |
+| feedback/worker conversion | pass |  | {"feedback_id": "fb_9CA8849B934B46C4AAD7B77160", "status": "converted", "ls_task_id": "15"} |
+| feedback/stats | pass | 200 | {"before": {"pending": 0, "syncing": 0, "converted": 9, "confirmed": 3, "failed": 0, "rejected": 0, "by_error_type": {"wrong_character": 5, "glare": 4}, "avg_priority": 2.3820802083934294}, "after": {"pending": 0, "syncing": 0, "converted": 10, "confirmed": 4, "failed": 0, "rejected": 0, "by_erro... |
+| admission/policy | pass | 200 | {"policy_version": "admission-draft-v1", "status": "draft", "min_sample_count": null, "thresholds": {"min_detection_map50": null, "min_ocr_exact_match": null, "max_ocr_cer": null, "max_p95_latency_ms": null, "max_size_bytes": null}} |
+| deployments/switch draft rejection | pass | 409 | {"http": 409, "code": "ADMISSION_POLICY_UNCONFIGURED", "report_uri": "s3://dateloop/e2e/e2e-20261106T112714Z-5400aa/admission_report.json"} |
+| run | pass |  | all steps passed |
+
+## IDs
+
+- snapshot_id: snap_D84B37D5EDF242A9AB267454F5
+- correct_feedback_id: fb_AB3390E51A6E4DAC898E0D56F6
+- error_feedback_id: fb_9CA8849B934B46C4AAD7B77160
+- ls_task_id: 15
+- model_id: mdl_AB1AE64A9EF74E028F8700F727

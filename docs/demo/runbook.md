@@ -1,6 +1,6 @@
 # DateLoop 现场演示 Runbook（C 侧）
 
-> 状态：v0.2（2026-11-06）
+> 状态：v0.3（2026-11-06）
 > 当前限制：推理仍是 Mock（`simulated=true`）；“正确”反馈已持久化为 `confirmed`；准入策略默认 `draft`，切换会被拒绝；轻量化未做；正式模型/指标待 B；A 的 manifest/split 未最终冻结。
 > 演示原则：**明确标注 Mock/待完成，不把 Mock 当真实模型，不把 dummy 准入当真实模型指标。**
 
@@ -26,6 +26,16 @@ curl -sS http://localhost:8080/health/ready
 set -a; . ./.env; set +a
 # 后续使用 $INTERNAL_API_TOKEN / $ADMIN_API_TOKEN / $LABEL_STUDIO_API_TOKEN
 ```
+
+演示前自检（推荐每次启动后执行，失败即非零退出）：
+
+```bash
+cd ..
+.venv/Scripts/python.exe scripts/e2e_smoke.py
+# 证据写入 docs/evidence/IT-17/e2e_smoke.txt
+```
+
+该脚本会真实上传图片、提交一次正确反馈与一次有误反馈、等待 worker 转为 `converted`、校验统计增量，并在 draft 策略下确认切换返回 409。注意它会写入演示数据库的反馈表，演示前请使用干净数据卷或把新增记录当作正常演示数据。
 
 ## 1. 演示流程（建议 6–8 分钟）
 

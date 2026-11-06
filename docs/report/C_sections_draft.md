@@ -1,9 +1,9 @@
 # DateLoop 报告 C 侧章节草稿（在线系统、反馈回流与部署）
 
-> 状态：草稿 v0.1（2026-11-05）
+> 状态：草稿 v0.2（2026-11-06）
 > 作者：成员 C
 > 边界：本文件只覆盖 C 负责/主笔的“系统设计（架构、数据流、数据契约、反馈链路、部署与回滚）”“在线服务与反馈回流”“讨论与局限”。数据与冷启动由 A 主笔，模型进化与归因由 B 主笔。
-> 原则：**已实现/未实现严格区分**。当前推理仍是 Mock（`simulated=true`）；Gradio 基础版已实现；模型轻量化尚未完成；正式模型指标由 B 提供，本文不填 Mock 数字。
+> 原则：**已实现/未实现严格区分**。当前推理仍是 Mock（`simulated=true`）；Gradio 已实现正确/有误反馈、统计与准入策略展示；原生适配器只有 fail-closed 骨架，尚未接入真实权重；模型轻量化尚未完成；正式模型指标由 B 提供，本文不填 Mock 数字。
 
 ---
 
@@ -77,7 +77,8 @@ model_versions.config_hash + git_commit + weights_sha256 -> 重放评估
 - **准入报告绑定**：AdmissionReport 绑定 `model_id`、`dataset_id`、`component_weights`，`eval_split=val`、`sample_count>=1`；`registered` 必须有 passed 准入；
 - **锁定测试集隔离**：`ValMetrics.eval_split=val`，`TestMetrics.eval_split=locked_test`；契约测试明确拒绝把 `locked_test` 用于准入；
 - **manifest 拆分**：已标注 train/val/locked_test 一个 manifest（强制 `group_id`/`image_uri`/`annotation_uri`），候选池单独 manifest，物理上防止候选池污染训练/准入；
-- **契约机器化**：`scripts/generate_contracts.py` 从单一来源生成 14 个 JSON Schema、14 个示例和 OpenAPI draft；85 个测试（62 契约 + 23 API）覆盖枚举、坐标、必填、组件、正确反馈、准入策略、manifest 泄漏与 ref。
+- **契约机器化**：`scripts/generate_contracts.py` 从单一来源生成 14 个 JSON Schema、14 个示例和 OpenAPI draft；101 个测试（62 契约 + 31 API + 8 适配器单测）覆盖枚举、坐标、必填、组件、正确反馈、准入策略、旧 payload 迁移、manifest 泄漏与 ref。
+- **旧数据可迁移**：Alembic `0002` 数据迁移为 v0.3 之前持久化的 model payload 补 `pad_stage`（detector→`pixel_domain`、recognizer→`normalized_tensor`），避免升级后 `/predict` 因旧对象校验失败而 500；迁移在本地 Compose 实测可重复执行且可 downgrade/upgrade 往返。
 
 数据契约的详细字段见 `docs/contracts/data_contract_v1.md`，实现与测试见 `contracts/` 与 `tests/contract/`。
 
@@ -94,7 +95,7 @@ model_versions.config_hash + git_commit + weights_sha256 -> 重放评估
 7. 成功写回 `ls_task_id`、`status=converted`、rtask `synced`；失败指数退避，5 次后 `rejected`；
 8. `/feedback/stats` 按状态、错误类型、优先级聚合，前端/演示可展示待处理量。
 
-当前实现：反馈、去重、优先级、幂等冲突、worker、签名媒体、Label Studio 任务创建均已实测（`docs/evidence/IT-06`、`IT-07`、`IT-11`）；Gradio 基础版已实现（`docs/evidence/IT-13`）。
+当前实现：反馈、去重、优先级、幂等冲突、worker、签名媒体、Label Studio 任务创建均已实测（`docs/evidence/IT-06`、`IT-07`、`IT-11`）；正确反馈已持久化为 `confirmed` 且不建任务（`IT-16`）；Gradio 与一键 E2E 已覆盖正确/有误两条路径（`IT-17`）。
 
 ### 3.6 模型准入、切换与回滚
 
@@ -110,15 +111,16 @@ model_versions.config_hash + git_commit + weights_sha256 -> 重放评估
 
 切换采用“不可变模型对象 + 锁内原子替换 active 引用”：在途请求继续持有旧模型，切换不中断；数据库只维护一个 active 部署。回滚读取 `previous_deployment_id`，校验产物后原子替换，并追加 `deployment_events` 审计。锁定测试集不参与任何准入判断。
 
-当前实现已用 dummy 权重/准入报告验证过 switch/rollback 200（`docs/evidence/IT-07`），并新增测试覆盖 draft 策略拒绝、阈值缺失拒绝、低于阈值拒绝（23 个 API 测试）；**正式模型/指标与真实阈值待 B 交付**，报告不把 dummy 结果当模型性能。
+当前实现已用 dummy 权重/准入报告验证过 switch/rollback 200（`docs/evidence/IT-07`），并新增测试覆盖 draft 策略拒绝、阈值缺失拒绝、低于阈值拒绝（31 个 API 测试）；本地 Compose 上 `switch` 在 draft 策略下返回 `409 ADMISSION_POLICY_UNCONFIGURED`（`IT-16`、`IT-17`）；**正式模型/指标与真实阈值待 B 交付**，报告不把 dummy 结果当模型性能。
 
 ### 3.7 存储、迁移与可复现
 
 - PostgreSQL 存元数据：`objects`（JSONB 契约对象）、`feedback_index`（dedup/status/priority/next_retry_at）、`idempotency`、`system_state`（active_deployment_id、worker heartbeat）；
 - MinIO 存原图、raw_output、manifest、模型产物；内容寻址 + SHA256；
-- Alembic `0001_initial` 管理 schema，`migrate` 一次性服务在 API/worker 前执行；
+- Alembic `0001_initial` 管理 schema，`0002_model_pad_stage` 做旧 payload 数据迁移，`migrate` 一次性服务在 API/worker 前执行；
 - worker 独立容器，`FOR UPDATE SKIP LOCKED` 领取；heartbeat 写入 system_state，readiness 读取；
-- 快照/数据集/模型对象不可覆盖；代码、配置、manifest、权重通过哈希与 Git commit 关联。
+- 快照/数据集/模型对象不可覆盖；代码、配置、manifest、权重通过哈希与 Git commit 关联；
+- **回归与冒烟**：GitHub Actions 在 Python 3.12 上运行契约测试、API 测试与 manifest 示例校验；`scripts/e2e_smoke.py` 一条命令串起 readiness → predict → 正确反馈 → 有误反馈 → worker converted → 统计 → 准入策略 → draft 切换拒绝，并把证据写入 `docs/evidence/IT-17/`，任一步失败即非零退出。
 
 ### 3.8 部署与安全
 
@@ -157,9 +159,10 @@ model_versions.config_hash + git_commit + weights_sha256 -> 重放评估
 | POST | `/models` | 注册模型，校验权重对象/SHA256 |
 | POST | `/deployments/switch`、`/rollback` | 准入/切换/回滚 |
 | GET | `/deployments`、`/audit` | 部署/审计 |
+| GET | `/admission/policy` | 读取当前准入策略（admin） |
 | GET | `/media/{token}` | 签名媒体流 |
 
-内部 token 与 admin token 分离；OpenAPI 由 FastAPI 自动生成（`/docs`）。测试：17 个 API 测试覆盖 predict、feedback 去重、幂等冲突、模型双组件、准入拒绝、媒体签名、worker 成功/失败。
+内部 token 与 admin token 分离；OpenAPI 由 FastAPI 自动生成（`/docs`）。测试：31 个 API 测试覆盖 predict、feedback 去重、幂等冲突、正确反馈、模型双组件、准入策略拒绝、旧 payload 迁移、媒体签名、worker 成功/失败；另有 8 个适配器单测验证原生后端 fail-closed。
 
 ### 5.2 前端与交互（基础版已实现）
 
@@ -167,14 +170,16 @@ Gradio UI（`http://localhost:7860`）已实现基础版：
 
 - 上传图片、调用 `/predict`、显示检测框与 OCR/归一化日期/snapshot_id；
 - 正确/有误标记、13 类错误多选、可选改正文本与备注；
-- 提交反馈后显示 feedback_id/status/report_count/priority，并刷新统计；
-- 待处理/已同步/失败统计、按错误类型计数；
-- 部署管理页：模型/部署列表、切换（需 admission report + policy）与回滚按钮。
+- 提交反馈后显示 feedback_id/status/report_count/priority，并刷新统计；“正确”反馈落库为 `confirmed`，界面明确提示不会创建 Label Studio 任务；
+- 统计含 pending/syncing/converted/confirmed/failed/rejected 与按错误类型计数；
+- 部署管理页：准入策略（版本、状态、阈值）、模型/部署列表、切换（需 admission report + policy）与回滚按钮；非 `active` 策略会被前端提示且后端拒绝。
+
+截图证据：`docs/evidence/IT-17/ui-predict.png`、`ui-feedback-correct.png`、`ui-feedback-error.png`、`ui-stats.png`、`ui-deployment.png`。
 
 限制（必须如实说明）：
 
-- **“正确”标记当前不持久化**，不会写反馈/重标注；有误反馈才会创建 Label Studio 任务；
 - 推理仍是 Mock（`simulated=true`），框中文字来自固定 Mock 输出；
+- 原生适配器已建立 fail-closed 骨架（`services/inference/adapters/native.py`），但尚未接入 B 的权重与前后处理，调用会显式报错而不是伪造结果；
 - UI 管理操作使用服务端 env token，本地演示可用，生产需加登录/权限；
 - 真实模型、轻量化、正式指标待 B。
 
@@ -196,12 +201,12 @@ Label Studio 1.23.2，公开 REST API；实测 `Authorization: Token`、组织 l
 
 ### 5.7 当前局限
 
-- 预测仍是 Mock（`simulated=true`），正式演示前必须切 B 的真实 detector→recognizer；
-- “正确”反馈未持久化；UI 生产级认证未做；
+- 预测仍是 Mock（`simulated=true`），正式演示前必须切 B 的真实 detector→recognizer；原生适配器只有骨架，接入前会 fail-closed；
+- UI 生产级认证未做；
 - 轻量化未做；
 - 正式指标/延迟/体积待 B；
 - A 的 manifest/split/label config 未回复，契约 v1 未冻结；
-- worker 崩溃后 syncing 恢复、PG 集成测试、worker healthcheck 仍需补。
+- worker 崩溃后 syncing 恢复、PG 集成测试、worker healthcheck 仍需补；CI 尚未在真实 GitHub Runner 上跑过一次（需推送后确认）。
 
 ---
 
@@ -227,12 +232,18 @@ Label Studio 1.23.2，公开 REST API；实测 `Authorization: Token`、组织 l
 | `docs/evidence/IT-08/` | PostgreSQL 持久化 |
 | `docs/evidence/IT-10/` | 镜像固定 + 凭据轮换 |
 | `docs/evidence/IT-11/` | Alembic + 独立 worker |
+| `docs/evidence/IT-13/` | Gradio 基础版截图与 UI 函数 |
+| `docs/evidence/IT-14/` | 演示排练截图 |
+| `docs/evidence/IT-16/` | 契约 v0.3、正确反馈、准入策略、Compose 实测 |
+| `docs/evidence/IT-17/` | 旧 payload 迁移实测、一键 E2E、新 UI 截图 |
 
 ## 附录 B：AI 协作清单（C 侧）
 
 | 模块 | 工具 | 生成方式 | 人工核验 | 结果 |
 | --- | --- | --- | --- | --- |
-| 契约/生成器 | Claude Code | 生成 schema/示例/测试 | 51 tests；B 评审 | 待 v1 冻结 |
-| API/worker | Claude Code | 生成路由/store/worker | 17 tests；真实 G1 | 已实现 |
-| PG/Alembic | Claude Code | 生成 store/迁移 | 重启持久化；0001 | 已实现 |
+| 契约/生成器 | Claude Code | 生成 schema/示例/测试 | 62 契约测试；B 评审 | 已实现，待 v1 冻结 |
+| API/worker | Claude Code | 生成路由/store/worker | 31 API 测试；真实 Compose E2E | 已实现 |
+| PG/Alembic | Claude Code | 生成 store/迁移 | 重启持久化；0001+0002 数据迁移 | 已实现 |
+| 推理适配器 | Claude Code | 生成 fail-closed 骨架 | 8 单测；不接真实权重 | 骨架 |
+| CI/冒烟 | Claude Code | 生成 workflow 与 E2E 脚本 | 本机 E2E 两次通过 | 已实现，待远端 CI 验证 |
 | 报告/图示 | Claude Code | 基于证据整理 | 人工核对数字与状态 | 草稿 |

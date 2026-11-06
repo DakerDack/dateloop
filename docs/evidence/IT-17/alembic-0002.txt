@@ -1,0 +1,17 @@
+# Alembic 0002 live verification (2026-11-06T11:36:11Z)
+
+## current revision
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+0002 (head)
+
+## model payload pad_stage after migration
+           object_id            |              pad_stages               
+--------------------------------+---------------------------------------
+ mdl_AB1AE64A9EF74E028F8700F727 | ["pixel_domain", "normalized_tensor"]
+(1 row)
+
+## roundtrip performed in this iteration
+downgrade 0001 -> pad_stages = [] (empty)
+upgrade head -> pad_stages = ["pixel_domain", "normalized_tensor"]
+re-run on already migrated row -> no change (idempotent)
