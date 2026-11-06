@@ -206,7 +206,7 @@ Label Studio 1.23.2，公开 REST API；实测 `Authorization: Token`、组织 l
 - 轻量化未做；
 - 正式指标/延迟/体积待 B；
 - A 的 manifest/split/label config 未回复，契约 v1 未冻结；
-- worker 崩溃后 syncing 恢复、PG 集成测试、worker healthcheck 仍需补；CI 尚未在真实 GitHub Runner 上跑过一次（需推送后确认）。
+- worker 崩溃后 syncing 恢复、PG 集成测试、worker healthcheck 仍需补；CI 已在 GitHub Runner 首次通过（run 42211658164）。
 
 ---
 

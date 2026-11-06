@@ -60,7 +60,7 @@
 
 ## CI 与适配器骨架
 
-- `.github/workflows/ci.yml`：Python 3.12，安装 `apps/api/requirements.txt` + `requirements-dev.txt`，运行契约测试、API 测试与 manifest 示例校验。
+- `.github/workflows/ci.yml`：Python 3.12，安装 `apps/api/requirements.txt` + `requirements-dev.txt`，运行契约测试、API/适配器测试与 manifest 示例校验。首次远端运行 **success**：run [42211658164](https://github.com/DakerDack/dateloop/actions/runs/42211658164)。
 - `services/inference/adapters/native.py`：要求 detector+recognizer、本地产物路径与 B 确认的 runtime；`load()`/`predict()` 未就绪时抛 `AdapterUnavailable`，不返回占位结果、不回退 Mock。
 - 8 个适配器单测覆盖未知后端、缺组件、缺路径、缺文件、错误 runtime、未加载预测。
 
@@ -76,7 +76,7 @@
 
 ## 未验证 / 待补证据
 
-- GitHub Actions 首次远端运行结果（workflow 尚未推送）；
+- ~~GitHub Actions 首次远端运行结果~~：已通过（run [42211658164](https://github.com/DakerDack/dateloop/actions/runs/42211658164)，commit `f1d5207`）；
 - 真实权重下的 native adapter 与延迟/体积基准（等 B）；
 - active 策略下的成功切换/回滚（等 B 的 val 阈值）；
 - A 正式 manifest 的 `--check-objects` 实跑（等对象路径规则）。
