@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dateloop.local/schemas/dataset_version.schema.json",
+  "title": "DateLoop Dataset Version",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "dataset_id",
+    "parent_dataset_id",
+    "manifest_uri",
+    "manifest_sha256",
+    "counts",
+    "source_composition",
+    "split_policy_version",
+    "label_config_version",
+    "frozen",
+    "created_by",
+    "created_at"
+  ],
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/SchemaVersion"
+    },
+    "dataset_id": {
+      "$ref": "common.schema.json#/$defs/DatasetId"
+    },
+    "parent_dataset_id": {
+      "oneOf": [
+        {
+          "$ref": "common.schema.json#/$defs/DatasetId"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "manifest_uri": {
+      "$ref": "common.schema.json#/$defs/S3Uri"
+    },
+    "manifest_sha256": {
+      "$ref": "common.schema.json#/$defs/Sha256"
+    },
+    "counts": {
+      "$ref": "common.schema.json#/$defs/Counts"
+    },
+    "source_composition": {
+      "$ref": "common.schema.json#/$defs/SourceComposition"
+    },
+    "split_policy_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "label_config_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "frozen": {
+      "type": "boolean"
+    },
+    "created_by": {
+      "type": "string",
+      "minLength": 1
+    },
+    "created_at": {
+      "$ref": "common.schema.json#/$defs/DateTime"
+    },
+    "notes": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "description": "An immutable dataset version and its manifest pointer."
+}

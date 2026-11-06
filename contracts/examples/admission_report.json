@@ -1,0 +1,38 @@
+{
+  "policy_version": "admission-v1",
+  "report_uri": "s3://dateloop-models/mdl_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3/admission_report.json",
+  "decision": "passed",
+  "evaluated_at": "2026-11-04T10:05:00Z",
+  "model_id": "mdl_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3",
+  "dataset_id": "ds_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3",
+  "component_weights": [
+    {
+      "artifact_id": "art_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3",
+      "weights_sha256": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    },
+    {
+      "artifact_id": "art_01J8Z3K4Q5R6S7T8V9W0X1Y2Z4",
+      "weights_sha256": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+    }
+  ],
+  "metrics": {
+    "eval_dataset_id": "ds_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3",
+    "eval_split": "val",
+    "sample_count": 120,
+    "detection": {
+      "mAP50": 0.82,
+      "mAP50_95": 0.55
+    },
+    "ocr": {
+      "exact_match": 0.91,
+      "cer": 0.04
+    },
+    "e2e": {
+      "accuracy": 0.88,
+      "definition_version": "e2e-v1"
+    }
+  },
+  "checks": {
+    "val_metrics_present": true
+  }
+}

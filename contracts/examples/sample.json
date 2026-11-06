@@ -1,0 +1,15 @@
+{
+  "schema_version": "v1",
+  "sample_id": "smp_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3",
+  "image_uri": "s3://dateloop-samples/samples/sha256/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.jpg",
+  "image_sha256": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "width": 1920,
+  "height": 1080,
+  "mime": "image/jpeg",
+  "source": "initial_self_capture",
+  "source_ref": null,
+  "group_id": "pkg_2026_11_batch_a",
+  "split": "train",
+  "privacy_flags": [],
+  "created_at": "2026-11-04T10:00:00Z"
+}

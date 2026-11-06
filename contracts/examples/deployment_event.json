@@ -1,0 +1,12 @@
+{
+  "schema_version": "v1",
+  "event_id": "evt_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3",
+  "deployment_id": "dep_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3",
+  "event_type": "switch",
+  "from_model_id": null,
+  "to_model_id": "mdl_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3",
+  "operator": "C",
+  "reason": "V0 baseline",
+  "result": "success",
+  "created_at": "2026-11-04T10:05:00Z"
+}

@@ -1,0 +1,1024 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "DateLoop API (contract draft)",
+    "version": "0.1.0",
+    "description": "Draft OpenAPI generated from docs/contracts/data_contract_v1.md. The implementation will regenerate this from FastAPI at C-01."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8080",
+      "description": "Local demo"
+    }
+  ],
+  "tags": [
+    {
+      "name": "health"
+    },
+    {
+      "name": "inference"
+    },
+    {
+      "name": "feedback"
+    },
+    {
+      "name": "datasets"
+    },
+    {
+      "name": "models"
+    },
+    {
+      "name": "deployments"
+    },
+    {
+      "name": "media"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "internalBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      },
+      "adminBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "ErrorResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "message",
+          "request_id"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "details": {
+            "type": "object"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "FeedbackCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "snapshot_id",
+          "error_types",
+          "reporter_pseudo_id"
+        ],
+        "properties": {
+          "snapshot_id": {
+            "type": "string"
+          },
+          "error_types": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            }
+          },
+          "corrected_text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "corrected_boxes": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object"
+            }
+          },
+          "comment": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reporter_pseudo_id": {
+            "type": "string"
+          }
+        }
+      },
+      "FeedbackReceipt": {
+        "type": "object",
+        "required": [
+          "feedback_id",
+          "report_count",
+          "status",
+          "priority"
+        ],
+        "properties": {
+          "feedback_id": {
+            "type": "string"
+          },
+          "report_count": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "status": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      },
+      "FeedbackStats": {
+        "type": "object",
+        "properties": {
+          "pending": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "syncing": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "converted": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "failed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "rejected": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "by_error_type": {
+            "type": "object"
+          },
+          "avg_priority": {
+            "type": "number"
+          }
+        }
+      },
+      "SwitchRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "model_id",
+          "admission_report_uri",
+          "admission_policy_version",
+          "operator"
+        ],
+        "properties": {
+          "model_id": {
+            "type": "string"
+          },
+          "admission_report_uri": {
+            "type": "string"
+          },
+          "admission_policy_version": {
+            "type": "string"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "operator": {
+            "type": "string"
+          }
+        }
+      },
+      "RollbackRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "operator"
+        ],
+        "properties": {
+          "target_deployment_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "operator": {
+            "type": "string"
+          }
+        }
+      },
+      "Health": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "degraded"
+            ]
+          },
+          "version": {
+            "type": "string"
+          },
+          "checks": {
+            "type": "object"
+          }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Liveness",
+        "tags": [
+          "health"
+        ],
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health/ready": {
+      "get": {
+        "summary": "Readiness (DB/MinIO/model/LS)",
+        "tags": [
+          "health"
+        ],
+        "operationId": "health_ready",
+        "responses": {
+          "200": {
+            "description": "ready",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "not ready",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/predict": {
+      "post": {
+        "summary": "Run inference and write an immutable snapshot",
+        "tags": [
+          "inference"
+        ],
+        "operationId": "predict",
+        "responses": {
+          "201": {
+            "description": "snapshot created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas/prediction_snapshot.schema.json"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "model unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "internalBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "sample_id": {
+                    "type": "string"
+                  },
+                  "request_id": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/predictions/{snapshot_id}": {
+      "get": {
+        "summary": "Read an immutable snapshot",
+        "tags": [
+          "inference"
+        ],
+        "operationId": "get_snapshot",
+        "responses": {
+          "200": {
+            "description": "snapshot",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas/prediction_snapshot.schema.json"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "snapshot not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "internalBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "snapshot_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^snap_[0-9A-HJKMNP-TV-Z]{26}$"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/feedback": {
+      "post": {
+        "summary": "Submit or merge feedback",
+        "tags": [
+          "feedback"
+        ],
+        "operationId": "create_feedback",
+        "responses": {
+          "201": {
+            "description": "feedback stored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackReceipt"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "duplicate/conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "invalid feedback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "internalBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackCreate"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/feedback/{feedback_id}": {
+      "get": {
+        "summary": "Get feedback state",
+        "tags": [
+          "feedback"
+        ],
+        "operationId": "get_feedback",
+        "responses": {
+          "200": {
+            "description": "feedback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas/feedback.schema.json"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "feedback not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "internalBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "feedback_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^fb_[0-9A-HJKMNP-TV-Z]{26}$"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/feedback/stats": {
+      "get": {
+        "summary": "Feedback statistics",
+        "tags": [
+          "feedback"
+        ],
+        "operationId": "feedback_stats",
+        "responses": {
+          "200": {
+            "description": "stats",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackStats"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "internalBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/datasets/publish": {
+      "post": {
+        "summary": "Publish an immutable dataset version",
+        "tags": [
+          "datasets"
+        ],
+        "operationId": "publish_dataset",
+        "responses": {
+          "201": {
+            "description": "published",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas/dataset_version.schema.json"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "dataset already exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "invalid dataset",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "internalBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./schemas/dataset_version.schema.json"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/datasets": {
+      "get": {
+        "summary": "List dataset versions",
+        "tags": [
+          "datasets"
+        ],
+        "operationId": "list_datasets",
+        "responses": {
+          "200": {
+            "description": "datasets",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "./schemas/dataset_version.schema.json"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "internalBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/datasets/{dataset_id}": {
+      "get": {
+        "summary": "Get dataset version",
+        "tags": [
+          "datasets"
+        ],
+        "operationId": "get_dataset",
+        "responses": {
+          "200": {
+            "description": "dataset",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas/dataset_version.schema.json"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "dataset not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "internalBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "dataset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^ds_[0-9A-HJKMNP-TV-Z]{26}$"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/models": {
+      "post": {
+        "summary": "Register a candidate model version",
+        "tags": [
+          "models"
+        ],
+        "operationId": "register_model",
+        "responses": {
+          "201": {
+            "description": "registered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas/model_version.schema.json"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "model already exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "invalid model",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "internalBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./schemas/model_version.schema.json"
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "summary": "List model versions",
+        "tags": [
+          "models"
+        ],
+        "operationId": "list_models",
+        "responses": {
+          "200": {
+            "description": "models",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "./schemas/model_version.schema.json"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "internalBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/models/{model_id}": {
+      "get": {
+        "summary": "Get model version (for replay)",
+        "tags": [
+          "models"
+        ],
+        "operationId": "get_model",
+        "responses": {
+          "200": {
+            "description": "model",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas/model_version.schema.json"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "model not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "internalBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "model_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^mdl_[0-9A-HJKMNP-TV-Z]{26}$"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/deployments/switch": {
+      "post": {
+        "summary": "Admission check and switch active model",
+        "tags": [
+          "deployments"
+        ],
+        "operationId": "switch_deployment",
+        "responses": {
+          "200": {
+            "description": "switched",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas/deployment.schema.json"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "admission failed/state conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "adminBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SwitchRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/deployments/rollback": {
+      "post": {
+        "summary": "Rollback to previous deployment",
+        "tags": [
+          "deployments"
+        ],
+        "operationId": "rollback_deployment",
+        "responses": {
+          "200": {
+            "description": "rolled back",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas/deployment.schema.json"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "no rollback target",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "adminBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RollbackRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/deployments": {
+      "get": {
+        "summary": "List deployments",
+        "tags": [
+          "deployments"
+        ],
+        "operationId": "list_deployments",
+        "responses": {
+          "200": {
+            "description": "deployments",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "./schemas/deployment.schema.json"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "adminBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/deployments/audit": {
+      "get": {
+        "summary": "List deployment audit events",
+        "tags": [
+          "deployments"
+        ],
+        "operationId": "deployment_audit",
+        "responses": {
+          "200": {
+            "description": "events",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "./schemas/deployment_event.schema.json"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "adminBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/media/{token}": {
+      "get": {
+        "summary": "Signed image stream for Label Studio/browser",
+        "tags": [
+          "media"
+        ],
+        "operationId": "get_media",
+        "responses": {
+          "200": {
+            "description": "image",
+            "content": {
+              "image/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "token invalid/expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "x-contract-status": "draft",
+  "x-generated-by": "scripts/generate_contracts.py"
+}
