@@ -1,7 +1,7 @@
 # IT-16 契约 v0.3、正确反馈与准入策略证据
 
 - 日期：2026-11-06
-- 环境：本机源码测试（未启动 Docker）；契约测试用系统 Python，API 测试用 `.venv`
+- 环境：本机源码测试（契约用系统 Python、API 用 `.venv`）+ 本机 Docker Compose 全栈（postgres/minio/label-studio/api/worker/web）
 - 目标：验证 B 于 2026-11-06 确认的组件 I/O、`is_correct` 反馈与 AdmissionPolicy 已落地且可回归
 
 ## 测试命令与结果
@@ -29,12 +29,26 @@
 | `test_switch_rejects_unconfigured_thresholds` | active 但阈值为 null → 409 `ADMISSION_POLICY_UNCONFIGURED` |
 | `test_switch_rejects_below_threshold` | mAP50/OCR 低于阈值 → 409 `ADMISSION_BELOW_THRESHOLD` |
 
+## Docker Compose 全栈实测（2026-11-06）
+
+| 检查 | 结果 | 证据 |
+| --- | --- | --- |
+| 服务状态 | api/postgres/minio/label-studio healthy；migrate Exited(0)；worker/web running | `compose-health.txt` |
+| readiness | database/object_store/label_studio/model/worker ok；`metadata_store=postgres`、`persistence=postgres` | `compose-health.txt` |
+| 策略接口 | `GET /admission/policy`（admin）返回 `admission-draft-v1`、`status=draft`；internal token 403 | `compose-health.txt` |
+| 策略挂载 | `configs/admission_policy.json` 通过 `../configs:/app/configs:ro` 生效 | `compose-health.txt` |
+| 正确反馈 | 201，`status=confirmed`、`priority=0`、`ls_task_id=null`；sync 后仍 confirmed | `feedback-flow.txt` |
+| 有误反馈 | 201 pending → 6s 内 `converted`，`ls_task_id=12`；Label Studio 任务数 11→12 | `feedback-flow.txt` |
+| 统计 | `confirmed=1`、`converted=7`、`pending=0`；confirmed 不产生 rtask | `feedback-flow.txt` |
+| PostgreSQL | `feedback` 8 条（confirmed 1 + converted 7），`rtask` 7 条 | `feedback-flow.txt` |
+| 准入拒绝 | draft 策略下 switch 返回 `409 ADMISSION_POLICY_UNCONFIGURED` | `switch-draft-rejection.txt` |
+
 ## 未验证 / 待补证据
 
-- Docker Compose 全栈（Docker Desktop 未启动）；
-- 真实 Label Studio 任务创建（策略/反馈测试均用 fake/memory store）；
-- 真实模型推理与 admission report（等 B 的权重与 val 阈值）。
+- 真实模型推理与 admission report（等 B 的权重与 val 阈值）；
+- 策略改为 `active` 后的成功切换（需要真实 val 指标，不能用占位报告）；
+- A 的正式 manifest 经 `validate_manifest.py --check-objects` 实跑（等对象路径规则）。
 
 ## 说明
 
-本目录记录的是**源码级测试证据**，不包含任何真实模型指标、Token、.env 或数据。
+本目录记录的是源码测试与本地 Compose 实测证据，不包含任何真实模型指标、Token、.env 或原始数据。

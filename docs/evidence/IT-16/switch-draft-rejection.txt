@@ -1,0 +1,3 @@
+# POST /api/v1/deployments/switch while policy is draft
+http=409
+{"code":"ADMISSION_POLICY_UNCONFIGURED","message":"admission policy is draft; configure thresholds before switching","details":{},"request_id":"req_9B4D0E83623C459BA4DF21ECF1"}

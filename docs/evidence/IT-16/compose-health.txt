@@ -1,0 +1,18 @@
+# docker compose ps
+NAME                    IMAGE                                                                                              COMMAND                  SERVICE        CREATED              STATUS                          PORTS
+dateloop-api            dateloop-api                                                                                       "uvicorn app.main:ap…"   api            About a minute ago   Up About a minute (healthy)     127.0.0.1:8080->8080/tcp
+dateloop-label-studio   heartexlabs/label-studio@sha256:afcc516a22775a39d0d66f4c2ddc95d01be3e3d3862b21fcf4f9de34b4ad4e12   "./deploy/docker-ent…"   label-studio   21 hours ago         Up 3 minutes (healthy)          127.0.0.1:8081->8080/tcp
+dateloop-migrate        dateloop-migrate                                                                                   "alembic upgrade head"   migrate        About a minute ago   Exited (0) About a minute ago   
+dateloop-minio          minio/minio@sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e                "/usr/bin/docker-ent…"   minio          21 hours ago         Up 3 minutes (healthy)          127.0.0.1:9000-9001->9000-9001/tcp
+dateloop-postgres       postgres@sha256:0cefaabd882e42bcb2a2f3dc56d3ce4770560ba62fd7f197f1a2e008fd5731ab                   "docker-entrypoint.s…"   postgres       21 hours ago         Up 3 minutes (healthy)          5432/tcp
+dateloop-web            dateloop-web                                                                                       "python app.py"          web            About a minute ago   Up About a minute               127.0.0.1:7860->7860/tcp
+dateloop-worker         dateloop-worker                                                                                    "python -m app.worke…"   worker         About a minute ago   Up About a minute               8080/tcp
+
+# GET /health/ready
+{"status":"ok","checks":{"database":"ok","object_store":"ok","label_studio":"ok","model":"mdl_AB1AE64A9EF74E028F8700F727","metadata_store":"postgres","worker":"ok","persistence":"postgres"}}
+
+# GET /api/v1/admission/policy (admin)
+{"schema_version":"v1","policy_version":"admission-draft-v1","status":"draft","min_sample_count":null,"thresholds":{"min_detection_map50":null,"min_ocr_exact_match":null,"max_ocr_cer":null,"max_p95_latency_ms":null,"max_size_bytes":null},"description":"Draft policy. B supplies real validation-set thresholds after V0 training; switch is rejected while this is draft.","created_at":"2026-11-06T00:00:00Z","notes":"Do not set status=active without B's frozen val metrics and threshold decision."}
+
+# GET /api/v1/admission/policy (internal token, expect 403)
+http=403
