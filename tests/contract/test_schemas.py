@@ -7,8 +7,10 @@ EXAMPLE_NAMES = [
     "annotation",
     "dataset_version",
     "manifest",
+    "candidate_pool",
     "model_version",
     "admission_report",
+    "admission_policy",
     "prediction_snapshot",
     "feedback",
     "reannotation_task",
@@ -36,8 +38,10 @@ def test_common_error_type_enum_is_frozen_size(schemas):
 
 def test_all_object_schemas_reject_extra_fields(schemas):
     for name in EXAMPLE_NAMES:
-        if name == "admission_report":
-            assert schemas[name]["$ref"].endswith("AdmissionReport")
+        if name in ("admission_report", "admission_policy"):
+            assert schemas[name]["$ref"].endswith(
+                "AdmissionReport" if name == "admission_report" else "AdmissionPolicy"
+            )
             continue
         assert schemas[name]["additionalProperties"] is False
 
@@ -258,7 +262,7 @@ def test_model_components_roles_and_metrics(examples):
     assert roles == {"detector", "recognizer"}
     assert len(model["components"]) == 2
     detector, recognizer = model["components"]
-    assert detector["input_shape"] == [640, 640]
+    assert detector["input_shape"] == [3, 640, 640]
     assert detector["artifact_format"] == "pt"
     assert detector["runtime"] == "ultralytics"
     assert recognizer["input_shape"] == [3, 48, 320]
@@ -269,3 +273,81 @@ def test_model_components_roles_and_metrics(examples):
         assert "postprocess" in component
     assert model["val_metrics"]["eval_split"] == "val"
     assert model["val_metrics"]["detection"]["mAP50"] is not None
+
+
+def test_component_pad_value_requires_stage(validators, examples):
+    bad = copy.deepcopy(examples["model_version"])
+    del bad["components"][0]["preprocess"]["pad_stage"]
+    assert errors(validators["model_version"], bad)
+
+
+def test_detector_and_recognizer_pad_stages(validators, examples):
+    detector, recognizer = examples["model_version"]["components"]
+    assert detector["preprocess"]["pad_value"] == 114
+    assert detector["preprocess"]["pad_stage"] == "pixel_domain"
+    assert recognizer["preprocess"]["pad_value"] == 0
+    assert recognizer["preprocess"]["pad_stage"] == "normalized_tensor"
+
+
+def test_manifest_requires_group_and_resource_uris(validators, examples):
+    missing_group = copy.deepcopy(examples["manifest"])
+    missing_group["rows"][0]["group_id"] = None
+    assert errors(validators["manifest"], missing_group)
+
+    missing_image = copy.deepcopy(examples["manifest"])
+    del missing_image["rows"][0]["image_uri"]
+    assert errors(validators["manifest"], missing_image)
+
+    missing_annotation_uri = copy.deepcopy(examples["manifest"])
+    del missing_annotation_uri["rows"][0]["annotation_uri"]
+    assert errors(validators["manifest"], missing_annotation_uri)
+
+
+def test_manifest_rejects_candidate_pool_rows(validators, examples):
+    bad = copy.deepcopy(examples["manifest"])
+    bad["rows"][0]["split"] = "candidate_pool"
+    assert errors(validators["manifest"], bad)
+
+
+def test_candidate_pool_allows_unannotated_rows(validators, examples):
+    assert errors(validators["candidate_pool"], examples["candidate_pool"]) == []
+
+    annotated = copy.deepcopy(examples["candidate_pool"])
+    annotated["rows"][0]["annotation_id"] = "ann_" + "01J8Z3K4Q5R6S7T8V9W0X1Y2Z3"
+    assert errors(validators["candidate_pool"], annotated)
+
+
+def test_correct_feedback_requires_empty_errors_and_confirmed_status(validators, examples):
+    assert errors(validators["feedback"], examples["feedback_correct"]) == []
+
+    with_errors = copy.deepcopy(examples["feedback_correct"])
+    with_errors["error_types"] = ["glare"]
+    assert errors(validators["feedback"], with_errors)
+
+    wrong_status = copy.deepcopy(examples["feedback_correct"])
+    wrong_status["status"] = "pending"
+    assert errors(validators["feedback"], wrong_status)
+
+
+def test_legacy_feedback_still_requires_error_type(validators, examples):
+    legacy = copy.deepcopy(examples["feedback"])
+    del legacy["is_correct"]
+    assert errors(validators["feedback"], legacy) == []
+
+    legacy["error_types"] = []
+    assert errors(validators["feedback"], legacy)
+
+
+def test_admission_policy_draft_is_valid_without_thresholds(validators, examples):
+    draft = copy.deepcopy(examples["admission_policy"])
+    draft["status"] = "draft"
+    draft["min_sample_count"] = None
+    for key in draft["thresholds"]:
+        draft["thresholds"][key] = None
+    assert errors(validators["admission_policy"], draft) == []
+
+
+def test_admission_policy_active_requires_thresholds(validators, examples):
+    active = copy.deepcopy(examples["admission_policy"])
+    active["thresholds"]["min_detection_map50"] = None
+    assert errors(validators["admission_policy"], active)

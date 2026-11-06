@@ -1,7 +1,7 @@
 # DateLoop 现场演示 Runbook（C 侧）
 
-> 状态：v0.1（2026-11-05）
-> 当前限制：推理仍是 Mock（`simulated=true`）；Gradio 基础版已实现，但“正确”反馈未持久化、未做生产级认证；轻量化未做；正式模型/指标待 B；A 的 manifest/split 未回复。
+> 状态：v0.2（2026-11-06）
+> 当前限制：推理仍是 Mock（`simulated=true`）；“正确”反馈已持久化为 `confirmed`；准入策略默认 `draft`，切换会被拒绝；轻量化未做；正式模型/指标待 B；A 的 manifest/split 未最终冻结。
 > 演示原则：**明确标注 Mock/待完成，不把 Mock 当真实模型，不把 dummy 准入当真实模型指标。**
 
 ## 0. 启动与健康检查
@@ -70,6 +70,20 @@ curl -sS -X POST http://localhost:8080/api/v1/feedback \
 - 不同 key + 同 dedup：report_count 增加、不重复建任务；
 - 打开 `/api/v1/feedback/stats` 展示待处理/统计。
 
+正确反馈（不回流，建议演示一次对比）：
+
+```bash
+curl -sS -X POST http://localhost:8080/api/v1/feedback \
+  -H "Authorization: Bearer $INTERNAL_API_TOKEN" \
+  -H "Idempotency-Key: demo-correct-1" \
+  -H "Content-Type: application/json" \
+  -d '{"snapshot_id":"<snap_id>","is_correct":true,"error_types":[],"reporter_pseudo_id":"anon_demo"}'
+```
+
+- 返回 `status=confirmed`、`priority=0`；
+- stats 中 `confirmed` +1，`pending` 不变；
+- worker 不会为它创建 LS 任务；`POST /feedback/{id}/sync` 也直接返回原状态。
+
 ### Step 4：Worker → Label Studio（1–2 min）
 
 ```bash
@@ -96,6 +110,8 @@ curl -sS http://localhost:8080/api/v1/feedback/<feedback_id> -H "Authorization: 
 ### Step 6：准入/切换/回滚（只在有真实模型/报告时演示）
 
 - **当前只有 dummy 权重/报告，不建议作为正式演示**；若必须展示流程，应明确标注“流程演练，非模型性能”。
+- 先展示策略：`GET /api/v1/admission/policy` 返回 `status=draft`（仓库默认），此时切换应被拒绝，演示 `409 ADMISSION_POLICY_UNCONFIGURED`；这本身就是“未配置不准入”的证据。
+- 只有 B 提供真实 val 阈值、把 `configs/admission_policy.json` 改为 `active` 后，才演示成功切换。
 - 期望请求：
 
 ```bash
@@ -116,11 +132,12 @@ curl -sS -X POST http://localhost:8080/api/v1/deployments/switch \
 
 | 项 | 状态 | 演示处理 |
 | --- | --- | --- |
-| Gradio 前端 | 基础版已实现 | `http://localhost:7860`；说明“正确”标记未持久化、生产认证未做 |
+| Gradio 前端 | 基础版已实现 | `http://localhost:7860`；正确/有误均已持久化；生产认证未做 |
 | 真实模型 | 未接入 | Mock `simulated=true`；不宣称真实识别 |
 | 正式指标 | 待 B | 不填数字；引用 A/B 后续交付 |
+| 准入策略 | 默认 draft | 切换必须被拒绝；B 提供阈值后才改 active |
 | 轻量化 | 未做 | 跳过；不造假 |
-| A 数据/manifest | 未回复 | 不宣称 v1/正式训练 |
+| A 数据/manifest | 未冻结 | 不宣称 v1/正式训练 |
 | 媒体 URL | TTL 1h | 演示前现场创建新任务 |
 | LS 登录 | `.env` | 不投屏密码 |
 

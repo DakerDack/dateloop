@@ -8,11 +8,13 @@
   "rows": [
     {
       "sample_id": "smp_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3",
-      "annotation_id": "ann_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3",
+      "group_id": "pkg_2026_11_batch_a",
       "split": "train",
+      "image_uri": "s3://dateloop-samples/samples/sha256/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.jpg",
       "image_sha256": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "annotation_id": "ann_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3",
       "annotation_sha256": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-      "group_id": "pkg_2026_11_batch_a"
+      "annotation_uri": "s3://dateloop-datasets/ds_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3/annotations/ann_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3.json"
     }
   ]
 }

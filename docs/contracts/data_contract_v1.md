@@ -1,9 +1,9 @@
-# DateLoop 数据契约 v0.2（草案）
+# DateLoop 数据契约 v0.3（草案）
 
-> 状态：草案；已按 B 2026-11-04 的评审修订，待 A/B 再次确认；目标在 G0 末冻结为 **v1**。
+> 状态：草案；已按 B 2026-11-04 的评审、2026-11-06 的确认修订（组件规格、正确反馈、准入策略、manifest 拆分），待 A/B 再次确认；目标在 G0 末冻结为 **v1**。
 > 负责人：C（在线系统与集成）
 > 评审：A（数据与标注）、B（模型与实验）
-> 更新日期：2026-11-04
+> 更新日期：2026-11-06
 > 关联：`docs/architecture/closed_loop.md`、`contracts/schemas/*.json`、`contracts/openapi.json`
 
 ---
@@ -192,9 +192,19 @@ AdmissionMetrics：
 | artifact_format | string | 是 | 产物格式：`pt` / `pdparams` / `onnx` / `other` |
 | runtime | string | 是 | 推理运行时：`ultralytics` / `paddleocr` / `onnxruntime` / `other` |
 | version | string | 是 | 框架/模型版本 |
-| input_shape | integer[] | 是 | 2–3 维：detector `[640,640]`；recognizer `[3,48,320]` |
-| preprocess | object | 是 | `{version, color_space, resize_mode, pad_value, normalize{mean,std,scale}}` |
+| input_shape | integer[] | 是 | **CHW，不含 batch**：detector `[3,640,640]`；recognizer `[3,48,320]` |
+| preprocess | object | 是 | `{version, color_space, color_conversion, resize_mode, pad_value, pad_stage, normalize{mean,std,scale}}` |
 | postprocess | object | 是 | `{version, decode, coordinate_mapping}` |
+
+Preprocess 关键语义：
+
+| 字段 | 规则 |
+| --- | --- |
+| `color_space` | 输入张量通道顺序：V0 detector/recognizer 均为 `BGR`（OpenCV 读图结果） |
+| `color_conversion` | `none` / `BGR_to_RGB` / `RGB_to_BGR`；detector 内部转 RGB 后送 Ultralytics，recognizer 保持 BGR |
+| `pad_stage` | `pixel_domain` / `normalized_tensor`；只要 `pad_value` 存在就必须显式声明 |
+| detector 顺序 | BGR → letterbox（pad 114，像素域）→ BGR_to_RGB → `/255` |
+| recognizer 顺序 | BGR → RecResizeImg → `(pixel/255 - 0.5)/0.5` → pad 0（归一化域） |
 
 > `framework`、`artifact_format`、`runtime` 是不同维度：V0 是 Ultralytics/PaddleOCR 原生权重，ONNX 是后续导出产物。不能用全局 `input_size`/pre/post 版本代替组件级规格。
 
@@ -206,6 +216,32 @@ AdmissionMetrics：
 | source_model_id | string/null | 否 | 优化来源模型 |
 | accuracy_delta | number/null | 否 | 相对源模型的验证集精度变化 |
 | notes | string/null | 否 | 量化/剪枝细节 |
+
+### 2.9 AdmissionPolicy（版本化准入策略）
+
+来源：`configs/admission_policy.json`；由 B 提供真实 val 阈值，C 负责加载与执行。**阈值不硬编码在契约或代码中**。
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| schema_version | string | 是 | `v1` |
+| policy_version | string | 是 | 如 `admission-v1`；切换请求必须与之匹配 |
+| status | string | 是 | `draft` / `active` / `retired` |
+| min_sample_count | integer/null | active 必填 | val 评估最少样本数（`>=1`） |
+| thresholds | object | 是 | 见下 |
+| description / notes | string/null | 否 | |
+| created_at | datetime | 是 | |
+
+`thresholds`：`min_detection_map50`、`min_ocr_exact_match`、`max_ocr_cer`、`max_p95_latency_ms`、`max_size_bytes`（均可为 `null`；`active` 时前三项必须为数字）。
+
+规则：
+
+- `status != active` 或任一必需阈值为 `null` ⇒ 切换返回 `409 ADMISSION_POLICY_UNCONFIGURED`；
+- `policy_version` 不匹配 ⇒ `409 ADMISSION_POLICY_MISMATCH`；
+- 指标低于阈值 ⇒ `409 ADMISSION_BELOW_THRESHOLD`；
+- 报告/模型/数据/权重绑定不一致 ⇒ `409 ADMISSION_INVALID`；
+- 策略只能由 B 用冻结的 val 指标决定；`locked_test` 永不参与准入。
+
+仓库默认 `configs/admission_policy.json` 为 `draft`，所有阈值 `null`——这是有意为之，防止 Mock 数据被切换成 active。
 
 ---
 
@@ -323,11 +359,14 @@ AdmissionMetrics：
 
 | 字段 | 类型 | 必填 | 约束 | 说明 |
 | --- | --- | --- | --- | --- |
-| dataset_id | string | 是 | PK，`ds_` | |
+| dataset_id | string | 是 | PK，`ds_` | 机器 ID，`ds_` + 26 位 Crockford |
+| dataset_alias | string/null | 否 | 如 `ds-v0-initial` | 可选人类可读别名，不替代 `dataset_id` |
 | schema_version | string | 是 | `v1` | |
 | parent_dataset_id | string/null | 否 | `ds_` | 版本链 |
-| manifest_uri | string | 是 | `s3://...` | |
+| manifest_uri | string | 是 | `s3://...` | 只含 train/val/locked_test 行 |
 | manifest_sha256 | string | 是 | `sha256:...` | |
+| candidate_pool_manifest_uri | string/null | 否 | `s3://...` | 候选池单独 manifest |
+| candidate_pool_manifest_sha256 | string/null | 否 | `sha256:...` | |
 | counts | Counts | 是 | 见 2.3 | |
 | source_composition | SourceComposition | 是 | 见 2.4 | |
 | split_policy_version | string | 是 | 如 `split-v1` | 划分规则版本 |
@@ -337,16 +376,18 @@ AdmissionMetrics：
 | created_at | datetime | 是 | | |
 | notes | string/null | 否 | 如 `offline_simulated` | |
 
-**ManifestRow**：
+**ManifestRow**（只允许已标注的 train/val/locked_test）：
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| sample_id | string | 是 | |
-| annotation_id | string | 是 | 被选中的标注 |
-| split | string | 是 | `train/val/locked_test/candidate_pool` |
+| sample_id | string | 是 | 全局唯一 |
+| group_id | string | 是 | 非空；同一 group 不得跨 split |
+| split | string | 是 | `train` / `val` / `locked_test` |
+| image_uri | string | 是 | `s3://...`，注册/校验时可检查对象存在 |
 | image_sha256 | string | 是 | 冗余校验 |
+| annotation_id | string | 是 | 被选中的标注 |
 | annotation_sha256 | string | 是 | 冗余校验 |
-| group_id | string/null | 否 | 泄漏核查 |
+| annotation_uri | string | 是 | `s3://...`，与标注对象一致 |
 
 Manifest 文件示例：
 
@@ -361,15 +402,33 @@ Manifest 文件示例：
   "rows": [
     {
       "sample_id": "smp_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3",
-      "annotation_id": "ann_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3",
+      "group_id": "pkg_2026_11_batch_a",
       "split": "train",
+      "image_uri": "s3://dateloop-samples/samples/sha256/ab12....jpg",
       "image_sha256": "sha256:ab12....",
+      "annotation_id": "ann_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3",
       "annotation_sha256": "sha256:cd34....",
-      "group_id": "pkg_2026_11_batch_a"
+      "annotation_uri": "s3://dateloop-datasets/annotations/ann_....json"
     }
   ]
 }
 ```
+
+**CandidatePoolManifest**（单独文件，候选池行永不进入训练/调参/准入/locked_test）：
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| sample_id | string | 是 | 唯一 |
+| group_id | string | 是 | 非空 |
+| image_uri / image_sha256 | string | 是 | 原图引用 |
+| source | string | 是 | 见来源枚举 |
+| source_ref | string/null | 否 | 原始仓库/URL |
+| annotation_id | string/null | 否 | 未标注时省略 |
+| annotation_sha256 / annotation_uri | string/null | 条件 | 只要 `annotation_id` 非空，二者必须为非空字符串 |
+
+候选池 manifest 顶层字段：`schema_version`、`dataset_id`、`created_at`、`rows`、`notes?`。`DatasetVersion` 通过 `candidate_pool_manifest_uri/sha256` 引用它；`counts.candidate_pool` 必须等于其行数。
+
+校验脚本：`python scripts/validate_manifest.py <manifest.json> [--kind candidate_pool] [--check-objects]`，检查 schema、sample_id 唯一、group_id 非空且不跨 split、以及（可选）MinIO 对象存在性。
 
 **Manifest 哈希算法**：
 
@@ -593,7 +652,8 @@ AdmissionReport 示例：
 | image_sha256 | string | 是 | | 冗余，审计 |
 | model_id | string | 是 | | 当时模型 |
 | deployment_id | string | 是 | | 当时部署 |
-| error_types | string[] | 是 | 至少 1 个，去重 | 见枚举 |
+| is_correct | boolean/null | 否 | 显式判定 | `true`=正确；`false`/缺省=有误/旧客户端 |
+| error_types | string[] | 条件 | 去重，最多 13 个 | `is_correct=true` 时必须为空；否则至少 1 个 |
 | corrected_text | string/null | 否 | 标准化后 | 可选改正文本 |
 | corrected_boxes | Box[]/null | 否 | 图内坐标 | 可选 |
 | comment | string/null | 否 | 长度限制 | |
@@ -615,6 +675,7 @@ AdmissionReport 示例：
   "image_sha256": "sha256:ab12....",
   "model_id": "mdl_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3",
   "deployment_id": "dep_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3",
+  "is_correct": false,
   "error_types": ["wrong_character", "glare"],
   "corrected_text": "2026-11-04",
   "corrected_boxes": null,
@@ -630,13 +691,43 @@ AdmissionReport 示例：
 }
 ```
 
+正确反馈示例（`is_correct=true`）：
+
+```json
+{
+  "schema_version": "v1",
+  "feedback_id": "fb_01J8Z3K4Q5R6S7T8V9W0X1Y2Z4",
+  "snapshot_id": "snap_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3",
+  "sample_id": "smp_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3",
+  "image_sha256": "sha256:ab12....",
+  "model_id": "mdl_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3",
+  "deployment_id": "dep_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3",
+  "is_correct": true,
+  "error_types": [],
+  "corrected_text": null,
+  "corrected_boxes": null,
+  "comment": null,
+  "reporter_pseudo_id": "anon_7f3c",
+  "report_count": 1,
+  "dedup_key": "sha256:44dd....",
+  "priority": 0.0,
+  "status": "confirmed",
+  "ls_task_id": null,
+  "created_at": "2026-11-04T14:05:00Z",
+  "updated_at": "2026-11-04T14:05:00Z"
+}
+```
+
 不变量：
 
 - 只能引用已存在且不可变的 `snapshot_id`；
 - `dedup_key` 唯一；重复上报只增加 `report_count` / `priority`；
 - `corrected_text` 先标准化再计算 `dedup_key`；
 - 状态迁移必须符合状态机；`converted` 后不可回退到 `pending`；
-- 反馈样本只能进入候选池；不得直接进入 `locked_test` 或训练集。
+- 反馈样本只能进入候选池；不得直接进入 `locked_test` 或训练集；
+- `is_correct=true` ⇒ `error_types=[]` 且 `status=confirmed`、`priority=0`，**不创建** `ReannotationTask`、不进入 Label Studio、不参与主动学习选样；
+- `is_correct=false` 或字段缺省 ⇒ 至少 1 个 `error_type`，走原有 worker 回流；
+- 同一快照先提交有误、后提交正确时，worker 以最新状态为准，跳过已 `confirmed` 的记录。
 
 ---
 
@@ -737,13 +828,15 @@ AdmissionReport 示例：
 | 枚举 | 值 | 说明 |
 | --- | --- | --- |
 | `source` | `initial_self_capture`, `public_dataset`, `online_feedback`, `synthetic` | 来源构成 |
-| `split` | `train`, `val`, `locked_test`, `candidate_pool` | 单一 split |
+| `split` | `train`, `val`, `locked_test`, `candidate_pool` | Sample 的单一 split |
+| `annotated_split` | `train`, `val`, `locked_test` | ManifestRow 只允许这三种；候选池单独 manifest |
+| `admission_policy_status` | `draft`, `active`, `retired` | 准入策略生命周期 |
 | `mime` | `image/jpeg`, `image/png`, `image/webp` | |
 | `origin` | `manual`, `preannotated` | |
 | `review_status` | `pending`, `accepted`, `corrected`, `rejected` | |
 | `box_label` | `date_region`, `batch_code` | 主场景日期 |
 | `error_type` | 见下表 | 反馈错误类型 |
-| `feedback_status` | `pending`, `syncing`, `converted`, `failed`, `rejected` | |
+| `feedback_status` | `pending`, `syncing`, `converted`, `confirmed`, `failed`, `rejected` | `confirmed` = 用户确认正确，不回流 |
 | `sync_status` | `pending`, `synced`, `failed` | |
 | `model_status` | `candidate`, `registered`, `retired` | |
 | `deployment_status` | `candidate`, `active`, `rolled_back`, `retired` | |
@@ -755,7 +848,9 @@ AdmissionReport 示例：
 | `framework` | `ultralytics`, `paddleocr`, `other` | 训练框架 |
 | `artifact_format` | `pt`, `pdparams`, `onnx`, `other` | 产物格式 |
 | `runtime` | `ultralytics`, `paddleocr`, `onnxruntime`, `other` | 推理运行时 |
-| `color_space` | `RGB`, `BGR` | 组件预处理 |
+| `color_space` | `BGR`, `RGB` | 组件输入通道顺序 |
+| `color_conversion` | `none`, `BGR_to_RGB`, `RGB_to_BGR` | 组件内部通道转换 |
+| `pad_stage` | `pixel_domain`, `normalized_tensor` | padding 发生在归一化前/后 |
 | `resize_mode` | `letterbox`, `RecResizeImg`, `resize`, `none` | 组件预处理 |
 | `decode_mode` | `yolo`, `ctc` | 组件后处理 |
 | `coordinate_mapping` | `letterbox_to_original`, `none` | 组件后处理 |
@@ -919,6 +1014,7 @@ FOR UPDATE SKIP LOCKED;
 | GET | `/api/v1/datasets` / `/{id}` | 版本列表/详情 | 内部 token | - |
 | POST | `/api/v1/models` | 注册候选模型 | 内部 token | model_id |
 | GET | `/api/v1/models` / `/{id}` | 列表/详情（重放用） | 内部 token | - |
+| GET | `/api/v1/admission/policy` | 读取当前准入策略（版本/状态/阈值） | admin token | - |
 | POST | `/api/v1/deployments/switch` | 准入 + 切换 active | admin token | deployment_id |
 | POST | `/api/v1/deployments/rollback` | 回滚 | admin token | deployment_id |
 | GET | `/api/v1/deployments` / `/audit` | 状态/审计 | admin token | - |
@@ -932,6 +1028,17 @@ FOR UPDATE SKIP LOCKED;
   "error_types": ["wrong_character", "glare"],
   "corrected_text": "2026-11-04",
   "comment": "反光导致 0 被识别成 8",
+  "reporter_pseudo_id": "anon_7f3c"
+}
+```
+
+正确反馈请求示例：
+
+```json
+{
+  "snapshot_id": "snap_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3",
+  "is_correct": true,
+  "error_types": [],
   "reporter_pseudo_id": "anon_7f3c"
 }
 ```
@@ -1020,7 +1127,7 @@ FOR UPDATE SKIP LOCKED;
 | 问题 | 负责人 | 影响 |
 | --- | --- | --- |
 | ~~模型组件是否固定为 detector + recognizer 两件套~~ | B | **已确认**：恰好两个，V0 = YOLOv8n + PP-OCRv5_mobile_rec |
-| 组件字段命名/取值（input_shape、preprocess/postprocess、artifact_format、runtime） | B | Component schema；C 已按 B 描述落初版，待确认 |
+| ~~组件字段命名/取值（input_shape、preprocess/postprocess、artifact_format、runtime）~~ | B | **已确认**（2026-11-06）：CHW `[3,640,640]`/`[3,48,320]`、BGR、pad 阶段、预处理顺序 |
 | ONNX 导出与逐样本一致性/延迟验证 | B | V0 不前置；后续叠加，C 保留 `artifact_format=onnx`/`runtime=onnxruntime` |
 | 验证集指标与准入阈值；E2E 分母/日期标准化定义 | B | 准入策略与报告；C 不臆造阈值 |
 | 训练配置格式与 `config_hash` 计算方式 | B | 三元组重放 |
@@ -1040,3 +1147,4 @@ FOR UPDATE SKIP LOCKED;
 | --- | --- | --- | --- |
 | 2026-11-04 | v0.1 | 初稿：约定、7 个核心对象、枚举、去重/优先级、API 摘要、manifest、版本治理 | C |
 | 2026-11-04 | v0.2 | 按 B 评审修订：Component 级规格、恰好双组件、framework/artifact_format/runtime 分离、指标拆分、AdmissionReport/策略、locked_test 可执行约束、Idempotency-Key 语义 | C |
+| 2026-11-06 | v0.3 | 按 B 2026-11-06 确认：CHW `input_shape`、`color_conversion`/`pad_stage` 语义、`is_correct` 正确反馈与 `confirmed` 状态、AdmissionPolicy（draft/active/retired）、manifest 仅含已标注 split + 独立 candidate_pool manifest、`dataset_alias`、manifest 行强制 `group_id`/`image_uri`/`annotation_uri`、`/admission/policy` | C |

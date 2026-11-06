@@ -1,6 +1,6 @@
 # DateLoop 数据闭环架构设计（v0.2 草案）
 
-> 状态：已按 B 2026-11-04 评审修订（V0 原生权重、组件级规格、准入报告），待 A/B 再次确认；目标在 G0 末冻结为 v1。
+> 状态：已按 B 2026-11-04 评审与 2026-11-06 确认修订（V0 原生权重、组件级规格、正确反馈、准入策略、manifest 拆分），待 A/B 再次确认；目标在 G0 末冻结为 v1。
 > 负责人：C（在线系统、反馈回流、模型部署与系统集成）
 > 评审：A（数据与标注）、B（模型与实验）
 > 更新日期：2026-11-04
@@ -213,13 +213,15 @@ model_version.config_hash + git_commit + weights_sha256 ──> 可重放评估
 识别
   → 写预测快照（原图 + raw_output + parsed_output + model/deployment）
   → 用户提交 feedback（带 Idempotency-Key）
-  → 校验 snapshot 存在且不可变；校验 error_types
+  → 校验 snapshot 存在且不可变；校验 is_correct/error_types
+      ├─ is_correct=true → status=confirmed、priority=0、error_types=[]，直接落库，不建 LS 任务
+      └─ is_correct=false / 缺省 → 至少 1 个 error_type，进入回流
   → 计算 dedup_key
   → 已存在：report_count + 1，priority 上调，不重复建 LS 任务
   → 新反馈：status=pending，入队
-  → Worker 领取：创建 LS 任务（原图 URL + 预标注 + external_id=feedback_id）
+  → Worker 领取（跳过 is_correct=true）：创建 LS 任务（原图 URL + 预标注 + external_id=feedback_id）
   → 成功：status=converted，记录 ls_task_id/rtask；失败：指数退避重试
-  → /feedback/stats 按状态、错误类型、优先级聚合
+  → /feedback/stats 按状态（含 confirmed）、错误类型、优先级聚合
 ```
 
 ### 8.2 原图与预测快照留存
@@ -264,6 +266,7 @@ priority = base_severity(error_types)
 ```mermaid
 stateDiagram-v2
   [*] --> pending
+  [*] --> confirmed: is_correct=true（不回流）
   pending --> syncing: worker 领取
   syncing --> converted: LS 任务创建成功
   syncing --> failed: LS API 失败
@@ -271,6 +274,7 @@ stateDiagram-v2
   failed --> rejected: 超过最大重试/人工驳回
   pending --> rejected: 人工驳回
   converted --> [*]
+  confirmed --> [*]
   rejected --> [*]
 ```
 
@@ -307,17 +311,21 @@ B 通过 `POST /api/v1/models` 注册模型版本，状态 `candidate`；必须�
 
 | 校验项 | 规则 | 数据来源 |
 | --- | --- | --- |
-| 数据集冻结 | `dataset_version.frozen == true` | 数据集注册表 |
+| 策略状态 | `AdmissionPolicy.status == active`，否则拒绝切换 | `configs/admission_policy.json` |
+| 策略版本 | 请求 `admission_policy_version` 与加载策略一致 | 切换请求 |
+| 阈值完整 | `min_sample_count` 与检测/OCR 阈值必须非空 | 准入策略 |
 | 指标门槛 | `val_metrics.detection.mAP50`、`ocr.exact_match`、`ocr.cer` 达到配置阈值 | 验证集 |
-| 样本数 | 准入报告 `metrics.sample_count >= 1` | 验证集 |
+| 样本数 | 准入报告 `metrics.sample_count >= policy.min_sample_count` | 验证集 |
 | 准入报告 | `admission.decision=passed`；`admission.metrics.eval_split=val`；`policy_version` 有效 | 准入报告 |
-| 延迟门槛 | `p95` 延迟 ≤ 配置上限 | C 的基准脚本 |
-| 体积门槛 | `size_bytes` ≤ 配置上限 | 模型产物 |
+| 延迟门槛 | `p95` 延迟 ≤ 策略上限（若配置） | C 的基准脚本 |
+| 体积门槛 | `size_bytes` ≤ 策略上限（若配置） | 模型产物 |
 | 产物完整性 | 每个组件权重存在，SHA256 匹配；报告中的 model/dataset/weights 与注册记录一致 | MinIO |
 | 健康检查 | 固定 smoke 图可推理 | 推理服务 |
 | 契约兼容 | 组件级 input/pre/post schema 版本一致 | OpenAPI/契约测试 |
 
-**硬约束**：`locked_test` 指标不得用于准入、模型选择、超参调整或权重筛选。
+错误码：`ADMISSION_POLICY_UNCONFIGURED`、`ADMISSION_POLICY_MISMATCH`、`ADMISSION_BELOW_THRESHOLD`、`ADMISSION_INVALID`、`MODEL_NOT_CANDIDATE`，统一映射为 HTTP 409。
+
+**硬约束**：`locked_test` 指标不得用于准入、模型选择、超参调整或权重筛选。策略默认 `draft`，B 未提供真实 val 阈值前禁止切换。
 
 ### 9.3 切换
 

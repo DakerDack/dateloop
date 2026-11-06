@@ -18,6 +18,9 @@ from app.store import MemoryStore  # noqa: E402
 def reset_state():
     api.store = MemoryStore()
     api.object_store = MemoryObjectStore()
+    api.settings.admission_policy_path = str(
+        ROOT / "tests" / "fixtures" / "admission_policy_active.json"
+    )
     yield
 
 

@@ -7,10 +7,15 @@ from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Uploa
 from fastapi.responses import Response
 from PIL import Image
 
+from .admission import (
+    AdmissionPolicyLoadError,
+    load_policy,
+)
 from .config import Settings
 from .ids import new_id, sha256_bytes, sha256_text, utcnow
 from .media import MediaTokenError, verify_media_token
 from .schemas import (
+    AdmissionPolicy,
     AdmissionReport,
     Box,
     DatasetVersion,
@@ -303,8 +308,26 @@ def get_model(model_id: str, _: None = Depends(require_internal)):
     return _store_call(lambda: store.get_model(model_id))
 
 
+@router.get("/admission/policy", response_model=AdmissionPolicy)
+def get_admission_policy(_: None = Depends(require_admin)):
+    try:
+        return load_policy(settings.admission_policy_path)
+    except AdmissionPolicyLoadError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail={"code": "ADMISSION_POLICY_UNAVAILABLE", "message": str(exc)[:300]},
+        )
+
+
 @router.post("/deployments/switch", response_model=Deployment)
 def switch_deployment(payload: SwitchRequest, _: None = Depends(require_admin)):
+    try:
+        policy = load_policy(settings.admission_policy_path)
+    except AdmissionPolicyLoadError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail={"code": "ADMISSION_POLICY_UNAVAILABLE", "message": str(exc)[:300]},
+        )
     try:
         raw_report = object_store.get_bytes(payload.admission_report_uri)
     except Exception as exc:
@@ -329,6 +352,7 @@ def switch_deployment(payload: SwitchRequest, _: None = Depends(require_admin)):
             payload.admission_report_uri,
             payload.admission_policy_version,
             report.model_dump(mode="json"),
+            policy,
             reason=payload.reason,
         )
     )
@@ -358,7 +382,7 @@ def deployment_audit(_: None = Depends(require_admin)):
 @router.post("/feedback/{feedback_id}/sync", response_model=Feedback)
 def sync_feedback(feedback_id: str, _: None = Depends(require_internal)):
     feedback = _store_call(lambda: store.get_feedback(feedback_id))
-    if feedback.status == "converted":
+    if feedback.status == "converted" or feedback.is_correct is True:
         return feedback
     if feedback.status == "rejected":
         raise HTTPException(

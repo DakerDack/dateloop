@@ -34,6 +34,7 @@ ART2 = "art_" + U2
 DEP = "dep_" + U1
 SNAP = "snap_" + U1
 FB = "fb_" + U1
+FB2 = "fb_" + U2
 RTASK = "rtask_" + U1
 EVT = "evt_" + U1
 
@@ -101,13 +102,14 @@ def common_defs():
             "enum": ["initial_self_capture", "public_dataset", "online_feedback", "synthetic"],
         },
         "Split": {"type": "string", "enum": ["train", "val", "locked_test", "candidate_pool"]},
+        "AnnotatedSplit": {"type": "string", "enum": ["train", "val", "locked_test"]},
         "Mime": {"type": "string", "enum": ["image/jpeg", "image/png", "image/webp"]},
         "Origin": {"type": "string", "enum": ["manual", "preannotated"]},
         "ReviewStatus": {"type": "string", "enum": ["pending", "accepted", "corrected", "rejected"]},
         "BoxLabel": {"type": "string", "enum": ["date_region", "batch_code"]},
         "FeedbackStatus": {
             "type": "string",
-            "enum": ["pending", "syncing", "converted", "failed", "rejected"],
+            "enum": ["pending", "syncing", "converted", "confirmed", "failed", "rejected"],
         },
         "SyncStatus": {"type": "string", "enum": ["pending", "synced", "failed"]},
         "ModelStatus": {"type": "string", "enum": ["candidate", "registered", "retired"]},
@@ -128,6 +130,8 @@ def common_defs():
         "Runtime": {"type": "string", "enum": ["ultralytics", "paddleocr", "onnxruntime", "other"]},
         "ColorSpace": {"type": "string", "enum": ["RGB", "BGR"]},
         "ResizeMode": {"type": "string", "enum": ["letterbox", "RecResizeImg", "resize", "none"]},
+        "PadStage": {"type": "string", "enum": ["pixel_domain", "normalized_tensor", "none"]},
+        "ColorConversion": {"type": "string", "enum": ["none", "BGR_to_RGB", "RGB_to_BGR"]},
         "DecodeMode": {"type": "string", "enum": ["yolo", "ctc"]},
         "CoordinateMapping": {"type": "string", "enum": ["letterbox_to_original", "none"]},
         "Device": {"type": "string", "enum": ["cpu", "cuda"]},
@@ -329,6 +333,68 @@ def common_defs():
                 "checks": {"type": "object"},
             },
         },
+        "AdmissionPolicy": {
+            "type": "object",
+            "additionalProperties": False,
+            "required": [
+                "schema_version",
+                "policy_version",
+                "status",
+                "min_sample_count",
+                "thresholds",
+                "created_at",
+            ],
+            "properties": {
+                "schema_version": {"const": "v1"},
+                "policy_version": {"type": "string", "minLength": 1},
+                "status": {"type": "string", "enum": ["draft", "active", "retired"]},
+                "min_sample_count": {"type": ["integer", "null"], "minimum": 1},
+                "thresholds": {
+                    "type": "object",
+                    "additionalProperties": False,
+                    "required": [
+                        "min_detection_map50",
+                        "min_ocr_exact_match",
+                        "max_ocr_cer",
+                        "max_p95_latency_ms",
+                        "max_size_bytes",
+                    ],
+                    "properties": {
+                        "min_detection_map50": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+                        "min_ocr_exact_match": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+                        "max_ocr_cer": {"type": ["number", "null"], "minimum": 0},
+                        "max_p95_latency_ms": {"type": ["number", "null"], "minimum": 0},
+                        "max_size_bytes": {"type": ["integer", "null"], "minimum": 0},
+                    },
+                },
+                "description": {"type": ["string", "null"]},
+                "created_at": ref("DateTime"),
+                "notes": {"type": ["string", "null"]},
+            },
+            "if": {
+                "required": ["status"],
+                "properties": {"status": {"const": "active"}},
+            },
+            "then": {
+                "required": ["min_sample_count"],
+                "properties": {
+                    "min_sample_count": {"type": "integer", "minimum": 1},
+                    "thresholds": {
+                        "type": "object",
+                        "required": [
+                            "min_detection_map50",
+                            "min_ocr_exact_match",
+                            "max_ocr_cer",
+                        ],
+                        "properties": {
+                            "min_detection_map50": {"type": "number", "minimum": 0, "maximum": 1},
+                            "min_ocr_exact_match": {"type": "number", "minimum": 0, "maximum": 1},
+                            "max_ocr_cer": {"type": "number", "minimum": 0},
+                        },
+                    },
+                },
+            },
+        },
         "Latency": {
             "type": "object",
             "additionalProperties": False,
@@ -380,8 +446,12 @@ def common_defs():
                     "properties": {
                         "version": {"type": "string", "minLength": 1},
                         "color_space": {"oneOf": [ref("ColorSpace"), {"type": "null"}]},
+                        "color_conversion": {
+                            "oneOf": [ref("ColorConversion"), {"type": "null"}]
+                        },
                         "resize_mode": {"oneOf": [ref("ResizeMode"), {"type": "null"}]},
                         "pad_value": {"type": ["number", "null"]},
+                        "pad_stage": {"oneOf": [ref("PadStage"), {"type": "null"}]},
                         "normalize": {
                             "oneOf": [
                                 {
@@ -403,6 +473,23 @@ def common_defs():
                             ]
                         },
                     },
+                    "allOf": [
+                        {
+                            "if": {
+                                "required": ["pad_value"],
+                                "properties": {"pad_value": {"type": "number"}},
+                            },
+                            "then": {
+                                "required": ["pad_stage"],
+                                "properties": {
+                                    "pad_stage": {
+                                        "type": "string",
+                                        "enum": ["pixel_domain", "normalized_tensor"],
+                                    }
+                                },
+                            },
+                        }
+                    ],
                 },
                 "postprocess": {
                     "type": "object",
@@ -475,19 +562,65 @@ def common_defs():
             "additionalProperties": False,
             "required": [
                 "sample_id",
-                "annotation_id",
+                "group_id",
                 "split",
+                "image_uri",
                 "image_sha256",
+                "annotation_id",
                 "annotation_sha256",
+                "annotation_uri",
             ],
             "properties": {
                 "sample_id": ref("SampleId"),
-                "annotation_id": ref("AnnotationId"),
-                "split": ref("Split"),
+                "group_id": ref("GroupId"),
+                "split": ref("AnnotatedSplit"),
+                "image_uri": ref("S3Uri"),
                 "image_sha256": ref("Sha256"),
+                "annotation_id": ref("AnnotationId"),
                 "annotation_sha256": ref("Sha256"),
-                "group_id": {"oneOf": [ref("GroupId"), {"type": "null"}]},
+                "annotation_uri": ref("S3Uri"),
             },
+            "description": (
+                "One annotated train/val/locked_test row. group_id is mandatory and must "
+                "not cross splits; candidate_pool rows use the separate candidate-pool manifest."
+            ),
+        },
+        "CandidatePoolRow": {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["sample_id", "group_id", "image_uri", "image_sha256", "source"],
+            "properties": {
+                "sample_id": ref("SampleId"),
+                "group_id": ref("GroupId"),
+                "image_uri": ref("S3Uri"),
+                "image_sha256": ref("Sha256"),
+                "source": ref("Source"),
+                "source_ref": {"type": ["string", "null"]},
+                "annotation_id": {"oneOf": [ref("AnnotationId"), {"type": "null"}]},
+                "annotation_sha256": {"oneOf": [ref("Sha256"), {"type": "null"}]},
+                "annotation_uri": {"oneOf": [ref("S3Uri"), {"type": "null"}]},
+                "created_at": ref("DateTime"),
+            },
+            "allOf": [
+                {
+                    "if": {
+                        "required": ["annotation_id"],
+                        "properties": {"annotation_id": {"type": "string"}},
+                    },
+                    "then": {
+                        "required": ["annotation_sha256", "annotation_uri"],
+                        "properties": {
+                            "annotation_sha256": {"type": "string"},
+                            "annotation_uri": {"type": "string"},
+                        },
+                    },
+                }
+            ],
+            "description": (
+                "Unlabelled candidate-pool row. annotation fields are optional; when "
+                "annotation_id is present, its hash and URI are required. Candidate-pool "
+                "rows never enter training, tuning, admission, or locked_test."
+            ),
         },
     }
 
@@ -587,9 +720,12 @@ def object_schemas():
         {
             "schema_version": sref("SchemaVersion"),
             "dataset_id": sref("DatasetId"),
+            "dataset_alias": {"type": ["string", "null"], "maxLength": 128},
             "parent_dataset_id": {"oneOf": [sref("DatasetId"), {"type": "null"}]},
             "manifest_uri": sref("S3Uri"),
             "manifest_sha256": sref("Sha256"),
+            "candidate_pool_manifest_uri": {"oneOf": [sref("S3Uri"), {"type": "null"}]},
+            "candidate_pool_manifest_sha256": {"oneOf": [sref("Sha256"), {"type": "null"}]},
             "counts": sref("Counts"),
             "source_composition": sref("SourceComposition"),
             "split_policy_version": {"type": "string", "minLength": 1},
@@ -623,7 +759,27 @@ def object_schemas():
             "label_config_version": {"type": "string", "minLength": 1},
             "rows": {"type": "array", "items": sref("ManifestRow")},
         },
-        "Canonical dataset manifest; rows sorted by sample_id before hashing.",
+        "Canonical dataset manifest; rows sorted by sample_id before hashing. "
+        "Contains only annotated train/val/locked_test rows; candidate_pool has its own manifest.",
+    )
+
+    schemas["candidate_pool"] = obj(
+        "candidate_pool",
+        "DateLoop Candidate Pool Manifest",
+        [
+            "schema_version",
+            "dataset_id",
+            "created_at",
+            "rows",
+        ],
+        {
+            "schema_version": sref("SchemaVersion"),
+            "dataset_id": sref("DatasetId"),
+            "created_at": sref("DateTime"),
+            "rows": {"type": "array", "items": sref("CandidatePoolRow")},
+            "notes": {"type": ["string", "null"]},
+        },
+        "Separate candidate-pool manifest; rows never enter training or admission.",
     )
 
     schemas["model_version"] = obj(
@@ -709,6 +865,13 @@ def object_schemas():
         "$ref": "common.schema.json#/$defs/AdmissionReport",
     }
 
+    schemas["admission_policy"] = {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$id": SCHEMA_URI + "admission_policy.schema.json",
+        "title": "DateLoop Admission Policy",
+        "$ref": "common.schema.json#/$defs/AdmissionPolicy",
+    }
+
     schemas["prediction_snapshot"] = obj(
         "prediction_snapshot",
         "DateLoop Prediction Snapshot",
@@ -777,9 +940,9 @@ def object_schemas():
             "image_sha256": sref("Sha256"),
             "model_id": sref("ModelId"),
             "deployment_id": sref("DeploymentId"),
+            "is_correct": {"type": ["boolean", "null"]},
             "error_types": {
                 "type": "array",
-                "minItems": 1,
                 "uniqueItems": True,
                 "items": sref("ErrorType"),
             },
@@ -797,8 +960,42 @@ def object_schemas():
             "created_at": sref("DateTime"),
             "updated_at": sref("DateTime"),
         },
-        "User error feedback and dedup/priority metadata.",
+        "User feedback and dedup/priority metadata. is_correct=true means the user "
+        "confirmed the prediction; it is persisted but never queued for reannotation. "
+        "is_correct=false or absent keeps the legacy error-feedback rule (>=1 error_type).",
     )
+    schemas["feedback"]["allOf"] = [
+        {
+            "if": {
+                "required": ["is_correct"],
+                "properties": {"is_correct": {"const": True}},
+            },
+            "then": {
+                "properties": {
+                    "error_types": {"maxItems": 0},
+                    "status": {"enum": ["confirmed"]},
+                }
+            },
+        },
+        {
+            "if": {
+                "required": ["is_correct"],
+                "properties": {"is_correct": {"const": False}},
+            },
+            "then": {"properties": {"error_types": {"minItems": 1}}},
+        },
+        {
+            "if": {"not": {"required": ["is_correct"]}},
+            "then": {"properties": {"error_types": {"minItems": 1}}},
+        },
+        {
+            "if": {
+                "required": ["is_correct"],
+                "properties": {"is_correct": {"type": "null"}},
+            },
+            "then": {"properties": {"error_types": {"minItems": 1}}},
+        },
+    ]
 
     schemas["reannotation_task"] = obj(
         "reannotation_task",
@@ -943,9 +1140,12 @@ def examples():
         "dataset_version": {
             "schema_version": "v1",
             "dataset_id": DS,
+            "dataset_alias": "expdate-v0-2026-11",
             "parent_dataset_id": None,
             "manifest_uri": "s3://dateloop-datasets/" + DS + "/manifest.json",
             "manifest_sha256": H3,
+            "candidate_pool_manifest_uri": "s3://dateloop-datasets/" + DS + "/candidate_pool.json",
+            "candidate_pool_manifest_sha256": H4,
             "counts": {"total": 100, "train": 70, "val": 15, "locked_test": 10, "candidate_pool": 5},
             "source_composition": {
                 "initial_self_capture": 80,
@@ -970,13 +1170,35 @@ def examples():
             "rows": [
                 {
                     "sample_id": SMP,
-                    "annotation_id": ANN,
-                    "split": "train",
-                    "image_sha256": H1,
-                    "annotation_sha256": H2,
                     "group_id": "pkg_2026_11_batch_a",
+                    "split": "train",
+                    "image_uri": "s3://dateloop-samples/samples/sha256/" + ("a" * 64) + ".jpg",
+                    "image_sha256": H1,
+                    "annotation_id": ANN,
+                    "annotation_sha256": H2,
+                    "annotation_uri": "s3://dateloop-datasets/" + DS + "/annotations/" + ANN + ".json",
                 }
             ],
+        },
+        "candidate_pool": {
+            "schema_version": "v1",
+            "dataset_id": DS,
+            "created_at": CREATED,
+            "rows": [
+                {
+                    "sample_id": SMP,
+                    "group_id": "pkg_2026_11_batch_a",
+                    "image_uri": "s3://dateloop-samples/samples/sha256/" + ("a" * 64) + ".jpg",
+                    "image_sha256": H1,
+                    "source": "online_feedback",
+                    "source_ref": None,
+                    "annotation_id": None,
+                    "annotation_sha256": None,
+                    "annotation_uri": None,
+                    "created_at": CREATED,
+                }
+            ],
+            "notes": "Unlabelled candidate pool; never used for training or admission.",
         },
         "model_version": {
             "schema_version": "v1",
@@ -995,12 +1217,14 @@ def examples():
                     "artifact_format": "pt",
                     "runtime": "ultralytics",
                     "version": "yolov8n",
-                    "input_shape": [640, 640],
+                    "input_shape": [3, 640, 640],
                     "preprocess": {
-                        "version": "det-pp-v1",
-                        "color_space": "RGB",
+                        "version": "yolo-ultralytics-pre-v1",
+                        "color_space": "BGR",
+                        "color_conversion": "BGR_to_RGB",
                         "resize_mode": "letterbox",
                         "pad_value": 114,
+                        "pad_stage": "pixel_domain",
                         "normalize": {
                             "mean": [0, 0, 0],
                             "std": [1, 1, 1],
@@ -1008,7 +1232,7 @@ def examples():
                         },
                     },
                     "postprocess": {
-                        "version": "det-post-v1",
+                        "version": "yolo-ultralytics-post-v1",
                         "decode": "yolo",
                         "coordinate_mapping": "letterbox_to_original",
                     },
@@ -1024,18 +1248,20 @@ def examples():
                     "version": "PP-OCRv5_mobile_rec",
                     "input_shape": [3, 48, 320],
                     "preprocess": {
-                        "version": "ocr-pp-v1",
+                        "version": "ppocrv5-recresize-v1",
                         "color_space": "BGR",
+                        "color_conversion": "none",
                         "resize_mode": "RecResizeImg",
-                        "pad_value": None,
+                        "pad_value": 0,
+                        "pad_stage": "normalized_tensor",
                         "normalize": {
                             "mean": [0.5, 0.5, 0.5],
                             "std": [0.5, 0.5, 0.5],
-                            "scale": 1.0,
+                            "scale": 0.0039215686,
                         },
                     },
                     "postprocess": {
-                        "version": "ocr-post-v1",
+                        "version": "ppocrv5-ctc-decode-v1",
                         "decode": "ctc",
                         "coordinate_mapping": "none",
                     },
@@ -1094,6 +1320,22 @@ def examples():
             },
             "checks": {"val_metrics_present": True},
         },
+        "admission_policy": {
+            "schema_version": "v1",
+            "policy_version": "admission-v1",
+            "status": "active",
+            "min_sample_count": 1,
+            "thresholds": {
+                "min_detection_map50": 0.5,
+                "min_ocr_exact_match": 0.5,
+                "max_ocr_cer": 0.1,
+                "max_p95_latency_ms": 1000,
+                "max_size_bytes": 104857600,
+            },
+            "description": "Example only; B must supply real validation-set thresholds.",
+            "created_at": CREATED,
+            "notes": "Do not deploy with this example policy.",
+        },
         "prediction_snapshot": {
             "schema_version": "v1",
             "snapshot_id": SNAP,
@@ -1133,6 +1375,7 @@ def examples():
             "image_sha256": H1,
             "model_id": MDL,
             "deployment_id": DEP,
+            "is_correct": False,
             "error_types": ["wrong_character", "glare"],
             "corrected_text": "2026-11-04",
             "corrected_boxes": None,
@@ -1142,6 +1385,28 @@ def examples():
             "dedup_key": H7,
             "priority": 4.0,
             "status": "pending",
+            "ls_task_id": None,
+            "created_at": CREATED,
+            "updated_at": UPDATED,
+        },
+        "feedback_correct": {
+            "schema_version": "v1",
+            "feedback_id": FB2,
+            "snapshot_id": SNAP,
+            "sample_id": SMP,
+            "image_sha256": H1,
+            "model_id": MDL,
+            "deployment_id": DEP,
+            "is_correct": True,
+            "error_types": [],
+            "corrected_text": None,
+            "corrected_boxes": None,
+            "comment": None,
+            "reporter_pseudo_id": "anon_7f3c",
+            "report_count": 1,
+            "dedup_key": H5,
+            "priority": 0.0,
+            "status": "confirmed",
             "ls_task_id": None,
             "created_at": CREATED,
             "updated_at": UPDATED,
@@ -1217,15 +1482,20 @@ def openapi_doc():
         "FeedbackCreate": {
             "type": "object",
             "additionalProperties": False,
-            "required": ["snapshot_id", "error_types", "reporter_pseudo_id"],
+            "required": ["snapshot_id", "reporter_pseudo_id"],
             "properties": {
                 "snapshot_id": {"type": "string"},
-                "error_types": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+                "is_correct": {"type": ["boolean", "null"]},
+                "error_types": {"type": "array", "items": {"type": "string"}},
                 "corrected_text": {"type": ["string", "null"]},
                 "corrected_boxes": {"type": ["array", "null"], "items": {"type": "object"}},
                 "comment": {"type": ["string", "null"]},
                 "reporter_pseudo_id": {"type": "string"},
             },
+            "description": (
+                "is_correct=true: empty error_types, persisted as confirmed, no LS task. "
+                "false or absent: at least one error_type and normal reannotation flow."
+            ),
         },
         "FeedbackReceipt": {
             "type": "object",
@@ -1243,6 +1513,7 @@ def openapi_doc():
                 "pending": {"type": "integer", "minimum": 0},
                 "syncing": {"type": "integer", "minimum": 0},
                 "converted": {"type": "integer", "minimum": 0},
+                "confirmed": {"type": "integer", "minimum": 0},
                 "failed": {"type": "integer", "minimum": 0},
                 "rejected": {"type": "integer", "minimum": 0},
                 "by_error_type": {"type": "object"},

@@ -6,6 +6,7 @@
   "image_sha256": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
   "model_id": "mdl_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3",
   "deployment_id": "dep_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3",
+  "is_correct": false,
   "error_types": [
     "wrong_character",
     "glare"

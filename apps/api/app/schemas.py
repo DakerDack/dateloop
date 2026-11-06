@@ -51,6 +51,12 @@ class Split(str, Enum):
     candidate_pool = "candidate_pool"
 
 
+class AnnotatedSplit(str, Enum):
+    train = "train"
+    val = "val"
+    locked_test = "locked_test"
+
+
 class Mime(str, Enum):
     jpeg = "image/jpeg"
     png = "image/png"
@@ -94,6 +100,7 @@ class FeedbackStatus(str, Enum):
     pending = "pending"
     syncing = "syncing"
     converted = "converted"
+    confirmed = "confirmed"
     failed = "failed"
     rejected = "rejected"
 
@@ -180,6 +187,18 @@ class ResizeMode(str, Enum):
     rec_resize_img = "RecResizeImg"
     resize = "resize"
     none = "none"
+
+
+class PadStage(str, Enum):
+    pixel_domain = "pixel_domain"
+    normalized_tensor = "normalized_tensor"
+    none = "none"
+
+
+class ColorConversion(str, Enum):
+    none = "none"
+    bgr_to_rgb = "BGR_to_RGB"
+    rgb_to_bgr = "RGB_to_BGR"
 
 
 class DecodeMode(str, Enum):
@@ -311,6 +330,25 @@ class AdmissionReport(DateLoopModel):
         return self
 
 
+class AdmissionThresholds(DateLoopModel):
+    min_detection_map50: Optional[float] = Field(default=None, ge=0, le=1)
+    min_ocr_exact_match: Optional[float] = Field(default=None, ge=0, le=1)
+    max_ocr_cer: Optional[float] = Field(default=None, ge=0)
+    max_p95_latency_ms: Optional[float] = Field(default=None, ge=0)
+    max_size_bytes: Optional[int] = Field(default=None, ge=0)
+
+
+class AdmissionPolicy(DateLoopModel):
+    schema_version: Literal["v1"] = "v1"
+    policy_version: str = Field(min_length=1)
+    status: Literal["draft", "active", "retired"]
+    min_sample_count: Optional[int] = Field(default=None, ge=1)
+    thresholds: AdmissionThresholds
+    description: Optional[str] = None
+    created_at: datetime
+    notes: Optional[str] = None
+
+
 class Latency(DateLoopModel):
     p50_ms: float = Field(ge=0)
     p95_ms: float = Field(ge=0)
@@ -329,9 +367,17 @@ class Normalize(DateLoopModel):
 class Preprocess(DateLoopModel):
     version: str = Field(min_length=1)
     color_space: Optional[ColorSpace] = None
+    color_conversion: Optional[ColorConversion] = None
     resize_mode: Optional[ResizeMode] = None
     pad_value: Optional[float] = None
+    pad_stage: Optional[PadStage] = None
     normalize: Optional[Normalize] = None
+
+    @model_validator(mode="after")
+    def _pad_stage(self):
+        if self.pad_value is not None and self.pad_stage in (None, "none"):
+            raise ValueError("pad_value requires pad_stage pixel_domain or normalized_tensor")
+        return self
 
 
 class Postprocess(DateLoopModel):
@@ -391,11 +437,36 @@ class ParsedOutput(DateLoopModel):
 
 class ManifestRow(DateLoopModel):
     sample_id: SampleId
-    annotation_id: AnnotationId
-    split: Split
+    group_id: GroupId
+    split: AnnotatedSplit
+    image_uri: S3Uri
     image_sha256: Sha256
+    annotation_id: AnnotationId
     annotation_sha256: Sha256
-    group_id: Optional[GroupId] = None
+    annotation_uri: S3Uri
+
+
+class CandidatePoolRow(DateLoopModel):
+    sample_id: SampleId
+    group_id: GroupId
+    image_uri: S3Uri
+    image_sha256: Sha256
+    source: Source
+    source_ref: Optional[str] = None
+    annotation_id: Optional[AnnotationId] = None
+    annotation_sha256: Optional[Sha256] = None
+    annotation_uri: Optional[S3Uri] = None
+    created_at: Optional[datetime] = None
+
+    @model_validator(mode="after")
+    def _annotation_triplet(self):
+        if self.annotation_id is not None and (
+            self.annotation_sha256 is None or self.annotation_uri is None
+        ):
+            raise ValueError(
+                "annotation_id requires annotation_sha256 and annotation_uri"
+            )
+        return self
 
 
 # ---------------------------------------------------------------------------
@@ -446,9 +517,12 @@ class Annotation(DateLoopModel):
 class DatasetVersion(DateLoopModel):
     schema_version: Literal["v1"] = "v1"
     dataset_id: DatasetId
+    dataset_alias: Optional[str] = Field(default=None, max_length=128)
     parent_dataset_id: Optional[DatasetId] = None
     manifest_uri: S3Uri
     manifest_sha256: Sha256
+    candidate_pool_manifest_uri: Optional[S3Uri] = None
+    candidate_pool_manifest_sha256: Optional[Sha256] = None
     counts: Counts
     source_composition: SourceComposition
     split_policy_version: str = Field(min_length=1)
@@ -478,6 +552,29 @@ class Manifest(DateLoopModel):
     split_policy_version: str = Field(min_length=1)
     label_config_version: str = Field(min_length=1)
     rows: List[ManifestRow]
+
+    @model_validator(mode="after")
+    def _unique_samples_and_groups(self):
+        sample_ids = [row.sample_id for row in self.rows]
+        if len(set(sample_ids)) != len(sample_ids):
+            raise ValueError("sample_id must be unique in a manifest")
+        groups = {}
+        for row in self.rows:
+            groups.setdefault(row.group_id, set()).add(row.split)
+        for group_id, splits in groups.items():
+            if len(splits) > 1:
+                raise ValueError(
+                    "group_id must not cross splits: " + group_id
+                )
+        return self
+
+
+class CandidatePoolManifest(DateLoopModel):
+    schema_version: Literal["v1"] = "v1"
+    dataset_id: DatasetId
+    created_at: datetime
+    rows: List[CandidatePoolRow]
+    notes: Optional[str] = None
 
 
 class ModelVersion(DateLoopModel):
@@ -532,16 +629,22 @@ class PredictionSnapshot(DateLoopModel):
 
 class FeedbackCreate(DateLoopModel):
     snapshot_id: SnapshotId
-    error_types: List[ErrorType] = Field(min_length=1)
+    is_correct: Optional[bool] = None
+    error_types: List[ErrorType] = Field(default_factory=list)
     corrected_text: Optional[str] = Field(default=None, max_length=2000)
     corrected_boxes: Optional[List[Box]] = None
     comment: Optional[str] = Field(default=None, max_length=2000)
     reporter_pseudo_id: PseudoId
 
     @model_validator(mode="after")
-    def _unique(self):
+    def _verdict(self):
         if len(set(self.error_types)) != len(self.error_types):
             raise ValueError("error_types must be unique")
+        if self.is_correct is True:
+            if self.error_types:
+                raise ValueError("is_correct=true requires empty error_types")
+        elif not self.error_types:
+            raise ValueError("error feedback requires at least one error_type")
         return self
 
 
@@ -553,7 +656,8 @@ class Feedback(DateLoopModel):
     image_sha256: Sha256
     model_id: ModelId
     deployment_id: DeploymentId
-    error_types: List[ErrorType] = Field(min_length=1)
+    is_correct: Optional[bool] = None
+    error_types: List[ErrorType] = Field(default_factory=list)
     corrected_text: Optional[str] = Field(default=None, max_length=2000)
     corrected_boxes: Optional[List[Box]] = None
     comment: Optional[str] = Field(default=None, max_length=2000)
@@ -567,9 +671,16 @@ class Feedback(DateLoopModel):
     updated_at: datetime
 
     @model_validator(mode="after")
-    def _unique(self):
+    def _verdict(self):
         if len(set(self.error_types)) != len(self.error_types):
             raise ValueError("error_types must be unique")
+        if self.is_correct is True:
+            if self.error_types:
+                raise ValueError("is_correct=true requires empty error_types")
+            if self.status != "confirmed":
+                raise ValueError("is_correct=true requires status=confirmed")
+        elif not self.error_types:
+            raise ValueError("error feedback requires at least one error_type")
         return self
 
 
@@ -645,6 +756,7 @@ class FeedbackStats(DateLoopModel):
     pending: int = 0
     syncing: int = 0
     converted: int = 0
+    confirmed: int = 0
     failed: int = 0
     rejected: int = 0
     by_error_type: Dict[str, int] = Field(default_factory=dict)

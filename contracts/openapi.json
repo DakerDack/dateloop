@@ -74,16 +74,20 @@
         "additionalProperties": false,
         "required": [
           "snapshot_id",
-          "error_types",
           "reporter_pseudo_id"
         ],
         "properties": {
           "snapshot_id": {
             "type": "string"
           },
+          "is_correct": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
           "error_types": {
             "type": "array",
-            "minItems": 1,
             "items": {
               "type": "string"
             }
@@ -112,7 +116,8 @@
           "reporter_pseudo_id": {
             "type": "string"
           }
-        }
+        },
+        "description": "is_correct=true: empty error_types, persisted as confirmed, no LS task. false or absent: at least one error_type and normal reannotation flow."
       },
       "FeedbackReceipt": {
         "type": "object",
@@ -151,6 +156,10 @@
             "minimum": 0
           },
           "converted": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "confirmed": {
             "type": "integer",
             "minimum": 0
           },

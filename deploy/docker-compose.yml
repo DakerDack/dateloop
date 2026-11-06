@@ -98,6 +98,9 @@ services:
       WORKER_INTERVAL_SEC: ${WORKER_INTERVAL_SEC:-3}
       INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-dev-internal-token}
       ADMIN_API_TOKEN: ${ADMIN_API_TOKEN:-dev-admin-token}
+      ADMISSION_POLICY_PATH: /app/configs/admission_policy.json
+    volumes:
+      - ../configs:/app/configs:ro
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:

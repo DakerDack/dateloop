@@ -43,6 +43,7 @@ class FeedbackWorker:
             items = self.store.list_due_feedback(limit)
 
         result = {"processed": 0, "converted": 0, "failed": 0}
+        items = [item for item in items if item.is_correct is not True]
         if not items:
             return result
         client = self._get_client()

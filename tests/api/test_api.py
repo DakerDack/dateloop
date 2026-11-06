@@ -1,6 +1,7 @@
 import io
 import json
 from datetime import datetime, timezone
+from pathlib import Path
 
 from PIL import Image
 
@@ -8,6 +9,7 @@ from app import api
 from app.ids import new_id, sha256_bytes
 
 SHA = "sha256:" + ("a" * 64)
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def png_bytes():
@@ -62,10 +64,16 @@ def component_payload(role, data, uri, framework, artifact_format, runtime, vers
         "input_shape": shape,
         "preprocess": {
             "version": role + "-pp-v1",
-            "color_space": "RGB" if role == "detector" else "BGR",
+            "color_space": "BGR",
+            "color_conversion": "BGR_to_RGB" if role == "detector" else "none",
             "resize_mode": "letterbox" if role == "detector" else "RecResizeImg",
-            "pad_value": 0 if role == "detector" else None,
-            "normalize": {"mean": [0, 0, 0], "std": [1, 1, 1], "scale": 1.0},
+            "pad_value": 114 if role == "detector" else 0,
+            "pad_stage": "pixel_domain" if role == "detector" else "normalized_tensor",
+            "normalize": {
+                "mean": [0, 0, 0] if role == "detector" else [0.5, 0.5, 0.5],
+                "std": [1, 1, 1] if role == "detector" else [0.5, 0.5, 0.5],
+                "scale": 0.0039215686,
+            },
         },
         "postprocess": {
             "version": role + "-post-v1",
@@ -78,7 +86,7 @@ def component_payload(role, data, uri, framework, artifact_format, runtime, vers
 def model_payload(dataset_id):
     detector = component_payload(
         "detector", b"detector-weights", "models/test/detector.pt",
-        "ultralytics", "pt", "ultralytics", "yolov8n", [640, 640],
+        "ultralytics", "pt", "ultralytics", "yolov8n", [3, 640, 640],
     )
     recognizer = component_payload(
         "recognizer", b"recognizer-weights", "models/test/ocr_rec.pdparams",
@@ -226,6 +234,69 @@ def test_feedback_validation_error(client, internal_headers):
         "/api/v1/feedback",
         json={"error_types": []},
         headers={**internal_headers, "Idempotency-Key": "bad"},
+    )
+    assert response.status_code == 422
+    assert response.json()["code"] == "VALIDATION_ERROR"
+
+
+def test_correct_feedback_persists_without_ls_task(client, internal_headers):
+    snapshot = client.post(
+        "/api/v1/predict",
+        files={"file": ("sample.png", png_bytes(), "image/png")},
+        headers=internal_headers,
+    ).json()
+    payload = {
+        "snapshot_id": snapshot["snapshot_id"],
+        "is_correct": True,
+        "error_types": [],
+        "reporter_pseudo_id": "anon_correct",
+    }
+    created = client.post(
+        "/api/v1/feedback",
+        json=payload,
+        headers={**internal_headers, "Idempotency-Key": "correct-1"},
+    )
+    assert created.status_code == 201
+    body = created.json()
+    assert body["status"] == "confirmed"
+    assert body["priority"] == 0.0
+
+    fetched = client.get(
+        "/api/v1/feedback/" + body["feedback_id"], headers=internal_headers
+    )
+    assert fetched.status_code == 200
+    assert fetched.json()["is_correct"] is True
+    assert fetched.json()["error_types"] == []
+
+    stats = client.get("/api/v1/feedback/stats", headers=internal_headers).json()
+    assert stats["confirmed"] == 1
+    assert stats["pending"] == 0
+
+    # A correct confirmation must never be queued or synced to Label Studio.
+    assert api.store.list_due_feedback() == []
+    synced = client.post(
+        "/api/v1/feedback/" + body["feedback_id"] + "/sync",
+        headers=internal_headers,
+    )
+    assert synced.status_code == 200
+    assert synced.json()["status"] == "confirmed"
+
+
+def test_correct_feedback_rejects_error_types(client, internal_headers):
+    snapshot = client.post(
+        "/api/v1/predict",
+        files={"file": ("sample.png", png_bytes(), "image/png")},
+        headers=internal_headers,
+    ).json()
+    response = client.post(
+        "/api/v1/feedback",
+        json={
+            "snapshot_id": snapshot["snapshot_id"],
+            "is_correct": True,
+            "error_types": ["glare"],
+            "reporter_pseudo_id": "anon_correct",
+        },
+        headers={**internal_headers, "Idempotency-Key": "correct-bad"},
     )
     assert response.status_code == 422
     assert response.json()["code"] == "VALIDATION_ERROR"
@@ -388,3 +459,124 @@ def test_switch_rejects_unpassed_admission(client, internal_headers, admin_heade
     )
     assert response.status_code == 409
     assert response.json()["code"] == "ADMISSION_INVALID"
+
+
+def publish_and_register(client, internal_headers):
+    dataset = dataset_payload()
+    assert (
+        client.post(
+            "/api/v1/datasets/publish", json=dataset, headers=internal_headers
+        ).status_code
+        == 201
+    )
+    model = model_payload(dataset["dataset_id"])
+    assert (
+        client.post("/api/v1/models", json=model, headers=internal_headers).status_code
+        == 201
+    )
+    return model
+
+
+def store_report(model, report):
+    return api.object_store.put_bytes(
+        "admission/" + model["model_id"] + ".json",
+        json.dumps(report).encode("utf-8"),
+        "application/json",
+    )
+
+
+def test_admission_policy_endpoint_returns_active_policy(
+    client, internal_headers, admin_headers
+):
+    response = client.get("/api/v1/admission/policy", headers=admin_headers)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["policy_version"] == "admission-v1"
+    assert body["status"] == "active"
+
+    unauthenticated = client.get("/api/v1/admission/policy", headers=internal_headers)
+    assert unauthenticated.status_code == 403
+
+
+def test_switch_rejects_draft_policy(client, internal_headers, admin_headers):
+    model = publish_and_register(client, internal_headers)
+    report = admission_report_payload(model)
+    report["policy_version"] = "admission-draft-v1"
+    report_uri = store_report(model, report)
+
+    # Point the API at the repository's shipped draft policy.
+    api.settings.admission_policy_path = str(ROOT / "configs" / "admission_policy.json")
+    response = client.post(
+        "/api/v1/deployments/switch",
+        json={
+            "model_id": model["model_id"],
+            "admission_report_uri": report_uri,
+            "admission_policy_version": "admission-draft-v1",
+            "operator": "test",
+        },
+        headers=admin_headers,
+    )
+    assert response.status_code == 409
+    assert response.json()["code"] == "ADMISSION_POLICY_UNCONFIGURED"
+
+
+def test_switch_rejects_unconfigured_thresholds(
+    client, internal_headers, admin_headers, tmp_path
+):
+    config = json.loads(
+        (ROOT / "configs" / "admission_policy.json").read_text(encoding="utf-8")
+    )
+    config["status"] = "active"
+    config["min_sample_count"] = 1
+    policy_path = tmp_path / "admission_policy_partial.json"
+    policy_path.write_text(json.dumps(config), encoding="utf-8")
+
+    model = publish_and_register(client, internal_headers)
+    report = admission_report_payload(model)
+    report["policy_version"] = config["policy_version"]
+    report_uri = store_report(model, report)
+
+    api.settings.admission_policy_path = str(policy_path)
+    response = client.post(
+        "/api/v1/deployments/switch",
+        json={
+            "model_id": model["model_id"],
+            "admission_report_uri": report_uri,
+            "admission_policy_version": config["policy_version"],
+            "operator": "test",
+        },
+        headers=admin_headers,
+    )
+    assert response.status_code == 409
+    assert response.json()["code"] == "ADMISSION_POLICY_UNCONFIGURED"
+
+
+def test_switch_rejects_below_threshold(client, internal_headers, admin_headers):
+    dataset = dataset_payload()
+    client.post("/api/v1/datasets/publish", json=dataset, headers=internal_headers)
+    model = model_payload(dataset["dataset_id"])
+    model["val_metrics"]["detection"]["mAP50"] = 0.1
+    model["val_metrics"]["ocr"]["exact_match"] = 0.1
+    model["val_metrics"]["ocr"]["cer"] = 0.9
+    assert (
+        client.post("/api/v1/models", json=model, headers=internal_headers).status_code
+        == 201
+    )
+    report = admission_report_payload(model)
+    report["metrics"]["detection"]["mAP50"] = 0.1
+    report["metrics"]["ocr"]["exact_match"] = 0.1
+    report["metrics"]["ocr"]["cer"] = 0.9
+    report_uri = store_report(model, report)
+
+    response = client.post(
+        "/api/v1/deployments/switch",
+        json={
+            "model_id": model["model_id"],
+            "admission_report_uri": report_uri,
+            "admission_policy_version": "admission-v1",
+            "operator": "test",
+        },
+        headers=admin_headers,
+    )
+    assert response.status_code == 409
+    assert response.json()["code"] == "ADMISSION_BELOW_THRESHOLD"

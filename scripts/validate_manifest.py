@@ -1,0 +1,199 @@
+"""Validate a DateLoop dataset manifest or candidate-pool manifest.
+
+Checks performed:
+1. JSON Schema (Draft 2020-12) validation against contracts/schemas.
+2. Every sample_id is unique.
+3. Every group_id is non-empty and, for annotated manifests, never crosses
+   train/val/locked_test splits (leakage guard).
+4. Optional: every referenced s3:// object exists in MinIO.
+
+Usage:
+    python scripts/validate_manifest.py path/to/manifest.json
+    python scripts/validate_manifest.py path/to/pool.json --kind candidate_pool
+    python scripts/validate_manifest.py manifest.json --check-objects
+
+Exit code 0 on success, 1 on any validation failure.
+"""
+
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+
+from jsonschema import Draft202012Validator, FormatChecker
+from referencing import Registry, Resource
+
+ROOT = Path(__file__).resolve().parents[1]
+SCHEMA_DIR = ROOT / "contracts" / "schemas"
+
+
+def load_schemas():
+    schemas = {}
+    for path in sorted(SCHEMA_DIR.glob("*.schema.json")):
+        schemas[path.name.replace(".schema.json", "")] = json.loads(
+            path.read_text(encoding="utf-8")
+        )
+    return schemas
+
+
+def validator_for(kind, schemas):
+    registry = Registry()
+    for schema in schemas.values():
+        registry = registry.with_resource(schema["$id"], Resource.from_contents(schema))
+    return Draft202012Validator(
+        schemas[kind], registry=registry, format_checker=FormatChecker()
+    )
+
+
+def detect_kind(document):
+    rows = document.get("rows") or []
+    if rows and "split" not in rows[0]:
+        return "candidate_pool"
+    return "manifest"
+
+
+def check_rows(document, kind):
+    errors = []
+    seen = {}
+    group_splits = {}
+
+    for index, row in enumerate(document.get("rows") or []):
+        sample_id = row.get("sample_id")
+        if sample_id in seen:
+            errors.append(
+                "duplicate sample_id {} at rows[{}] and rows[{}]".format(
+                    sample_id, seen[sample_id], index
+                )
+            )
+        else:
+            seen[sample_id] = index
+
+        group_id = row.get("group_id")
+        if not isinstance(group_id, str) or not group_id.strip():
+            errors.append("rows[{}]: group_id must be a non-empty string".format(index))
+            continue
+
+        if kind == "manifest":
+            split = row.get("split")
+            group_splits.setdefault(group_id, set()).add(split)
+
+    if kind == "manifest":
+        for group_id, splits in sorted(group_splits.items()):
+            if len(splits) > 1:
+                errors.append(
+                    "group_id {} crosses splits {}: leakage risk".format(
+                        group_id, sorted(splits)
+                    )
+                )
+
+    return errors
+
+
+def parse_s3_uri(uri):
+    if not isinstance(uri, str) or not uri.startswith("s3://"):
+        return None
+    rest = uri[len("s3://"):]
+    bucket, _, key = rest.partition("/")
+    if not bucket or not key:
+        return None
+    return bucket, key
+
+
+def check_objects(document, kind):
+    """Return errors for referenced objects missing from MinIO."""
+    from minio import Minio
+
+    endpoint = os.environ.get("MINIO_ENDPOINT", "localhost:9000")
+    access_key = os.environ.get("MINIO_ACCESS_KEY", "")
+    secret_key = os.environ.get("MINIO_SECRET_KEY", "")
+    secure = os.environ.get("MINIO_SECURE", "false").lower() == "true"
+    client = Minio(endpoint, access_key=access_key, secret_key=secret_key, secure=secure)
+
+    fields = ["image_uri"]
+    if kind == "manifest":
+        fields.append("annotation_uri")
+    elif kind == "candidate_pool":
+        fields.append("annotation_uri")
+
+    errors = []
+    for index, row in enumerate(document.get("rows") or []):
+        for field in fields:
+            value = row.get(field)
+            if value is None:
+                continue
+            parsed = parse_s3_uri(value)
+            if parsed is None:
+                errors.append("rows[{}].{}: not an s3:// uri".format(index, field))
+                continue
+            bucket, key = parsed
+            try:
+                client.stat_object(bucket, key)
+            except Exception as exc:
+                errors.append(
+                    "rows[{}].{}: missing object {} ({})".format(
+                        index, field, value, str(exc)[:120]
+                    )
+                )
+    return errors
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("manifest", help="path to manifest JSON")
+    parser.add_argument(
+        "--kind",
+        choices=["auto", "manifest", "candidate_pool"],
+        default="auto",
+        help="manifest kind; auto detects by presence of split",
+    )
+    parser.add_argument(
+        "--check-objects",
+        action="store_true",
+        help="verify every s3:// object exists in MinIO (uses MINIO_* env vars)",
+    )
+    args = parser.parse_args(argv)
+
+    path = Path(args.manifest)
+    if not path.exists():
+        print("ERROR: file not found: {}".format(path), file=sys.stderr)
+        return 1
+    try:
+        document = json.loads(path.read_text(encoding="utf-8"))
+    except Exception as exc:
+        print("ERROR: invalid JSON: {}".format(exc), file=sys.stderr)
+        return 1
+
+    schemas = load_schemas()
+    kind = detect_kind(document) if args.kind == "auto" else args.kind
+    if kind not in schemas:
+        print("ERROR: unknown kind {}".format(kind), file=sys.stderr)
+        return 1
+
+    errors = []
+    validator = validator_for(kind, schemas)
+    for error in sorted(validator.iter_errors(document), key=lambda e: list(e.path)):
+        location = "/".join(str(part) for part in error.absolute_path) or "<root>"
+        errors.append("schema {}: {}".format(location, error.message))
+
+    errors.extend(check_rows(document, kind))
+
+    if args.check_objects:
+        try:
+            errors.extend(check_objects(document, kind))
+        except Exception as exc:
+            errors.append("object check failed: {}".format(str(exc)[:200]))
+
+    rows = document.get("rows") or []
+    if errors:
+        print("INVALID {} ({} rows, {} error(s))".format(kind, len(rows), len(errors)))
+        for error in errors:
+            print("  - " + error)
+        return 1
+
+    print("OK {} ({} rows)".format(kind, len(rows)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

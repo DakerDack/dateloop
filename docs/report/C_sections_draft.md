@@ -67,14 +67,17 @@ model_versions.config_hash + git_commit + weights_sha256 -> 重放评估
 
 ### 3.4 数据契约
 
-契约 v0.2 定义了 7 个核心对象：Sample、Annotation、DatasetVersion、ModelVersion、PredictionSnapshot、Feedback、ReannotationTask，以及 Deployment/DeploymentEvent/AdmissionReport 等支撑对象。核心设计：
+契约 v0.3 定义了 7 个核心对象：Sample、Annotation、DatasetVersion、ModelVersion、PredictionSnapshot、Feedback、ReannotationTask，以及 Deployment/DeploymentEvent/AdmissionReport/AdmissionPolicy 等支撑对象。核心设计：
 
 - **坐标唯一真源**：原图像素 xyxy，导出 YOLO 时再归一化；
-- **组件级模型规格**：ModelVersion 恰好包含一个 detector 和一个 recognizer；每个组件独立记录 `input_shape`、preprocess/postprocess、`framework`、`artifact_format`、`runtime`，避免用一个全局 `input_size` 混写 YOLO 与 OCR；
+- **组件级模型规格**：ModelVersion 恰好包含一个 detector 和一个 recognizer；每个组件独立记录 CHW `input_shape`（`[3,640,640]` / `[3,48,320]`）、`color_space`/`color_conversion`/`pad_stage`、preprocess/postprocess、`framework`、`artifact_format`、`runtime`，避免用一个全局 `input_size` 混写 YOLO 与 OCR；
 - **三元组可复现**：`dataset_id + config_hash + git_commit`，并记录权重 SHA256、评估脚本 commit、环境锁；
+- **反馈二分**：`is_correct=true` 持久化为 `confirmed` 且不建回流任务；有误反馈才进入 Label Studio；
+- **准入策略版本化**：AdmissionPolicy 有 `draft/active/retired`；`active` 时才允许切换，阈值由 B 提供，代码不硬编码；
 - **准入报告绑定**：AdmissionReport 绑定 `model_id`、`dataset_id`、`component_weights`，`eval_split=val`、`sample_count>=1`；`registered` 必须有 passed 准入；
 - **锁定测试集隔离**：`ValMetrics.eval_split=val`，`TestMetrics.eval_split=locked_test`；契约测试明确拒绝把 `locked_test` 用于准入；
-- **契约机器化**：`scripts/generate_contracts.py` 从单一来源生成 12 个 JSON Schema、11 个示例和 OpenAPI draft；51 个契约测试覆盖枚举、坐标、必填、组件、准入、ref。
+- **manifest 拆分**：已标注 train/val/locked_test 一个 manifest（强制 `group_id`/`image_uri`/`annotation_uri`），候选池单独 manifest，物理上防止候选池污染训练/准入；
+- **契约机器化**：`scripts/generate_contracts.py` 从单一来源生成 14 个 JSON Schema、14 个示例和 OpenAPI draft；85 个测试（62 契约 + 23 API）覆盖枚举、坐标、必填、组件、正确反馈、准入策略、manifest 泄漏与 ref。
 
 数据契约的详细字段见 `docs/contracts/data_contract_v1.md`，实现与测试见 `contracts/` 与 `tests/contract/`。
 
@@ -83,8 +86,8 @@ model_versions.config_hash + git_commit + weights_sha256 -> 重放评估
 反馈链路是 20%“在线服务与反馈回流”的核心：
 
 1. 预测时写快照（原图哈希 + raw_output + parsed_output + model/deployment）；
-2. 用户提交反馈，服务校验快照存在且不可变；
-3. 计算 `dedup_key = sha256(v1|image_sha256|deployment_id|model_id|sorted(error_types)|normalized_corrected_text)`；
+2. 用户提交反馈，服务校验快照存在且不可变；`is_correct=true` 直接落库为 `confirmed`（`error_types=[]`、`priority=0`），不进入回流队列，也不创建 Label Studio 任务；
+3. 有误反馈至少一个 `error_type`，计算 `dedup_key = sha256(v1|image_sha256|deployment_id|model_id|sorted(error_types)|normalized_corrected_text)`；
 4. 同一 dedup 重复上报只增加 `report_count` 与优先级，不重复建任务；
 5. `Idempotency-Key` 负责**请求级重试**：同 key 同 payload 返回原反馈，同 key 不同 payload 返回 409；dedup_key 负责**跨用户聚合**；
 6. 新反馈 status=pending；独立 worker 领取，生成带短时签名 token 的原图 URL，调用 Label Studio 公开 API 创建任务（`external_id=feedback_id`）；
@@ -97,15 +100,17 @@ model_versions.config_hash + git_commit + weights_sha256 -> 重放评估
 
 准入只读验证集。切换前校验：
 
+- 加载 `configs/admission_policy.json`，策略必须 `status=active` 且阈值完整；默认 `draft` 时返回 `ADMISSION_POLICY_UNCONFIGURED`；
+- 请求的 `admission_policy_version` 与策略一致；
 - 模型存在且为 candidate/registered；
-- `val_metrics` 有非零 sample_count，detection mAP50 与 OCR exact/cer 非空；
+- `val_metrics` 有非零 sample_count，detection mAP50 与 OCR exact/cer 非空，且达到策略阈值；
 - 提供 `admission_report_uri` 与 `admission_policy_version`；
 - 报告 `decision=passed`、`eval_split=val`、`sample_count>=1`、`model_id/dataset_id/component_weights` 与注册记录一致；
 - 产物对象存在且 SHA256 匹配。
 
 切换采用“不可变模型对象 + 锁内原子替换 active 引用”：在途请求继续持有旧模型，切换不中断；数据库只维护一个 active 部署。回滚读取 `previous_deployment_id`，校验产物后原子替换，并追加 `deployment_events` 审计。锁定测试集不参与任何准入判断。
 
-当前实现已用 dummy 权重/准入报告验证过 switch/rollback 200（`docs/evidence/IT-07`）；**正式模型/指标待 B 交付**，报告不把 dummy 结果当模型性能。
+当前实现已用 dummy 权重/准入报告验证过 switch/rollback 200（`docs/evidence/IT-07`），并新增测试覆盖 draft 策略拒绝、阈值缺失拒绝、低于阈值拒绝（23 个 API 测试）；**正式模型/指标与真实阈值待 B 交付**，报告不把 dummy 结果当模型性能。
 
 ### 3.7 存储、迁移与可复现
 

@@ -1,0 +1,6 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dateloop.local/schemas/admission_policy.schema.json",
+  "title": "DateLoop Admission Policy",
+  "$ref": "common.schema.json#/$defs/AdmissionPolicy"
+}

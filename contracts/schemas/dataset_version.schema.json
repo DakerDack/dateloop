@@ -25,6 +25,13 @@
     "dataset_id": {
       "$ref": "common.schema.json#/$defs/DatasetId"
     },
+    "dataset_alias": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 128
+    },
     "parent_dataset_id": {
       "oneOf": [
         {
@@ -40,6 +47,26 @@
     },
     "manifest_sha256": {
       "$ref": "common.schema.json#/$defs/Sha256"
+    },
+    "candidate_pool_manifest_uri": {
+      "oneOf": [
+        {
+          "$ref": "common.schema.json#/$defs/S3Uri"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "candidate_pool_manifest_sha256": {
+      "oneOf": [
+        {
+          "$ref": "common.schema.json#/$defs/Sha256"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "counts": {
       "$ref": "common.schema.json#/$defs/Counts"

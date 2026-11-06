@@ -16,14 +16,17 @@
       "runtime": "ultralytics",
       "version": "yolov8n",
       "input_shape": [
+        3,
         640,
         640
       ],
       "preprocess": {
-        "version": "det-pp-v1",
-        "color_space": "RGB",
+        "version": "yolo-ultralytics-pre-v1",
+        "color_space": "BGR",
+        "color_conversion": "BGR_to_RGB",
         "resize_mode": "letterbox",
         "pad_value": 114,
+        "pad_stage": "pixel_domain",
         "normalize": {
           "mean": [
             0,
@@ -39,7 +42,7 @@
         }
       },
       "postprocess": {
-        "version": "det-post-v1",
+        "version": "yolo-ultralytics-post-v1",
         "decode": "yolo",
         "coordinate_mapping": "letterbox_to_original"
       }
@@ -59,10 +62,12 @@
         320
       ],
       "preprocess": {
-        "version": "ocr-pp-v1",
+        "version": "ppocrv5-recresize-v1",
         "color_space": "BGR",
+        "color_conversion": "none",
         "resize_mode": "RecResizeImg",
-        "pad_value": null,
+        "pad_value": 0,
+        "pad_stage": "normalized_tensor",
         "normalize": {
           "mean": [
             0.5,
@@ -74,11 +79,11 @@
             0.5,
             0.5
           ],
-          "scale": 1.0
+          "scale": 0.0039215686
         }
       },
       "postprocess": {
-        "version": "ocr-post-v1",
+        "version": "ppocrv5-ctc-decode-v1",
         "decode": "ctc",
         "coordinate_mapping": "none"
       }

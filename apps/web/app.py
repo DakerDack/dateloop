@@ -112,19 +112,17 @@ def predict(image):
 def submit_feedback(snapshot_id, verdict, error_labels, corrected_text, comment):
     if not snapshot_id:
         return "请先完成一次识别。", refresh_stats()
-    if verdict == "正确":
-        return (
-            "已标记为 **正确**。当前版本的“正确反馈”不写入重标注队列（接口尚未持久化 correct 状态）；"
-            "本次不创建 Label Studio 任务。",
-            refresh_stats(),
-        )
-    if not error_labels:
+    is_correct = verdict == "正确"
+    if not is_correct and not error_labels:
         return "有误反馈至少选择一个错误类型。", refresh_stats()
-    error_types = [LABEL_TO_VALUE[label] for label in error_labels if label in LABEL_TO_VALUE]
+    error_types = [
+        LABEL_TO_VALUE[label] for label in (error_labels or []) if label in LABEL_TO_VALUE
+    ]
     payload = {
         "snapshot_id": snapshot_id,
+        "is_correct": is_correct,
         "error_types": error_types,
-        "corrected_text": corrected_text or None,
+        "corrected_text": None if is_correct else (corrected_text or None),
         "comment": comment or None,
         "reporter_pseudo_id": "anon_webui",
     }
@@ -138,16 +136,23 @@ def submit_feedback(snapshot_id, verdict, error_labels, corrected_text, comment)
         if response.status_code != 201:
             return "反馈提交失败：`{}` {}".format(response.status_code, _error_text(response)), refresh_stats()
         data = response.json()
-        message = (
-            "反馈已提交：`{}`，status=`{}`，report_count={}，priority={:.2f}。\n\n"
-            "worker 会在数秒内同步到 Label Studio；可在 `{}` 查看任务。"
-        ).format(
-            data.get("feedback_id"),
-            data.get("status"),
-            data.get("report_count"),
-            float(data.get("priority", 0)),
-            LABEL_STUDIO_URL,
-        )
+        if is_correct:
+            message = (
+                "已确认 **正确**：feedback_id=`{}`，status=`{}`。\n\n"
+                "正确样本会作为负反馈证据留存在快照/反馈表中，"
+                "**不会**创建 Label Studio 重标注任务。"
+            ).format(data.get("feedback_id"), data.get("status"))
+        else:
+            message = (
+                "反馈已提交：`{}`，status=`{}`，report_count={}，priority={:.2f}。\n\n"
+                "worker 会在数秒内同步到 Label Studio；可在 `{}` 查看任务。"
+            ).format(
+                data.get("feedback_id"),
+                data.get("status"),
+                data.get("report_count"),
+                float(data.get("priority", 0)),
+                LABEL_STUDIO_URL,
+            )
         return message, refresh_stats()
     except Exception as exc:
         return "反馈异常：`{}`".format(str(exc)[:500]), refresh_stats()
@@ -165,13 +170,15 @@ def refresh_stats():
         return (
             "### 反馈统计\n\n"
             "| 状态 | 数量 |\n| --- | --- |\n"
-            "| pending | {} |\n| syncing | {} |\n| converted | {} |\n| failed | {} |\n| rejected | {} |\n\n"
+            "| pending | {} |\n| syncing | {} |\n| converted | {} |\n"
+            "| confirmed（正确） | {} |\n| failed | {} |\n| rejected | {} |\n\n"
             "**平均优先级**：{:.2f}\n\n"
             "| 错误类型 | 次数 |\n| --- | --- |\n{}"
         ).format(
             data.get("pending", 0),
             data.get("syncing", 0),
             data.get("converted", 0),
+            data.get("confirmed", 0),
             data.get("failed", 0),
             data.get("rejected", 0),
             float(data.get("avg_priority", 0)),
@@ -179,6 +186,43 @@ def refresh_stats():
         )
     except Exception as exc:
         return "统计异常：`{}`".format(str(exc)[:500])
+
+
+def load_admission_policy():
+    try:
+        with httpx.Client(timeout=15.0) as client:
+            response = client.get(
+                API_BASE + "/api/v1/admission/policy", headers=_headers(admin=True)
+            )
+        if response.status_code != 200:
+            return "准入策略不可用：`{}` {}".format(
+                response.status_code, _error_text(response)
+            )
+        data = response.json()
+        thresholds = data.get("thresholds") or {}
+        return (
+            "### 准入策略\n"
+            "- **policy_version**：`{}`\n"
+            "- **status**：`{}`\n"
+            "- **min_sample_count**：`{}`\n"
+            "- **min_detection_map50**：`{}`\n"
+            "- **min_ocr_exact_match**：`{}`\n"
+            "- **max_ocr_cer**：`{}`\n"
+            "- **max_p95_latency_ms**：`{}`\n"
+            "- **max_size_bytes**：`{}`\n\n"
+            "> status 不是 `active` 时，后端会拒绝一切模型切换。"
+        ).format(
+            data.get("policy_version"),
+            data.get("status"),
+            data.get("min_sample_count"),
+            thresholds.get("min_detection_map50"),
+            thresholds.get("min_ocr_exact_match"),
+            thresholds.get("max_ocr_cer"),
+            thresholds.get("max_p95_latency_ms"),
+            thresholds.get("max_size_bytes"),
+        )
+    except Exception as exc:
+        return "读取准入策略异常：`{}`".format(str(exc)[:500])
 
 
 def load_models_deployments():
@@ -220,6 +264,24 @@ def load_models_deployments():
 def switch_model(model_id, admission_uri, policy_version):
     if not model_id or not admission_uri or not policy_version:
         return "model_id、admission_report_uri、admission_policy_version 都必填。"
+    try:
+        with httpx.Client(timeout=15.0) as client:
+            policy_resp = client.get(
+                API_BASE + "/api/v1/admission/policy", headers=_headers(admin=True)
+            )
+        if policy_resp.status_code == 200:
+            policy = policy_resp.json()
+            if policy.get("status") != "active":
+                return (
+                    "切换被阻止：当前准入策略 `{}` 的 status 是 `{}`，"
+                    "必须由 B 提供真实 val 阈值并改为 `active` 后才能切换。"
+                ).format(policy.get("policy_version"), policy.get("status"))
+            if policy.get("policy_version") != policy_version:
+                return "切换被阻止：请求的 policy_version=`{}` 与当前策略 `{}` 不一致。".format(
+                    policy_version, policy.get("policy_version")
+                )
+    except Exception as exc:
+        return "切换异常：无法读取准入策略 `{}`".format(str(exc)[:500])
     try:
         with httpx.Client(timeout=30.0) as client:
             response = client.post(
@@ -302,7 +364,9 @@ with gr.Blocks(title="DateLoop") as demo:
         gr.Markdown(
             "用于演示模型版本切换/回滚。**切换需要真实 admission report + policy**；"
             "当前仅有 Mock/dummy 数据，正式演示前请用 B 的模型与指标。"
+            "仓库默认策略为 `draft`，此时后端会拒绝切换。"
         )
+        policy_info = gr.Markdown("等待加载…")
         deploy_info = gr.Markdown("等待加载…")
         refresh_deploy_btn = gr.Button("刷新模型/部署")
         with gr.Row():
@@ -313,7 +377,9 @@ with gr.Blocks(title="DateLoop") as demo:
             switch_btn = gr.Button("切换模型")
             rollback_btn = gr.Button("回滚")
         deploy_result = gr.Markdown()
-        refresh_deploy_btn.click(load_models_deployments, outputs=[deploy_info])
+        refresh_deploy_btn.click(
+            load_models_deployments, outputs=[deploy_info]
+        ).then(load_admission_policy, outputs=[policy_info])
         switch_btn.click(
             switch_model,
             inputs=[model_id, admission_uri, policy_version],
@@ -321,13 +387,16 @@ with gr.Blocks(title="DateLoop") as demo:
         )
         rollback_btn.click(rollback_deployment, outputs=[deploy_result])
         demo.load(load_models_deployments, outputs=[deploy_info])
+        demo.load(load_admission_policy, outputs=[policy_info])
 
     with gr.Tab("说明"):
         gr.Markdown(
             "- API 文档：`/docs`（API 容器 8080）\n"
             "- Label Studio：`{}`\n"
             "- 当前限制：推理 Mock；Gradio 已完成；真实模型/轻量化/正式指标待 B；\n"
-            "- 反馈正确标记暂不持久化；有误反馈会创建 Label Studio 任务。\n"
+            "- 正确反馈以 `is_correct=true` 持久化为 `confirmed`，不创建 Label Studio 任务；"
+            "有误反馈会创建 Label Studio 任务。\n"
+            "- 准入策略默认 `draft`，切换会被拒绝；B 提供 val 阈值后才可改 `active`。\n"
             "- 签名媒体 URL TTL 1h；过期后需重新创建任务。".format(LABEL_STUDIO_URL)
         )
 

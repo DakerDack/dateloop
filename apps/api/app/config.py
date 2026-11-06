@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     minio_bucket: str = "dateloop"
 
     store_backend: str = "memory"
+    admission_policy_path: str = "configs/admission_policy.json"
 
     label_studio_url: str = "http://label-studio:8080"
     label_studio_api_token: str = ""

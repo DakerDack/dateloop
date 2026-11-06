@@ -2,6 +2,7 @@ import threading
 from collections import Counter
 from datetime import timedelta
 
+from .admission import AdmissionPolicyError, validate_admission
 from .ids import (
     make_dedup_key,
     new_id,
@@ -19,6 +20,7 @@ from .schemas import (
     FeedbackStats,
     Latency,
     ModelVersion,
+    Normalize,
     OcrMetrics,
     Postprocess,
     PredictionSnapshot,
@@ -108,12 +110,19 @@ class MemoryStore:
                     artifact_format="pt",
                     runtime="ultralytics",
                     version="mock-yolov8n",
-                    input_shape=[640, 640],
+                    input_shape=[3, 640, 640],
                     preprocess=Preprocess(
                         version="mock-det-pp-v1",
-                        color_space="RGB",
+                        color_space="BGR",
+                        color_conversion="BGR_to_RGB",
                         resize_mode="letterbox",
-                        pad_value=0,
+                        pad_value=114,
+                        pad_stage="pixel_domain",
+                        normalize=Normalize(
+                            mean=[0.0, 0.0, 0.0],
+                            std=[1.0, 1.0, 1.0],
+                            scale=0.0039215686,
+                        ),
                     ),
                     postprocess=Postprocess(
                         version="mock-det-post-v1",
@@ -134,8 +143,15 @@ class MemoryStore:
                     preprocess=Preprocess(
                         version="mock-ocr-pp-v1",
                         color_space="BGR",
+                        color_conversion="none",
                         resize_mode="RecResizeImg",
-                        pad_value=None,
+                        pad_value=0,
+                        pad_stage="normalized_tensor",
+                        normalize=Normalize(
+                            mean=[0.5, 0.5, 0.5],
+                            std=[0.5, 0.5, 0.5],
+                            scale=0.0039215686,
+                        ),
                     ),
                     postprocess=Postprocess(
                         version="mock-ocr-post-v1",
@@ -251,11 +267,16 @@ class MemoryStore:
                 error_types,
                 payload.corrected_text,
             )
+            is_correct = payload.is_correct is True
             existing_id = self.feedback_by_dedup.get(dedup_key)
             if existing_id is not None:
                 existing = self.feedback[existing_id]
                 existing.report_count += 1
-                existing.priority = priority_for(existing.error_types, existing.report_count)
+                existing.priority = (
+                    0.0
+                    if existing.is_correct is True
+                    else priority_for(existing.error_types, existing.report_count)
+                )
                 existing.updated_at = utcnow()
                 self.idempotency[idempotency_key] = {
                     "payload_hash": payload_hash,
@@ -271,6 +292,7 @@ class MemoryStore:
                 image_sha256=snapshot.image_sha256,
                 model_id=snapshot.model_id,
                 deployment_id=snapshot.deployment_id,
+                is_correct=payload.is_correct,
                 error_types=error_types,
                 corrected_text=payload.corrected_text,
                 corrected_boxes=payload.corrected_boxes,
@@ -278,8 +300,8 @@ class MemoryStore:
                 reporter_pseudo_id=payload.reporter_pseudo_id,
                 report_count=1,
                 dedup_key=dedup_key,
-                priority=priority_for(error_types, 1),
-                status="pending",
+                priority=0.0 if is_correct else priority_for(error_types, 1),
+                status="confirmed" if is_correct else "pending",
                 ls_task_id=None,
                 created_at=now,
                 updated_at=now,
@@ -290,17 +312,18 @@ class MemoryStore:
                 "payload_hash": payload_hash,
                 "feedback_id": feedback.feedback_id,
             }
-            self.rtasks[feedback.feedback_id] = ReannotationTask(
-                task_link_id=new_id("rtask_"),
-                feedback_id=feedback.feedback_id,
-                ls_project_id="local",
-                ls_task_id=None,
-                external_id=feedback.feedback_id,
-                sync_status="pending",
-                attempts=0,
-                created_at=now,
-                synced_at=None,
-            )
+            if not is_correct:
+                self.rtasks[feedback.feedback_id] = ReannotationTask(
+                    task_link_id=new_id("rtask_"),
+                    feedback_id=feedback.feedback_id,
+                    ls_project_id="local",
+                    ls_task_id=None,
+                    external_id=feedback.feedback_id,
+                    sync_status="pending",
+                    attempts=0,
+                    created_at=now,
+                    synced_at=None,
+                )
             return feedback
 
     def get_feedback(self, feedback_id):
@@ -321,6 +344,7 @@ class MemoryStore:
                 pending=status_counts.get("pending", 0),
                 syncing=status_counts.get("syncing", 0),
                 converted=status_counts.get("converted", 0),
+                confirmed=status_counts.get("confirmed", 0),
                 failed=status_counts.get("failed", 0),
                 rejected=status_counts.get("rejected", 0),
                 by_error_type=dict(by_error),
@@ -435,52 +459,21 @@ class MemoryStore:
         admission_report_uri,
         admission_policy_version,
         admission_report,
+        admission_policy,
         reason=None,
     ):
         with self.lock:
             model = self.get_model(model_id)
-            if model.status not in ("candidate", "registered"):
-                raise StoreError(409, "MODEL_NOT_CANDIDATE", "model is not a candidate/registered version")
-
-            val = model.val_metrics
-            if val.sample_count < 1:
-                raise StoreError(409, "ADMISSION_INVALID", "val sample_count must be > 0")
-            if val.detection is None or val.detection.mAP50 is None:
-                raise StoreError(409, "ADMISSION_INVALID", "val detection mAP50 is required")
-            if val.ocr is None or val.ocr.exact_match is None or val.ocr.cer is None:
-                raise StoreError(409, "ADMISSION_INVALID", "val OCR exact_match/cer are required")
-            if not admission_report_uri or not admission_policy_version:
-                raise StoreError(409, "ADMISSION_INVALID", "admission report and policy version are required")
-
-            report = admission_report or {}
-            if report.get("decision") != "passed":
-                raise StoreError(409, "ADMISSION_INVALID", "admission decision must be passed")
-            if report.get("policy_version") != admission_policy_version:
-                raise StoreError(409, "ADMISSION_INVALID", "admission policy version mismatch")
-            if report.get("model_id") != model_id:
-                raise StoreError(409, "ADMISSION_INVALID", "admission report model_id mismatch")
-            if report.get("dataset_id") != model.dataset_id:
-                raise StoreError(409, "ADMISSION_INVALID", "admission report dataset_id mismatch")
-
-            metrics = report.get("metrics") or {}
-            if metrics.get("eval_split") != "val":
-                raise StoreError(409, "ADMISSION_INVALID", "admission metrics must use eval_split=val")
-            if int(metrics.get("sample_count", 0)) < 1:
-                raise StoreError(409, "ADMISSION_INVALID", "admission sample_count must be > 0")
-            detection = metrics.get("detection") or {}
-            if detection.get("mAP50") is None:
-                raise StoreError(409, "ADMISSION_INVALID", "admission detection.mAP50 missing")
-            ocr = metrics.get("ocr") or {}
-            if ocr.get("exact_match") is None or ocr.get("cer") is None:
-                raise StoreError(409, "ADMISSION_INVALID", "admission OCR metrics missing")
-
-            expected = {c.artifact_id: c.weights_sha256 for c in model.components}
-            reported = {
-                item.get("artifact_id"): item.get("weights_sha256")
-                for item in (report.get("component_weights") or [])
-            }
-            if reported != expected:
-                raise StoreError(409, "ADMISSION_INVALID", "admission component weights mismatch")
+            try:
+                validate_admission(
+                    admission_policy,
+                    admission_policy_version,
+                    model,
+                    admission_report_uri,
+                    admission_report or {},
+                )
+            except AdmissionPolicyError as exc:
+                raise StoreError(409, exc.code, exc.message)
 
             current = self.active_deployment()
             now = utcnow()

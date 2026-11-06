@@ -43,9 +43,14 @@
     "deployment_id": {
       "$ref": "common.schema.json#/$defs/DeploymentId"
     },
+    "is_correct": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
     "error_types": {
       "type": "array",
-      "minItems": 1,
       "uniqueItems": true,
       "items": {
         "$ref": "common.schema.json#/$defs/ErrorType"
@@ -108,5 +113,85 @@
       "$ref": "common.schema.json#/$defs/DateTime"
     }
   },
-  "description": "User error feedback and dedup/priority metadata."
+  "description": "User feedback and dedup/priority metadata. is_correct=true means the user confirmed the prediction; it is persisted but never queued for reannotation. is_correct=false or absent keeps the legacy error-feedback rule (>=1 error_type).",
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "is_correct"
+        ],
+        "properties": {
+          "is_correct": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "error_types": {
+            "maxItems": 0
+          },
+          "status": {
+            "enum": [
+              "confirmed"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "is_correct"
+        ],
+        "properties": {
+          "is_correct": {
+            "const": false
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "error_types": {
+            "minItems": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "not": {
+          "required": [
+            "is_correct"
+          ]
+        }
+      },
+      "then": {
+        "properties": {
+          "error_types": {
+            "minItems": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "is_correct"
+        ],
+        "properties": {
+          "is_correct": {
+            "type": "null"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "error_types": {
+            "minItems": 1
+          }
+        }
+      }
+    }
+  ]
 }

@@ -1,0 +1,16 @@
+{
+  "schema_version": "v1",
+  "policy_version": "admission-draft-v1",
+  "status": "draft",
+  "min_sample_count": null,
+  "thresholds": {
+    "min_detection_map50": null,
+    "min_ocr_exact_match": null,
+    "max_ocr_cer": null,
+    "max_p95_latency_ms": null,
+    "max_size_bytes": null
+  },
+  "description": "Draft policy. B supplies real validation-set thresholds after V0 training; switch is rejected while this is draft.",
+  "created_at": "2026-11-06T00:00:00Z",
+  "notes": "Do not set status=active without B's frozen val metrics and threshold decision."
+}

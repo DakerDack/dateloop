@@ -48,5 +48,5 @@
       }
     }
   },
-  "description": "Canonical dataset manifest; rows sorted by sample_id before hashing."
+  "description": "Canonical dataset manifest; rows sorted by sample_id before hashing. Contains only annotated train/val/locked_test rows; candidate_pool has its own manifest."
 }
