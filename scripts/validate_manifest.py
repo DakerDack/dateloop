@@ -16,6 +16,7 @@ Exit code 0 on success, 1 on any validation failure.
 """
 
 import argparse
+import csv
 import json
 import os
 import sys
@@ -105,6 +106,65 @@ def check_rows(document, kind):
     return errors
 
 
+
+def load_locked_test_list(path):
+    """Load a locked-test snapshot from JSON or CSV.
+
+    JSON may be either a list of rows or an object with a ``rows`` list.
+    Each row must contain sample_id; image_sha256 and annotation_sha256 are
+    compared when present so a list cannot silently point at changed objects.
+    """
+    if path.suffix.lower() == ".csv":
+        with path.open(newline="", encoding="utf-8-sig") as handle:
+            return list(csv.DictReader(handle))
+    document = json.loads(path.read_text(encoding="utf-8"))
+    if isinstance(document, list):
+        return document
+    if isinstance(document, dict) and isinstance(document.get("rows"), list):
+        return document["rows"]
+    raise ValueError("locked-test list must be a JSON array/object rows or CSV")
+
+
+def check_locked_test_list(document, path):
+    """Verify locked_test sample IDs and optional object hashes exactly."""
+    errors = []
+    try:
+        listed = load_locked_test_list(path)
+    except Exception as exc:
+        return ["locked-test list could not be read: {}".format(str(exc))]
+    if not listed:
+        return ["locked-test list must be non-empty"]
+    listed_by_id = {}
+    for index, row in enumerate(listed):
+        if not isinstance(row, dict):
+            errors.append("locked-test list row[{}] must be an object".format(index))
+            continue
+        sample_id = row.get("sample_id")
+        if not isinstance(sample_id, str) or not sample_id.strip():
+            errors.append("locked-test list row[{}] has no sample_id".format(index))
+            continue
+        if sample_id in listed_by_id:
+            errors.append("duplicate locked-test sample_id {}".format(sample_id))
+        listed_by_id[sample_id] = row
+
+    actual = [row for row in document.get("rows") or []
+              if isinstance(row, dict) and row.get("split") == "locked_test"]
+    actual_by_id = {row.get("sample_id"): row for row in actual}
+    listed_ids = set(listed_by_id)
+    actual_ids = set(actual_by_id)
+    for sample_id in sorted(listed_ids - actual_ids):
+        errors.append("locked-test list sample_id {} is absent from manifest locked_test".format(sample_id))
+    for sample_id in sorted(actual_ids - listed_ids):
+        errors.append("manifest locked_test sample_id {} is absent from locked-test list".format(sample_id))
+    for sample_id in sorted(listed_ids & actual_ids):
+        listed_row = listed_by_id[sample_id]
+        actual_row = actual_by_id[sample_id]
+        for field in ("image_sha256", "annotation_sha256"):
+            if field in listed_row and listed_row[field] not in (None, ""):
+                if listed_row[field] != actual_row.get(field):
+                    errors.append("locked-test {} hash mismatch for {}".format(field, sample_id))
+    return errors
+
 def parse_s3_uri(uri):
     if not isinstance(uri, str) or not uri.startswith("s3://"):
         return None
@@ -167,6 +227,11 @@ def main(argv=None):
         action="store_true",
         help="verify every s3:// object exists in MinIO (uses MINIO_* env vars)",
     )
+    parser.add_argument(
+        "--locked-test-list",
+        type=Path,
+        help="verify the manifest locked_test sample IDs and optional object hashes against a JSON/CSV snapshot",
+    )
     args = parser.parse_args(argv)
 
     path = Path(args.manifest)
@@ -193,6 +258,14 @@ def main(argv=None):
 
     errors.extend(check_rows(document, kind))
 
+    if args.locked_test_list:
+        if kind != "manifest":
+            errors.append("--locked-test-list is only valid for annotated manifests")
+        elif not args.locked_test_list.exists():
+            errors.append("locked-test list not found: {}".format(args.locked_test_list))
+        else:
+            errors.extend(check_locked_test_list(document, args.locked_test_list))
+
     if args.check_objects:
         try:
             errors.extend(check_objects(document, kind))
@@ -212,3 +285,4 @@ def main(argv=None):
 
 if __name__ == "__main__":
     sys.exit(main())
+
