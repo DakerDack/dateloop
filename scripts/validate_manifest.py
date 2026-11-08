@@ -19,6 +19,7 @@ import argparse
 import csv
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -125,8 +126,13 @@ def load_locked_test_list(path):
     raise ValueError("locked-test list must be a JSON array/object rows or CSV")
 
 
-def check_locked_test_list(document, path):
-    """Verify locked_test sample IDs and optional object hashes exactly."""
+def check_locked_test_list(document, path, strict=False):
+    """Verify locked_test IDs and, in strict mode, frozen content/group fields.
+
+    The default mode is a provisional ID-oriented check. Formal freezing must
+    pass ``strict=True`` so every list row carries group_id plus both
+    ``sha256:<64-hex>`` hashes and all values match the manifest.
+    """
     errors = []
     try:
         listed = load_locked_test_list(path)
@@ -135,6 +141,7 @@ def check_locked_test_list(document, path):
     if not listed:
         return ["locked-test list must be non-empty"]
     listed_by_id = {}
+    required_strict = ("group_id", "image_sha256", "annotation_sha256")
     for index, row in enumerate(listed):
         if not isinstance(row, dict):
             errors.append("locked-test list row[{}] must be an object".format(index))
@@ -146,6 +153,13 @@ def check_locked_test_list(document, path):
         if sample_id in listed_by_id:
             errors.append("duplicate locked-test sample_id {}".format(sample_id))
         listed_by_id[sample_id] = row
+        if strict:
+            for field in required_strict:
+                value = row.get(field)
+                if not isinstance(value, str) or not value.strip():
+                    errors.append("locked-test {} is required for {} in strict mode".format(field, sample_id))
+                elif field.endswith("sha256") and not re.fullmatch(r"sha256:[0-9a-f]{64}", value):
+                    errors.append("locked-test {} has invalid format for {}".format(field, sample_id))
 
     actual = [row for row in document.get("rows") or []
               if isinstance(row, dict) and row.get("split") == "locked_test"]
@@ -159,10 +173,11 @@ def check_locked_test_list(document, path):
     for sample_id in sorted(listed_ids & actual_ids):
         listed_row = listed_by_id[sample_id]
         actual_row = actual_by_id[sample_id]
-        for field in ("image_sha256", "annotation_sha256"):
-            if field in listed_row and listed_row[field] not in (None, ""):
-                if listed_row[field] != actual_row.get(field):
-                    errors.append("locked-test {} hash mismatch for {}".format(field, sample_id))
+        fields = ("group_id", "image_sha256", "annotation_sha256") if strict else ("image_sha256", "annotation_sha256")
+        for field in fields:
+            if strict or (field in listed_row and listed_row[field] not in (None, "")):
+                if listed_row.get(field) != actual_row.get(field):
+                    errors.append("locked-test {} mismatch for {}".format(field, sample_id))
     return errors
 
 def parse_s3_uri(uri):
@@ -232,6 +247,11 @@ def main(argv=None):
         type=Path,
         help="verify the manifest locked_test sample IDs and optional object hashes against a JSON/CSV snapshot",
     )
+    parser.add_argument(
+        "--locked-test-strict",
+        action="store_true",
+        help="formal freeze mode: require group_id and both sha256 hashes in every locked-test list row",
+    )
     args = parser.parse_args(argv)
 
     path = Path(args.manifest)
@@ -258,13 +278,15 @@ def main(argv=None):
 
     errors.extend(check_rows(document, kind))
 
+    if args.locked_test_strict and not args.locked_test_list:
+        errors.append("--locked-test-strict requires --locked-test-list")
     if args.locked_test_list:
         if kind != "manifest":
             errors.append("--locked-test-list is only valid for annotated manifests")
         elif not args.locked_test_list.exists():
             errors.append("locked-test list not found: {}".format(args.locked_test_list))
         else:
-            errors.extend(check_locked_test_list(document, args.locked_test_list))
+            errors.extend(check_locked_test_list(document, args.locked_test_list, strict=args.locked_test_strict))
 
     if args.check_objects:
         try:
@@ -285,4 +307,5 @@ def main(argv=None):
 
 if __name__ == "__main__":
     sys.exit(main())
+
 
