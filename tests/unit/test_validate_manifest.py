@@ -37,3 +37,46 @@ def test_candidate_pool_may_be_empty_until_real_pool_exists():
 def test_non_object_row_is_reported_without_crashing():
     errors = _module.check_rows({"rows": [None]}, "manifest")
     assert "rows[0] must be an object" in errors
+
+
+
+
+def test_locked_test_list_matches_ids_and_hashes(tmp_path):
+    document = {
+        "rows": [
+            {"sample_id": "s1", "group_id": "g1", "split": "train"},
+            {"sample_id": "s2", "group_id": "g2", "split": "val"},
+            {
+                "sample_id": "s3",
+                "group_id": "g3",
+                "split": "locked_test",
+                "image_sha256": "sha256:" + "a" * 64,
+                "annotation_sha256": "sha256:" + "b" * 64,
+            },
+        ]
+    }
+    path = tmp_path / "locked.json"
+    path.write_text(
+        '{"rows":[{"sample_id":"s3","image_sha256":"sha256:'
+        + "a" * 64
+        + '","annotation_sha256":"sha256:'
+        + "b" * 64
+        + '"}]}',
+        encoding="utf-8",
+    )
+    assert _module.check_locked_test_list(document, path) == []
+
+
+def test_locked_test_list_rejects_missing_sample(tmp_path):
+    document = {
+        "rows": [
+            {"sample_id": "s1", "group_id": "g1", "split": "train"},
+            {"sample_id": "s2", "group_id": "g2", "split": "val"},
+            {"sample_id": "s3", "group_id": "g3", "split": "locked_test"},
+        ]
+    }
+    path = tmp_path / "locked.json"
+    path.write_text('{"rows":[{"sample_id":"other"}]}', encoding="utf-8")
+    errors = _module.check_locked_test_list(document, path)
+    assert any("s3" in error for error in errors)
+    assert any("other" in error for error in errors)
