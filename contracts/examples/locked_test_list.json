@@ -1,0 +1,14 @@
+{
+  "schema_version": "locked-test-list-v1-example",
+  "dataset_id": "ds_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3",
+  "status": "strict_example",
+  "rows": [
+    {
+      "sample_id": "smp_01J8Z3K4Q5R6S7T8V9W0X1Y2Z5",
+      "group_id": "pkg_2026_11_batch_c",
+      "image_sha256": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "annotation_sha256": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    }
+  ],
+  "note": "CI fixture for strict locked-test content/group gate; not a production object list."
+}
