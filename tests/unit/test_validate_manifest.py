@@ -80,3 +80,53 @@ def test_locked_test_list_rejects_missing_sample(tmp_path):
     errors = _module.check_locked_test_list(document, path)
     assert any("s3" in error for error in errors)
     assert any("other" in error for error in errors)
+
+
+
+
+def _strict_locked_document():
+    return {
+        "rows": [
+            {"sample_id": "s1", "group_id": "g1", "split": "train"},
+            {"sample_id": "s2", "group_id": "g2", "split": "val"},
+            {
+                "sample_id": "s3",
+                "group_id": "g3",
+                "split": "locked_test",
+                "image_sha256": "sha256:" + "a" * 64,
+                "annotation_sha256": "sha256:" + "b" * 64,
+            },
+        ]
+    }
+
+
+def test_locked_test_strict_requires_group_and_hashes(tmp_path):
+    path = tmp_path / "locked.json"
+    path.write_text('{"rows":[{"sample_id":"s3"}]}', encoding="utf-8")
+    errors = _module.check_locked_test_list(_strict_locked_document(), path, strict=True)
+    assert any("group_id is required" in error for error in errors)
+    assert any("image_sha256 is required" in error for error in errors)
+    assert any("annotation_sha256 is required" in error for error in errors)
+
+
+def test_locked_test_strict_accepts_matching_group_and_hashes(tmp_path):
+    path = tmp_path / "locked.json"
+    path.write_text(
+        '{"rows":[{"sample_id":"s3","group_id":"g3",'
+        '"image_sha256":"sha256:' + "a" * 64 + '",'
+        '"annotation_sha256":"sha256:' + "b" * 64 + '"}]}',
+        encoding="utf-8",
+    )
+    assert _module.check_locked_test_list(_strict_locked_document(), path, strict=True) == []
+
+
+def test_locked_test_strict_rejects_group_change_and_bad_hash(tmp_path):
+    path = tmp_path / "locked.json"
+    path.write_text(
+        '{"rows":[{"sample_id":"s3","group_id":"changed",'
+        '"image_sha256":"bad","annotation_sha256":"sha256:' + "b" * 64 + '"}]}',
+        encoding="utf-8",
+    )
+    errors = _module.check_locked_test_list(_strict_locked_document(), path, strict=True)
+    assert any("invalid format" in error for error in errors)
+    assert any("group_id mismatch" in error for error in errors)
