@@ -57,8 +57,23 @@ def check_rows(document, kind):
     errors = []
     seen = {}
     group_splits = {}
+    rows = document.get("rows")
 
-    for index, row in enumerate(document.get("rows") or []):
+    if not isinstance(rows, list):
+        errors.append("rows must be an array")
+        rows = []
+    if kind == "manifest":
+        if not rows:
+            errors.append("manifest rows must be non-empty")
+        present_splits = {row.get("split") for row in rows if isinstance(row, dict)}
+        for required_split in ("train", "val", "locked_test"):
+            if required_split not in present_splits:
+                errors.append("manifest is missing non-empty {} split".format(required_split))
+
+    for index, row in enumerate(rows):
+        if not isinstance(row, dict):
+            errors.append("rows[{}] must be an object".format(index))
+            continue
         sample_id = row.get("sample_id")
         if sample_id in seen:
             errors.append(
