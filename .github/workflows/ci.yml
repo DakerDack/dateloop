@@ -42,4 +42,6 @@ jobs:
       - name: Validate example manifests
         run: |
           python scripts/validate_manifest.py contracts/examples/manifest.json
+          python scripts/validate_manifest.py contracts/examples/manifest.json --locked-test-list contracts/examples/locked_test_list.json --locked-test-strict
           python scripts/validate_manifest.py contracts/examples/candidate_pool.json
+
