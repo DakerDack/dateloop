@@ -1,0 +1,153 @@
+"""Plan train, validation and locked test membership from reviewed image groups."""
+
+import argparse
+import csv
+import hashlib
+import json
+import re
+from collections import Counter, defaultdict
+from pathlib import Path
+
+SPLITS = ("train", "val", "locked_test")
+SCHEMA = "reviewed-group-split-v1"
+IDENTITY = ("review_id", "archive_path", "group_id", "image_sha256")
+
+
+def read_index(path, columns):
+    rows = {}
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        reader = csv.DictReader(stream, strict=True)
+        if not {"review_id", *columns} <= set(reader.fieldnames or []):
+            raise ValueError(f"{path.name}: missing required columns")
+        for row in reader:
+            rid = row["review_id"]
+            if None in row or None in row.values() or not re.fullmatch(r"[A-Za-z0-9_-]+", rid) or rid in rows:
+                raise ValueError(f"{path.name}: invalid or duplicate review_id {rid!r}")
+            rows[rid] = row
+    if not rows:
+        raise ValueError(f"{path.name}: no image records")
+    return rows
+
+
+def reviewed_rows(group_path, studio):
+    groups = read_index(group_path, ("archive_path", "group_id", "group_review_status"))
+    images = read_index(studio / "image_index.csv", ("archive_path", "image_file"))
+    if groups.keys() != images.keys():
+        raise ValueError("group review and image index have different sample coverage")
+    pending = sum(row["group_review_status"] != "accepted" or not row["group_id"].strip()
+                  for row in groups.values())
+    if pending:
+        raise ValueError(f"{pending}/{len(groups)} images lack a confirmed group_id")
+    images_by_hash, sources, rows = {}, set(), []
+    for rid, group in sorted(groups.items()):
+        archive = group["archive_path"]
+        filename = images[rid]["image_file"]
+        group_id = group["group_id"]
+        if (
+            not archive or archive in sources or archive != images[rid]["archive_path"]
+            or filename != f"{rid}.jpg" or group_id != group_id.strip()
+        ):
+            raise ValueError(f"invalid group or source identity: {rid}")
+        sources.add(archive)
+        digest = hashlib.sha256((studio / "images" / filename).read_bytes()).hexdigest()
+        if digest in images_by_hash:
+            raise ValueError(f"byte-identical images: {images_by_hash[digest]} and {rid}")
+        images_by_hash[digest] = rid
+        rows.append(dict(zip(IDENTITY, (rid, archive, group_id, digest))))
+    return rows
+
+
+def initial_assignments(rows, weights):
+    if len(weights) != len(SPLITS) or any(weight <= 0 for weight in weights):
+        raise ValueError("provide three positive weights for train, val and locked_test")
+    sizes = Counter(row["group_id"] for row in rows)
+    if len(sizes) < len(SPLITS):
+        raise ValueError("at least three reviewed groups are needed for nonempty splits")
+    order = sorted(sizes, key=lambda group: (-sizes[group], hashlib.sha256(group.encode()).hexdigest()))
+    counts, result = Counter(), {}
+    weight_total = sum(weights)
+    targets = dict(zip(SPLITS, (len(rows) * weight for weight in weights)))
+    for i, group in enumerate(order):
+        empty = [split for split in SPLITS if counts[split] == 0]
+        choices = empty if len(order) - i == len(empty) else SPLITS
+        split = max(choices, key=lambda name: targets[name] - counts[name] * weight_total)
+        result[group] = split
+        counts[split] += sizes[group]
+    return result
+
+
+def locked_hash(rows):
+    locked = [{field: row[field] for field in IDENTITY} for row in rows if row["split"] == "locked_test"]
+    canonical = json.dumps(sorted(locked, key=lambda row: row["review_id"]),
+                           ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def extend_assignments(rows, previous):
+    if previous.get("schema_version") != SCHEMA:
+        raise ValueError("previous file is not a reviewed group split plan")
+    old_rows, old_splits = {}, {}
+    for old in previous["rows"]:
+        rid, group, split = old["review_id"], old["group_id"], old["split"]
+        if rid in old_rows or split not in SPLITS or old_splits.setdefault(group, split) != split:
+            raise ValueError("previous plan contains duplicate samples or a group across splits")
+        old_rows[rid] = old
+    if set(old_splits.values()) != set(SPLITS) or locked_hash(old_rows.values()) != previous["locked_test_membership_sha256"]:
+        raise ValueError("previous plan has empty splits or an invalid locked test checksum")
+    current = {row["review_id"]: row for row in rows}
+    for rid, old in old_rows.items():
+        row = current.get(rid)
+        if row is None and old["split"] == "locked_test":
+            raise ValueError(f"locked test member missing: {rid}")
+        if row is not None and any(row[field] != old[field] for field in IDENTITY):
+            raise ValueError(f"existing sample identity or group changed: {rid}")
+    for row in rows:
+        rid, group = row["review_id"], row["group_id"]
+        if rid not in old_rows and old_splits.get(group) in ("val", "locked_test"):
+            raise ValueError(f"new sample belongs to a reserved group: {rid} ({group})")
+    return {row["group_id"]: old_splits.get(row["group_id"], "train") for row in rows}
+
+
+def make_plan(rows, weights=None, previous=None):
+    assignments = extend_assignments(rows, previous) if previous is not None else initial_assignments(rows, weights)
+    planned = [dict(row, split=assignments[row["group_id"]]) for row in sorted(rows, key=lambda row: row["review_id"])]
+    counts = Counter(row["split"] for row in planned)
+    if set(counts) != set(SPLITS):
+        raise ValueError("all three splits must be nonempty")
+    digest = locked_hash(planned)
+    if previous is not None and digest != previous["locked_test_membership_sha256"]:
+        raise ValueError("locked test membership changed")
+    return {
+        "schema_version": SCHEMA,
+        "initial_weights": previous["initial_weights"] if previous is not None else dict(zip(SPLITS, weights)),
+        "counts": {split: counts[split] for split in SPLITS},
+        "locked_test_membership_sha256": digest,
+        "rows": planned,
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--groups", type=Path, required=True)
+    parser.add_argument("--label-studio-dir", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--weights", type=int, nargs=3, metavar=("TRAIN", "VAL", "TEST"))
+    mode.add_argument("--previous-plan", type=Path)
+    args = parser.parse_args()
+    try:
+        rows = reviewed_rows(args.groups, args.label_studio_dir)
+        previous = json.loads(args.previous_plan.read_text(encoding="utf-8")) if args.previous_plan else None
+        if args.previous_plan and not isinstance(previous, dict):
+            raise ValueError("previous plan must be a JSON object")
+        plan = make_plan(rows, args.weights, previous)
+        with args.output.open("x", encoding="utf-8", newline="\n") as stream:
+            json.dump(plan, stream, ensure_ascii=False, indent=2)
+            stream.write("\n")
+    except (OSError, ValueError, KeyError, TypeError, csv.Error) as exc:
+        parser.exit(1, f"Split planning failed: {exc}\n")
+    print(json.dumps({key: value for key, value in plan.items() if key != "rows"}, indent=2))
+
+
+if __name__ == "__main__":
+    main()
