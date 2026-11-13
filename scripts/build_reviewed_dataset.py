@@ -5,6 +5,7 @@ import csv
 import hashlib
 import io
 import json
+import re
 import tempfile
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -133,6 +134,15 @@ def package_image(stage, row, annotation, studio, ocr_rows, ocr_root):
 def build(args):
     if args.output.exists():
         raise FileExistsError(f"choose a new output directory: {args.output}")
+    previous = None
+    if bool(args.previous_locked_list) != bool(args.previous_locked_list_sha256):
+        raise ValueError("provide both the previous locked test list and its recorded SHA-256")
+    if args.previous_locked_list:
+        expected = args.previous_locked_list_sha256.removeprefix("sha256:").lower()
+        previous_bytes = args.previous_locked_list.read_bytes()
+        if not re.fullmatch(r"[0-9a-f]{64}", expected) or sha256(previous_bytes) != expected:
+            raise ValueError("previous locked test list SHA-256 does not match the recorded value")
+        previous = json.loads(previous_bytes)
     reviewed = reviewed_rows(args.groups, args.label_studio_dir)
     splits, plan = reviewed_plan(args.split_plan, reviewed)
     groups = {row["review_id"]: row["archive_path"] for row in reviewed}
@@ -169,8 +179,7 @@ def build(args):
                                       ocr[rid], args.ocr_review.parent))
 
         locked = [{key: row[key] for key in LOCK_FIELDS} for row in rows if row["split"] == "locked_test"]
-        if args.previous_locked_list:
-            previous = json.loads(args.previous_locked_list.read_text(encoding="utf-8"))
+        if previous is not None:
             if locked != previous["rows"]:
                 raise ValueError("locked test members, image hashes or annotation hashes changed")
         lock_name = "locked_test_list_local.json"
@@ -220,6 +229,7 @@ def main():
         parser.add_argument(f"--{option}", type=Path, required=True)
     parser.add_argument("--dataset-alias", required=True)
     parser.add_argument("--previous-locked-list", type=Path)
+    parser.add_argument("--previous-locked-list-sha256", help="SHA-256 saved when the prior list was frozen")
     args = parser.parse_args()
     try:
         counts = build(args)
