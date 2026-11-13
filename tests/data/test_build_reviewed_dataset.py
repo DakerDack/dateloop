@@ -65,7 +65,7 @@ class BuildReviewedDatasetTest(unittest.TestCase):
         self.assertFalse(issues)
         detection = root / "detection.csv"
         write_csv(detection, DETECTION_FIELDS, [
-            dict(zip(DETECTION_FIELDS, (rid, annotation_id, digest, "accepted")))
+            dict(zip(DETECTION_FIELDS, (rid, annotation_id, digest, "accepted", "reviewer-a", "2026-11-11T06:00:00Z")))
             for rid, (annotation_id, digest) in records.items()
         ])
         old = root / "old.csv"
@@ -81,7 +81,7 @@ class BuildReviewedDatasetTest(unittest.TestCase):
         self.args = SimpleNamespace(
             output=root / "release", groups=group_path, label_studio_dir=studio, split_plan=plan,
             detection_export=export, detection_review=detection, ocr_review=ocr,
-            dataset_alias="dateloop-fixture", previous_locked_list=None,
+            dataset_alias="dateloop-fixture", previous_locked_list=None, previous_locked_list_sha256=None,
         )
 
     def test_builds_traceable_model_inputs_and_keeps_locked_annotations(self):
@@ -102,8 +102,21 @@ class BuildReviewedDatasetTest(unittest.TestCase):
         next(row for row in rows if row["review_id"] == locked["review_id"])["confirmed_transcription"] = "changed"
         write_csv(self.args.ocr_review, rows[0], rows)
         self.args.previous_locked_list = out / "locked_test_list_local.json"
+        self.args.previous_locked_list_sha256 = manifest["locked_test_list_sha256"]
         self.args.output = out.parent / "new-release"
         with self.assertRaisesRegex(ValueError, "locked test members, image hashes or annotation hashes changed"):
+            build(self.args)
+        self.assertFalse(self.args.output.exists())
+
+    def test_rejects_edited_prior_list_even_when_rows_are_unchanged(self):
+        build(self.args)
+        out = self.args.output
+        self.args.previous_locked_list = out / "locked_test_list_local.json"
+        self.args.previous_locked_list_sha256 = sha256(self.args.previous_locked_list.read_bytes())
+        with self.args.previous_locked_list.open("ab") as stream:
+            stream.write(b"\n")
+        self.args.output = out.parent / "new-release"
+        with self.assertRaisesRegex(ValueError, "previous locked test list SHA-256 does not match"):
             build(self.args)
         self.assertFalse(self.args.output.exists())
 
