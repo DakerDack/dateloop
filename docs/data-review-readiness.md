@@ -7,4 +7,6 @@
 3. 对照原图检查日期框是否完整、是否漏标。逐图确认后，将对应记录的 `review_status` 改为 `accepted`。如修正了框，重新导出，并使用 `--detection-review-log` 指定新文件生成队列。旧审核只可沿用到 `review_id`、`annotation_id`、`result_sha256` 均一致的记录。变更的标注需要重新确认，并核对其 OCR 裁剪和转录。
 4. 运行 `python scripts/check_review_readiness.py --detection-export PATH_TO_EXPORT`。如果使用了新 CSV，加上 `--detection-review-log PATH_TO_LOG`。退出码 0 表示复核记录覆盖通过。非零时检查 JSON 中的 `issues_by_type` 和 `examples`。
 
-复核记录应与该次导出保存在组内数据目录中。检测框检查绑定 Label Studio 标注 ID 和 `result` 的 SHA-256，因此自动提交或导出 JSON 本身无法产生审核记录。正式冻结还需检查图片、框坐标和 OCR 裁剪血缘，验证分组跨划分隔离、locked_test 内容及共享对象可读性。
+人工完成逐图核对后填写 `reviewer` 和带时区的 ISO 8601 `reviewed_at`。旧表可补这两列，未复核行留空。复核记录与该次导出一并保存在组内。
+
+本工具核验复核记录覆盖及其与 Label Studio 标注 ID、`result` SHA-256 的对应关系。目视审核由记录的负责人完成。正式冻结还需运行检测框类型、类别和几何校验，并用 [OCR 裁剪流程](refresh-ocr-review.md) 核对裁剪血缘，再核对分组隔离、锁定集和对象可读性。
