@@ -5,10 +5,11 @@ import csv
 import hashlib
 import json
 from collections import Counter
+from datetime import datetime
 from pathlib import Path
 
 DEFAULT_REVIEW_DIR = Path(__file__).resolve().parents[1] / "data" / "review"
-DETECTION_FIELDS = ("review_id", "annotation_id", "result_sha256", "review_status")
+DETECTION_FIELDS = ("review_id", "annotation_id", "result_sha256", "review_status", "reviewer", "reviewed_at")
 
 
 def read_csv(path, required_fields):
@@ -97,12 +98,22 @@ def detection_records(export_path, groups, issues):
     return records
 
 
+def has_review_provenance(row):
+    if not row.get("reviewer", "").strip():
+        return False
+    try:
+        reviewed_at = datetime.fromisoformat(row.get("reviewed_at", "").replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    return reviewed_at.utcoffset() is not None
+
+
 def check_detection_reviews(path, records, groups, issues):
     if not path.is_file():
         issues.append(("missing_detection_review_log", str(path)))
         return 0
     accepted, seen = set(), set()
-    for row in read_csv(path, set(DETECTION_FIELDS)):
+    for row in read_csv(path, set(DETECTION_FIELDS) - {"reviewer", "reviewed_at"}):
         review_id = row["review_id"]
         if review_id not in groups or review_id in seen:
             issues.append(("unexpected_or_duplicate_detection_review", review_id))
@@ -112,6 +123,8 @@ def check_detection_reviews(path, records, groups, issues):
             issues.append(("detection_review_pending", review_id))
         elif records.get(review_id) != (row["annotation_id"], row["result_sha256"]):
             issues.append(("detection_review_export_mismatch", review_id))
+        elif not has_review_provenance(row):
+            issues.append(("detection_review_missing_provenance", review_id))
         else:
             accepted.add(review_id)
     for review_id in sorted(groups.keys() - seen):
@@ -142,7 +155,7 @@ def main():
                 with log.open("x", encoding="utf-8", newline="") as stream:
                     writer = csv.writer(stream)
                     writer.writerow(DETECTION_FIELDS)
-                    writer.writerows((review_id, *records[review_id], "unreviewed") for review_id in groups)
+                    writer.writerows((review_id, *records[review_id], "unreviewed", "", "") for review_id in groups)
                 print(json.dumps({"detection_review_log": str(log), "unreviewed": len(records)}))
                 return 0
         else:
