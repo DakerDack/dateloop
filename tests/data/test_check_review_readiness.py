@@ -65,7 +65,15 @@ class ReviewReadinessTest(unittest.TestCase):
         self.assertEqual(prepared.returncode, 0, prepared.stderr)
         with self.log.open(encoding="utf-8", newline="") as stream:
             header, row = list(csv.reader(stream))
-        row[-1] = "accepted"
+        row[header.index("review_status")] = "accepted"
+        with self.log.open("w", encoding="utf-8", newline="") as stream:
+            csv.writer(stream).writerows([header, row])
+        missing_provenance = self.run_check()
+        self.assertEqual(missing_provenance.returncode, 1)
+        self.assertEqual(json.loads(missing_provenance.stdout)["issues_by_type"],
+                         {"detection_review_missing_provenance": 1})
+        row[header.index("reviewer")] = "reviewer-a"
+        row[header.index("reviewed_at")] = "2026-11-11T14:00:00+08:00"
         with self.log.open("w", encoding="utf-8", newline="") as stream:
             csv.writer(stream).writerows([header, row])
         repeat = self.run_check("--prepare-detection-review")
