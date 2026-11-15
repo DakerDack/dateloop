@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DateLoop 检测框复核</title>
+  <style>
+    :root { color-scheme: light; font: 16px/1.5 Inter, "Microsoft YaHei", sans-serif; color: #132229; background: #edf1f0; }
+    * { box-sizing: border-box; }
+    body { max-width: 1450px; padding: 0 24px 24px; margin: 0 auto; }
+    header { display: flex; gap: 18px; flex-wrap: wrap; justify-content: space-between; align-items: center; padding: 18px 0; }
+    h1 { font-size: 24px; line-height: 1.2; margin: 0; }
+    #progress { font-size: 14px; color: #455960; margin: 0; }
+    main { display: grid; grid-template-columns: minmax(0, 1fr) 310px; gap: 18px; align-items: start; }
+    figure { margin: 0; background: #192629; border-radius: 12px; padding: 12px; text-align: center; min-width: 0; }
+    #frame { position: relative; display: inline-block; max-width: 100%; vertical-align: middle; }
+    #photo { display: block; max-width: 100%; max-height: 77vh; }
+    #boxes { position: absolute; inset: 0; pointer-events: none; }
+    .box { position: absolute; border: 2px solid #6eff6b; box-shadow: 0 0 0 1px #172d1b; }
+    aside { display: grid; gap: 13px; background: white; border: 1px solid #cdd9d7; border-radius: 12px; padding: 17px; }
+    label { display: grid; gap: 5px; }
+    input[type=text], select { width: 100%; font: inherit; padding: 7px 9px; border: 1px solid #9aa9a9; border-radius: 6px; }
+    .check { display: flex; align-items: baseline; gap: 8px; }
+    .check input { margin: 0; flex: none; }
+    .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+    button, .action { font: inherit; border: 1px solid #5a7776; border-radius: 6px; padding: 7px 10px; text-align: center; }
+    button:enabled { cursor: pointer; }
+    button:disabled { opacity: 0.55; }
+    .action { text-decoration: none; color: #213e3d; }
+    #accept { background: #16544d; color: white; }
+    button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #d47e30; outline-offset: 2px; }
+    #status { min-height: 1.5em; font-size: 14px; margin: 0; color: #1d5549; }
+    #note { margin: 0; padding: 8px 10px; background: #fff1d8; border-radius: 6px; }
+    @media (max-width: 900px) { main { grid-template-columns: 1fr; } #photo { max-height: 72vh; } }
+  </style>
+</head>
+<body>
+  <header><h1>DateLoop 检测框复核</h1><p id="progress" aria-live="polite"></p></header>
+  <main>
+    <figure>
+      <div id="frame"><img id="photo" alt="当前包装原图"><div id="boxes" aria-hidden="true"></div></div>
+    </figure>
+    <aside aria-label="复核操作">
+      <label>样本<select id="sample"></select></label>
+      <div class="buttons"><button type="button" id="previous">上一张</button><button type="button" id="next">下一张</button></div>
+      <label class="check"><input type="checkbox" id="overlay" checked>显示日期框</label>
+      <div class="buttons"><a class="action" id="original" target="_blank" rel="noopener">查看原像素图</a><a class="action" id="studio" target="_blank" rel="noopener">去 Label Studio 改框</a></div>
+      <p id="note" hidden></p>
+      <label>复核人<input type="text" id="reviewer" placeholder="填写组内复核人标识"></label>
+      <label class="check"><input type="checkbox" id="checked">已对照整张原图，所有范围内的日期均有完整框</label>
+      <div class="buttons"><button type="button" id="accept" disabled>确认本图</button><button type="button" id="undo" disabled>撤销本图</button></div>
+      <p id="status" aria-live="polite"></p>
+      <button type="button" id="download" disabled>下载本批复核 CSV</button>
+      <small>如需修框，先在 Label Studio 保存并导出新快照。关闭此页前请下载已确认记录。</small>
+    </aside>
+  </main>
+  <script id="packet" type="application/json">__DATELOOP_DATA__</script>
+  <script>
+    const {rows, columns} = JSON.parse(document.getElementById('packet').textContent);
+    const el = id => document.getElementById(id);
+    const confirmed = new Map();
+    let position = 0;
+    rows.forEach((row, index) => el('sample').add(new Option(row.review_id, index)));
+
+    function controls() {
+      const current = confirmed.get(rows[position].review_id);
+      const photo = el('photo');
+      const imageReady = photo.complete && photo.naturalWidth > 0;
+      el('previous').disabled = position === 0;
+      el('next').disabled = position === rows.length - 1;
+      el('accept').disabled = !imageReady || !!current || !el('checked').checked || !el('reviewer').value.trim();
+      el('undo').disabled = !current;
+      el('download').disabled = !confirmed.size;
+      el('progress').textContent = `第 ${position + 1} / ${rows.length} 张 · 本批已确认 ${confirmed.size} 张`;
+      const imageStatus = photo.complete ? '原图读取失败' : '正在读取原图';
+      el('status').textContent = current ? `已记录 ${current.reviewer} 的复核` : imageReady ? '当前图片待确认' : imageStatus;
+    }
+
+    function show() {
+      const row = rows[position];
+      el('sample').value = position;
+      el('photo').src = row.image;
+      el('photo').alt = row.review_id + ' 包装原图';
+      el('original').href = row.image;
+      el('studio').href = row.label_studio;
+      el('note').textContent = row.note;
+      el('note').hidden = !row.note;
+      el('checked').checked = false;
+      el('boxes').replaceChildren(...row.boxes.map(([x, y, width, height]) => {
+        const box = document.createElement('span');
+        box.className = 'box';
+        Object.assign(box.style, {left: x+'%', top: y+'%', width: width+'%', height: height+'%'});
+        return box;
+      }));
+      controls();
+    }
+
+    el('sample').addEventListener('change', event => { position = Number(event.target.value); show(); });
+    el('previous').addEventListener('click', () => { position -= 1; show(); });
+    el('next').addEventListener('click', () => { position += 1; show(); });
+    el('overlay').addEventListener('change', event => { el('boxes').hidden = !event.target.checked; });
+    el('photo').addEventListener('load', controls);
+    el('photo').addEventListener('error', controls);
+    el('checked').addEventListener('change', controls);
+    el('reviewer').addEventListener('input', controls);
+    el('accept').addEventListener('click', () => {
+      if (el('accept').disabled) return;
+      const row = rows[position];
+      confirmed.set(row.review_id, {...row, review_status: 'accepted', reviewer: el('reviewer').value.trim(),
+                                    reviewed_at: new Date().toISOString()});
+      controls();
+    });
+    el('undo').addEventListener('click', () => { confirmed.delete(rows[position].review_id); el('checked').checked = false; controls(); });
+    el('download').addEventListener('click', () => {
+      const quote = value => '"' + String(value).replaceAll('"', '""') + '"';
+      const lines = [columns.join(',')];
+      for (const row of rows) {
+        const accepted = confirmed.get(row.review_id);
+        if (accepted) lines.push(columns.map(key => quote(accepted[key])).join(','));
+      }
+      const blob = new Blob(['\ufeff' + lines.join('\r\n') + '\r\n'], {type: 'text/csv;charset=utf-8'});
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'dateloop_detection_batch.csv';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+    show();
+  </script>
+</body>
+</html>
