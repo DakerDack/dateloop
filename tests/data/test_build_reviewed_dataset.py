@@ -1,5 +1,6 @@
 import csv
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -132,6 +133,80 @@ class BuildReviewedDatasetTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "crop pixels do not match"):
             build(self.args)
         self.assertFalse(self.args.output.exists())
+
+    def test_stage_publication_with_contract_schema_and_trusted_previous_lock(self):
+        schemas = Path(os.environ.get("DATELOOP_CONTRACT_SCHEMAS", "contracts/schemas"))
+        schema = schemas / "annotation.schema.json"
+        if not schema.is_file() or "preannotation_source" not in schema.read_text(encoding="utf-8"):
+            self.skipTest("requires DateLoop contract schemas supporting public preannotations")
+
+        args = self.args
+        root = args.output.parent
+        tasks = json.loads(args.detection_export.read_bytes())
+        for task in tasks:
+            task["annotations"][0].update(parent_prediction=None, created_at="2026-11-11T06:00:00Z")
+        first = tasks[0]
+        first["annotations"][0]["parent_prediction"] = 42
+        args.detection_export.write_text(json.dumps(tasks), encoding="utf-8")
+        ids = root / "platform.csv"
+        namespace = "01J8Z3K4Q5R6S7T8V9W0X1Y2Z"
+        columns = ["review_id", "sample_id", "annotation_id", "annotator_id", "source"]
+        write_csv(ids, columns, [{
+            "review_id": task["data"]["review_id"], "sample_id": f"smp_{namespace}{i}",
+            "annotation_id": f"ann_{namespace}{i}", "annotator_id": "anon_test", "source": "public_dataset",
+        } for i, task in enumerate(tasks)])
+        provenance = root / "source.json"
+        provenance.write_text(json.dumps({"status": "source_provenance_only", "count": 1,
+            "export_sha256": "sha256:" + sha256(args.detection_export.read_bytes()), "rows": [{
+                "review_id": first["data"]["review_id"], "label_studio_annotation_id": first["annotations"][0]["id"],
+                "preannotation_source": {"archive_sha256": "sha256:" + "1" * 64,
+                                         "annotation_sha256": "sha256:" + "2" * 64,
+                                         "annotation_path": "source/annotations.json", "record_key": "sample_0.jpg"},
+            }]}), encoding="utf-8")
+        config_path = root / "publication.json"
+        dataset_id = f"ds_{namespace}0"
+        config = {"dataset_id": dataset_id, "parent_dataset_id": None, "created_at": "2026-11-11T06:00:00Z",
+                  "s3_prefix": f"s3://test-fixtures/{dataset_id}", "label_config_version": "dates-v1",
+                  "split_policy_version": "split-v1", "normalize_rule_version": "date-norm-v1", "created_by": "anon_test"}
+        config_path.write_text(json.dumps(config), encoding="utf-8")
+        args.publication_config, args.platform_ids, args.contracts_dir = config_path, ids, schemas
+        args.source_provenance, args.previous_formal_locked_list = provenance, None
+        build(args)
+        out = args.output / "publication"
+        raw_manifest = (out / "manifest.json").read_bytes()
+        manifest = json.loads(raw_manifest)
+        draft = json.loads((out / "dataset_version_draft.json").read_bytes())
+        self.assertFalse(draft["frozen"])
+        self.assertEqual(draft["manifest_sha256"], "sha256:" + sha256(raw_manifest))
+        self.assertEqual(draft["source_composition"]["public_dataset"], 3)
+        first_row = manifest["rows"][0]
+        annotation = json.loads((out / "annotations" / (first_row["annotation_id"] + ".json")).read_bytes())
+        self.assertEqual(annotation["preannotation_source"]["record_key"], "sample_0.jpg")
+        self.assertEqual(annotation["ocr"][0]["raw_text"], "EXP  2026/11/11")
+        self.assertEqual(annotation["boxes"][0], {"label": "date_region", "x1": 16, "x2": 40, "y1": 12, "y2": 24})
+        self.assertEqual(first_row["annotation_sha256"], annotation["annotation_sha256"])
+        image_path = args.output / first_row["image_uri"].removeprefix(config["s3_prefix"] + "/")
+        self.assertEqual(first_row["image_sha256"], "sha256:" + sha256(image_path.read_bytes()))
+        lock_bytes = (out / "locked_test_list.json").read_bytes()
+        lock = json.loads(lock_bytes)
+        locked_row = next(row for row in manifest["rows"] if row["split"] == "locked_test")
+        self.assertEqual(lock["rows"], [{key: locked_row[key] for key in (
+            "sample_id", "group_id", "image_sha256", "annotation_sha256",
+        )}])
+
+        args.previous_formal_locked_list = out / "locked_test_list.json"
+        config.update(dataset_id=f"ds_{namespace}1", parent_dataset_id=dataset_id,
+                      s3_prefix=f"s3://test-fixtures/ds_{namespace}1", previous_locked_list_sha256="sha256:" + "0" * 64)
+        config_path.write_text(json.dumps(config), encoding="utf-8")
+        args.output = root / "next_release"
+        with self.assertRaisesRegex(ValueError, "previous formal locked list SHA-256 does not match"):
+            build(args)
+        self.assertFalse(args.output.exists())
+        config["previous_locked_list_sha256"] = "sha256:" + sha256(lock_bytes)
+        config_path.write_text(json.dumps(config), encoding="utf-8")
+        build(args)
+        next_lock = json.loads((args.output / "publication" / "locked_test_list.json").read_bytes())
+        self.assertEqual(next_lock["rows"], lock["rows"])
 
 
 if __name__ == "__main__":
