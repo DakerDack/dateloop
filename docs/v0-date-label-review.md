@@ -1,0 +1,30 @@
+# V0 日期框与 OCR 复核
+
+本说明落实 B 在 Issue #5 确认的日期标注口径。团队确认实际训练所用字典和归一化配置后，再冻结文字系统范围。当前 Label Studio `date_region` 控件继续使用，C 需要核对标签语义和 `label_config_version` 的映射。 [标注口径确认](https://github.com/DakerDack/dateloop/issues/5#issuecomment-6895027710)
+
+## 逐图判定
+
+1. 找到包装上每处清晰可辨的生产日期或有效期。每处日期单独画 `date_region`，同一日期在同一包装上重复印刷时，符合范围的实例都要框选。生产日期和有效期分别画框。
+2. 框住属于日期的全部笔画与内部符号。排除 `EXP`、`MFG` 等说明词、批次或产线代码，以及相邻时分秒。点号用于分隔日期与时刻时，日期框和转录均在尾点之前结束。
+3. 按框内原文录入 OCR。保留可见的空格、大小写和日期内部分隔符。日期标准化另存，不修改原文。印刷中没有年份时保留当前显示的月日，不补年份。
+4. 字符或文字系统超出已确定范围时，在组内复核记录注明 `out_of_scope`、图片编号、区域位置及理由。来源未明确时先记为待裁定。两者都保留原图引用，待裁定区域先从已确认转录中排除。
+5. 一张图的日期范围和边界处理都核对后，再由审核人填写 `accepted`、姓名标识和带时区的审核时间。改框后重新导出，刷新与该框关联的 OCR 裁剪，再核对转录。
+
+| 印刷情形 | 日期框与 OCR | 判定示例 |
+| --- | --- | --- |
+| 日期内部分隔点 | 保留日期内部的点，框覆盖到最后一个日期字符 | `04.18` → `04.18` |
+| 日期接时刻 | 右边界在最后一个日期字符之后、连接时刻的点号之前 | `04.18. 12:30` → `04.18` |
+| 同一有效期用两种写法印刷 | 两处均清晰且在范围内时，各画一个框 | `2026/04/18` 与 `18APR2026` 各自保留原文 |
+| 同一日期也用字典外数字印刷 | 正常审核支持的实例，在复核记录中登记另外的区域 | 当前配置的阿拉伯－印度数字 `U+0660–U+0669` 未收入字典 |
+
+## 字典核验
+
+当前 B 分支的训练入口继承上游字典。固定的 PaddleOCR commit `b03f46425e8ff4442b268ce449e3eef758146cd4` 指定 `ppocr/utils/dict/ppocrv5_dict.txt`，启用普通空格，`max_text_length` 为 25。该字典的 SHA-256 为 `d1979e9f794c464c0d2e0b70a7fe14dd978e9dc644c0e71f14158cdf8342af1b`。已核对 ASCII 数字 `0–9`、大小写拉丁字母、普通空格和 `-./`；两组阿拉伯－印度数字 `U+0660–U+0669` 与 `U+06F0–U+06F9` 均不在其中。其他字符逐个对照实际字典，并按日期语义判断是否纳入范围。 [B 的训练入口](https://github.com/DakerDack/dateloop/blob/feat/model-evolution/scripts/model_evolution/run_ocr.py) · [固定的上游配置](https://github.com/PaddlePaddle/PaddleOCR/blob/b03f46425e8ff4442b268ce449e3eef758146cd4/configs/rec/PP-OCRv5/PP-OCRv5_mobile_rec.yml) · [固定的上游字典](https://github.com/PaddlePaddle/PaddleOCR/blob/b03f46425e8ff4442b268ce449e3eef758146cd4/ppocr/utils/dict/ppocrv5_dict.txt)
+
+发布时使用 B 的 `resolved_config.yml` 和对应字典，按其中的 `use_space_char` 选择 `--use-space-char` 或 `--no-use-space-char`，并填写实际 `max_text_length`。
+
+```text
+python scripts/audit_ocr_dictionary.py --review-csv PATH_TO_OCR_REVIEW --dictionary PATH_TO_DICTIONARY --use-space-char --max-text-length 25 --output PATH_TO_NEW_REPORT
+```
+
+报告单独列出已确认转录和来源转录。若已确认转录为零，或其中出现字典外字符、非法空值、制表符、换行或长度超限，命令返回非零。字典检查只核对字符和长度，逐图审核和裁剪血缘仍需另行验证。当前 B 的 OCR 评估入口保留原文做精确匹配和 CER。 [原文评估入口](https://github.com/DakerDack/dateloop/blob/feat/model-evolution/scripts/model_evolution/eval_text.py)
