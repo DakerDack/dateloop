@@ -38,6 +38,20 @@ class PlanGroupSplitsTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "identity or group changed"):
             make_plan(changed, previous=self.plan)
 
+    def test_exposed_images_reserve_entire_group_for_train(self):
+        locked = next(row for row in self.plan["rows"] if row["split"] == "locked_test")
+        reserve = [locked["review_id"]]
+        plan = make_plan(self.rows, (7, 2, 1), train_only_ids=reserve)
+        group_splits = {row["split"] for row in plan["rows"] if row["group_id"] == locked["group_id"]}
+        self.assertEqual(group_splits, {"train"})
+        self.assertTrue(all(plan["counts"].values()))
+        with self.assertRaisesRegex(ValueError, "existing held-out group"):
+            make_plan(self.rows, previous=self.plan, train_only_ids=reserve)
+        with self.assertRaisesRegex(ValueError, "unknown train-only review_id"):
+            make_plan(self.rows, (7, 2, 1), train_only_ids=["missing"])
+        with self.assertRaisesRegex(ValueError, "too few unrestricted groups"):
+            make_plan(self.rows, (7, 2, 1), train_only_ids=[row["review_id"] for row in self.rows[:-2]])
+
     def test_unreviewed_groups_and_duplicate_images_are_rejected(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

@@ -57,14 +57,18 @@ def reviewed_rows(group_path, studio):
     return rows
 
 
-def initial_assignments(rows, weights):
+def initial_assignments(rows, weights, train_only_groups):
     if len(weights) != len(SPLITS) or any(weight <= 0 for weight in weights):
         raise ValueError("provide three positive weights for train, val and locked_test")
     sizes = Counter(row["group_id"] for row in rows)
     if len(sizes) < len(SPLITS):
         raise ValueError("at least three reviewed groups are needed for nonempty splits")
-    order = sorted(sizes, key=lambda group: (-sizes[group], hashlib.sha256(group.encode()).hexdigest()))
-    counts, result = Counter(), {}
+    order = sorted(sizes.keys() - train_only_groups,
+                   key=lambda group: (-sizes[group], hashlib.sha256(group.encode()).hexdigest()))
+    result = dict.fromkeys(train_only_groups, "train")
+    counts = Counter(train=sum(sizes[group] for group in train_only_groups))
+    if len(order) < sum(counts[split] == 0 for split in SPLITS):
+        raise ValueError("too few unrestricted groups to keep all three splits nonempty")
     weight_total = sum(weights)
     targets = dict(zip(SPLITS, (len(rows) * weight for weight in weights)))
     for i, group in enumerate(order):
@@ -108,8 +112,20 @@ def extend_assignments(rows, previous):
     return {row["group_id"]: old_splits.get(row["group_id"], "train") for row in rows}
 
 
-def make_plan(rows, weights=None, previous=None):
-    assignments = extend_assignments(rows, previous) if previous is not None else initial_assignments(rows, weights)
+def make_plan(rows, weights=None, previous=None, train_only_ids=()):
+    groups_by_sample = {row["review_id"]: row["group_id"] for row in rows}
+    train_only_ids = set(train_only_ids)
+    unknown = train_only_ids - groups_by_sample.keys()
+    if unknown:
+        raise ValueError(f"unknown train-only review_id: {', '.join(sorted(unknown))}")
+    train_only_groups = {groups_by_sample[sample] for sample in train_only_ids}
+    if previous is None:
+        assignments = initial_assignments(rows, weights, train_only_groups)
+    else:
+        assignments = extend_assignments(rows, previous)
+        held_out = sorted(group for group in train_only_groups if assignments[group] != "train")
+        if held_out:
+            raise ValueError(f"train-only samples belong to an existing held-out group: {', '.join(held_out)}")
     planned = [dict(row, split=assignments[row["group_id"]]) for row in sorted(rows, key=lambda row: row["review_id"])]
     counts = Counter(row["split"] for row in planned)
     if set(counts) != set(SPLITS):
@@ -131,6 +147,7 @@ def main():
     parser.add_argument("--groups", type=Path, required=True)
     parser.add_argument("--label-studio-dir", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--train-only-ids", type=Path, help="One review_id per line, reserves its entire group for train")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--weights", type=int, nargs=3, metavar=("TRAIN", "VAL", "TEST"))
     mode.add_argument("--previous-plan", type=Path)
@@ -140,7 +157,10 @@ def main():
         previous = json.loads(args.previous_plan.read_text(encoding="utf-8")) if args.previous_plan else None
         if args.previous_plan and not isinstance(previous, dict):
             raise ValueError("previous plan must be a JSON object")
-        plan = make_plan(rows, args.weights, previous)
+        train_only = args.train_only_ids.read_text(encoding="utf-8-sig").split() if args.train_only_ids else ()
+        if args.train_only_ids and not train_only:
+            raise ValueError("train-only ID list is empty")
+        plan = make_plan(rows, args.weights, previous, train_only)
         with args.output.open("x", encoding="utf-8", newline="\n") as stream:
             json.dump(plan, stream, ensure_ascii=False, indent=2)
             stream.write("\n")
