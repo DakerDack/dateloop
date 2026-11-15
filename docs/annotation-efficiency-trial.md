@@ -14,3 +14,11 @@ python scripts/prepare_annotation_efficiency_trial.py --tasks data/label_studio/
 4. 以同一 `trial_id` 配对汇总。两组各报告每图有效时长中位数、每图耗时的配对差和有效配对数。按同类框 IoU ≥ 0.5 一对一匹配，报告匹配总数、未匹配参考框数与漏标率，同时记录多框和误框。报告一框与多框的分层结果。试跑样本量有限，保留原始日志和样本选择证据供复核。
 
 本试跑测量检测框标注。OCR 转录另有审核流程。输出文件和分配映射保存在组内，完成实际人工会话后再填写计时和漏标结果。
+
+每个任务完成后保留首次有效提交，改框前先导出 JSON。四个实验导出沿用各任务包文件名，独立参考导出命名为 `reference.json`，五份文件放在独立的导出目录里。两位标注员和独立审核人各用不同的 Label Studio 账号。参考人使用空白任务；每个样本都提交一次，即使审核后没有目标。工具会核对分配覆盖和原图对应关系。
+
+```text
+python scripts/score_annotation_efficiency_trial.py --trial data/review/g2_annotation_trial --exports PATH_TO_LABEL_STUDIO_EXPORTS --output data/review/g2_efficiency_result.json
+```
+
+计时中断用 `--timing-exclusions` 指向列为 `trial_id,mode,reason` 的 CSV。计时排除仅影响耗时统计，框质量继续计入。报告包含逐图的任务与标注 ID、统计分母和输入 SHA-256；结合操作记录复核首份提交、审核独立性和中断原因。
