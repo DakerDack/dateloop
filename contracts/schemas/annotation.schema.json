@@ -56,6 +56,35 @@
         }
       ]
     },
+    "preannotation_source": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+        "archive_sha256",
+        "annotation_path",
+        "annotation_sha256",
+        "record_key"
+      ],
+      "properties": {
+        "archive_sha256": {
+          "$ref": "common.schema.json#/$defs/Sha256"
+        },
+        "annotation_path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "annotation_sha256": {
+          "$ref": "common.schema.json#/$defs/Sha256"
+        },
+        "record_key": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
     "review_status": {
       "$ref": "common.schema.json#/$defs/ReviewStatus"
     },
@@ -86,12 +115,39 @@
     }
   },
   "then": {
-    "required": [
-      "preannotation_snapshot_id"
-    ],
+    "oneOf": [
+      {
+        "required": [
+          "preannotation_snapshot_id"
+        ],
+        "properties": {
+          "preannotation_snapshot_id": {
+            "type": "string"
+          },
+          "preannotation_source": {
+            "type": "null"
+          }
+        }
+      },
+      {
+        "required": [
+          "preannotation_source"
+        ],
+        "properties": {
+          "preannotation_snapshot_id": {
+            "type": "null"
+          },
+          "preannotation_source": {
+            "type": "object"
+          }
+        }
+      }
+    ]
+  },
+  "else": {
     "properties": {
-      "preannotation_snapshot_id": {
-        "type": "string"
+      "preannotation_source": {
+        "type": "null"
       }
     }
   }
