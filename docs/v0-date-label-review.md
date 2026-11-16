@@ -17,6 +17,28 @@
 | 同一有效期用两种写法印刷 | 两处均清晰且在范围内时，各画一个框 | `2026/04/18` 与 `18APR2026` 各自保留原文 |
 | 同一日期也用字典外数字印刷 | 正常审核支持的实例，在复核记录中登记另外的区域 | 当前配置的阿拉伯－印度数字 `U+0660–U+0669` 未收入字典 |
 
+## 反馈回流与标注操作
+
+组内反馈使用集成契约的 13 个 `error_type`。回流任务在 `data.error_types` 中保留全部原始值，同一任务可以有多个值。复核人依据原图决定是否补框、改框、更新 OCR 原文或记录待裁定。Products-Real 项目继续使用 `image` 图片控件和 `label` 矩形控件，唯一的框标签为 `date_region`，训练导出为 YOLO 类别 `0`。下表可供 C 配置反馈项目及 B 统计反馈类别。 [错误类型契约](https://github.com/DakerDack/dateloop/blob/6a5cf77e038d91b6e7ccef36f5238dd219a5b373/docs/contracts/data_contract_v1.md#L864-L873) · [回流任务字段](https://github.com/DakerDack/dateloop/blob/6a5cf77e038d91b6e7ccef36f5238dd219a5b373/apps/api/app/worker.py#L55-L64)
+
+| `error_type` | 复核操作 | 对应审核记录 |
+| --- | --- | --- |
+| `missed_date_region` | 框住漏检的有效日期并转录 | 新增 `date_region`、裁剪和 OCR 原文 |
+| `false_positive_region` | 确认区域的内容；若不属于标注范围，移除误框及关联转录 | 移除对应框和裁剪 |
+| `box_offset` | 把边界调整为完整日期区域，重新裁剪并核对原文 | 更新 `date_region` 和裁剪，复核 OCR 原文 |
+| `wrong_character` | 逐字符核对并修正错字 | 修正 OCR 原文 |
+| `missing_character` | 补录框内漏掉的字符；若日期因框太小被裁掉，先修框 | 修正 OCR 原文，按需要更新框和裁剪 |
+| `extra_character` | 删除框内并不存在的字符；若框误含相邻非日期字符，先修框 | 修正 OCR 原文，按需要更新框和裁剪 |
+| `format_parse_error` | 对照原图核对转录，原文正确时记录待处理的解析失败 | 保留已核对原文，另记解析问题 |
+| `blur` | 判断模糊区域是否仍完整可辨，无法读清时登记原因 | 保留 `blur` 反馈；不可确认的区域转待裁定 |
+| `glare` | 核对反光覆盖的位置及其余字符，记录无法判断的部分 | 保留 `glare` 反馈；不可确认的区域转待裁定 |
+| `tilt` | 在原图坐标中检查倾斜日期的范围，按可辨认内容复核 | 保留 `tilt` 反馈；必要时修正框 |
+| `occlusion` | 标明遮挡范围，遇到字符缺失时登记待裁定 | 保留 `occlusion` 反馈及可见证据 |
+| `low_resolution` | 在原图分辨率下核对字符可辨性 | 保留 `low_resolution` 反馈；不可确认的区域转待裁定 |
+| `other` | 写明具体问题并记录需改的框、转录或解析项 | 保留 `other` 反馈和复核说明 |
+
+纠错时用原图决定最终标注，用户反馈中的文本和模型预测仍作为参考。`is_correct=true` 的记录按契约保留为已确认反馈，无重标任务。此次映射沿用现有 Products-Real XML；请 C 核对反馈项目的控件配置与 `label_config_version`，并在组内确认项目 ID。 [反馈回流规则](https://github.com/DakerDack/dateloop/blob/6a5cf77e038d91b6e7ccef36f5238dd219a5b373/docs/contracts/data_contract_v1.md#L731-L732)
+
 ## 字典核验
 
 当前 B 分支的训练入口继承上游字典。固定的 PaddleOCR commit `b03f46425e8ff4442b268ce449e3eef758146cd4` 指定 `ppocr/utils/dict/ppocrv5_dict.txt`，启用普通空格，`max_text_length` 为 25。该字典的 SHA-256 为 `d1979e9f794c464c0d2e0b70a7fe14dd978e9dc644c0e71f14158cdf8342af1b`。已核对 ASCII 数字 `0–9`、大小写拉丁字母、普通空格和 `-./`；两组阿拉伯－印度数字 `U+0660–U+0669` 与 `U+06F0–U+06F9` 均不在其中。其他字符逐个对照实际字典，并按日期语义判断是否纳入范围。 [B 的训练入口](https://github.com/DakerDack/dateloop/blob/feat/model-evolution/scripts/model_evolution/run_ocr.py) · [固定的上游配置](https://github.com/PaddlePaddle/PaddleOCR/blob/b03f46425e8ff4442b268ce449e3eef758146cd4/configs/rec/PP-OCRv5/PP-OCRv5_mobile_rec.yml) · [固定的上游字典](https://github.com/PaddlePaddle/PaddleOCR/blob/b03f46425e8ff4442b268ce449e3eef758146cd4/ppocr/utils/dict/ppocrv5_dict.txt)
