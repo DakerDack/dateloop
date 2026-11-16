@@ -10,3 +10,19 @@
 人工完成逐图核对后填写 `reviewer` 和带时区的 ISO 8601 `reviewed_at`。旧表可补这两列，未复核行留空。复核记录与该次导出一并保存在组内。
 
 本工具核验复核记录覆盖及其与 Label Studio 标注 ID、`result` SHA-256 的对应关系。目视审核由记录的负责人完成。正式冻结还需运行检测框类型、类别和几何校验，并用 [OCR 裁剪流程](refresh-ocr-review.md) 核对裁剪血缘，再核对分组隔离、锁定集和对象可读性。
+
+## 分批目视复核
+
+将本次要复核的 `review_id` 逐行写入文本文件，用当前完整 Label Studio 导出生成组内 HTML。文件引用本地原图，建立后在原位置打开。可用 `--notes` 传入由样本编号对应到提示文字的 JSON。使用工作区现有标签服务端口时可省略 `--port`。
+
+```text
+python scripts/review_detection_batch.py prepare --image-index data/label_studio/image_index.csv --export PATH_TO_EXPORT --review-ids PATH_TO_IDS --output PATH_TO_NEW_HTML
+```
+
+复核人在页面填入组内标识，检查整张原图中的日期是否漏标和每处框是否完整，再逐图点击确认。发现需要改框时，在 Label Studio 保存修订后重新导出，使用新快照生成该图的复核页。下载 CSV 后按下列命令生成新的全量复核表。合并会校验确认人、时间、标注 ID 和结果哈希，遇到过期记录则停止。
+
+```text
+python scripts/review_detection_batch.py merge --image-index data/label_studio/image_index.csv --export PATH_TO_CURRENT_EXPORT --review-log data/review/detection_review.csv --batch-csv PATH_TO_DOWNLOADED_CSV --output PATH_TO_NEW_FULL_CSV
+```
+
+将新全量表传给审核检查或交付构建脚本。HTML、批次 CSV 和原图留在组内，检测复核确认后仍需单独验证 OCR 原文与分组。
