@@ -10,4 +10,38 @@ python scripts/build_reviewed_dataset.py --dataset-alias dateloop-v0 --groups da
 
 输出目录包含 YOLO 图片与标签、`yolo/data.yaml`、PaddleOCR 裁剪与 `ocr/train.txt`、`ocr/val.txt`、`ocr/test.txt`、本地追溯清单和锁定测试清单。YOLO 传入数据配置文件的绝对路径。PaddleOCR 以 `ocr/` 为图片根目录。锁定测试集只用于最终评价。
 
-本地 `sample_id` 使用 `review_id`，交付状态为 `reviewed_local_pending_shared_validation`。发布前需映射稳定的平台样本 ID 和正式 dataset_id，确认 B 可访问的对象 URI，用 PR #6 的 strict locked-test 校验核对正式清单和对象，并由 B 启动两个训练入口验证数据加载。
+本地 `sample_id` 使用 `review_id`，交付状态为 `reviewed_local_pending_shared_validation`。以下发布准备步骤需要 B、C 确认对象前缀及平台 ID，并继续使用同一份正式审查通过的导出。
+
+## 生成发布材料
+
+如使用 Products-Real 的公开预标注，对每次新的 Label Studio 导出重新生成来源对照。脚本核验原 ZIP 哈希、内部标注文件和原始预测记录，保留链接到公开预标注的审核数据，允许后续人工修正实际框和文字。
+
+```text
+python scripts/prepare_source_preannotation_provenance.py --archive Products-Real.zip --archive-audit data/manifests/source_archive_audit.json --import-tasks data/label_studio/tasks.json --detection-export PATH_TO_EXPORT --output PATH_TO_NEW_SOURCE_PROVENANCE
+```
+
+准备平台 ID CSV，列名为 `review_id,sample_id,annotation_id,annotator_id,source`，覆盖全部入选样本。复用已分配的稳定样本 ID；标注 ID 由团队按标注版本分配。`annotator_id` 使用组内已确认的伪匿名来源标识，`source` 使用契约枚举，例如 `public_dataset`。准备发布配置 JSON，填写 `dataset_id`、`parent_dataset_id`（首版为 `null`）、UTC `created_at`、`split_policy_version`、`label_config_version`、`normalize_rule_version`、`created_by` 和组内 `s3_prefix`。对象前缀末尾使用该 `dataset_id`。按冻结的真实字典和配置完成 [OCR 字符检查](v0-date-label-review.md)。
+
+在上面的构建命令增加以下选项。使用接受公开预标注来源的 [PR #12](https://github.com/DakerDack/dateloop/pull/12) 契约目录。Python 环境需要 `jsonschema`。纯手工标注可省略 `--source-provenance`。
+
+```text
+--publication-config PATH_TO_PUBLICATION_CONFIG --platform-ids PATH_TO_PLATFORM_CSV --contracts-dir PATH_TO_CONTRACTS/schemas --source-provenance PATH_TO_NEW_SOURCE_PROVENANCE
+```
+
+`publication/` 生成按平台 `sample_id` 排序的 canonical `manifest.json`、平台标注 JSON、`locked_test_list.json` 及哈希、`dataset_version_draft.json`。每条标注保留原像素坐标和 OCR 原文，原文使用正式 `normalize_rule_version` 标记，归一化结果由下游按该版本生成。草稿保留 `frozen=false`。有上一版本时，另传 `--previous-formal-locked-list`，并在配置写入独立保存的 `previous_locked_list_sha256`（`sha256:<hex>`）。工具核对上一版本 ID、锁定成员、分组、图片和标注内容。
+
+## 对象验证与交接
+
+将包中的 `yolo/`、`ocr/`、`publication/manifest.json` 和 `publication/annotations/` 上传到同一组内前缀，保留路径 `yolo/`、`ocr/`、`manifest.json` 和 `annotations/`。将锁定测试清单及校验值一并存档。构建生成的 `publication/upload_inventory.json` 列出这一批文件的路径及完整字节的 SHA-256，随交接材料交给 B、C。C 使用 [PR #6](https://github.com/DakerDack/dateloop/pull/6) 的校验工具在能访问实际对象的环境检查 manifest、锁定名单和对象存在性。
+
+```text
+python scripts/validate_manifest.py PATH_TO_OUTPUT/publication/manifest.json --locked-test-list PATH_TO_OUTPUT/publication/locked_test_list.json --locked-test-strict --check-objects
+```
+
+用同一组内 MinIO 连接设置运行下列命令，实际读取上传的 `manifest.json`、平台标注、YOLO 图片与标签，以及 OCR 裁剪与文本列表。命令使用 `minio` Python 包以及与 `validate_manifest.py` 相同的 `MINIO_*` 环境变量。报告记录已核验对象数和清单、manifest 的 SHA-256。对象不可读或字节哈希不符时返回非零。标注文件在这里对比完整文件字节，manifest 中的 `annotation_sha256` 仍按标注核心字段计算。
+
+```text
+python scripts/verify_published_dataset.py PATH_TO_OUTPUT/publication/upload_inventory.json --report PATH_TO_NEW_READBACK_REPORT.json
+```
+
+B 在同一交付上验证 YOLO 和 PaddleOCR 的实际训练入口。保存 strict 校验、实际对象读取和训练入口验证记录后，由 C 按发布流程冻结。

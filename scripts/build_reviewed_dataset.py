@@ -16,10 +16,12 @@ if __package__:
     from .check_review_readiness import check_detection_reviews, detection_records, read_csv
     from .plan_group_splits import IDENTITY, SCHEMA, SPLITS, locked_hash, reviewed_rows
     from .refresh_ocr_review import crop_bounds, unique_index
+    from .stage_dataset_publication import stage_publication
 else:
     from check_review_readiness import check_detection_reviews, detection_records, read_csv
     from plan_group_splits import IDENTITY, SCHEMA, SPLITS, locked_hash, reviewed_rows
     from refresh_ocr_review import crop_bounds, unique_index
+    from stage_dataset_publication import stage_publication
 
 OCR_FIELDS = {
     "review_id", "annotation_id", "annotation_region_id", "crop_path", "crop_bounds",
@@ -134,6 +136,12 @@ def package_image(stage, row, annotation, studio, ocr_rows, ocr_root):
 def build(args):
     if args.output.exists():
         raise FileExistsError(f"choose a new output directory: {args.output}")
+    publication_config = getattr(args, "publication_config", None)
+    publication_inputs = [getattr(args, name, None) for name in (
+        "platform_ids", "contracts_dir", "source_provenance", "previous_formal_locked_list",
+    )]
+    if (publication_config and not all(publication_inputs[:2])) or (not publication_config and any(publication_inputs)):
+        raise ValueError("publication requires a config, platform ID registry and contract schemas")
     previous = None
     if bool(args.previous_locked_list) != bool(args.previous_locked_list_sha256):
         raise ValueError("provide both the previous locked test list and its recorded SHA-256")
@@ -206,6 +214,8 @@ def build(args):
             "rows": rows,
         }
         write_json(stage / "handoff_manifest_local.json", manifest)
+        if publication_config:
+            stage_publication(stage, manifest, tasks, args)
         (stage / "README.md").write_text(
             f"# {args.dataset_alias}\n\n"
             "Use the absolute path to `yolo/data.yaml` as the YOLO data configuration. "
@@ -230,10 +240,13 @@ def main():
     parser.add_argument("--dataset-alias", required=True)
     parser.add_argument("--previous-locked-list", type=Path)
     parser.add_argument("--previous-locked-list-sha256", help="SHA-256 saved when the prior list was frozen")
+    for option in ("publication-config", "platform-ids", "contracts-dir", "source-provenance",
+                   "previous-formal-locked-list"):
+        parser.add_argument(f"--{option}", type=Path)
     args = parser.parse_args()
     try:
         counts = build(args)
-    except (OSError, ValueError, KeyError, TypeError, csv.Error) as exc:
+    except (OSError, ValueError, KeyError, TypeError, ImportError, csv.Error) as exc:
         parser.exit(1, f"Dataset build failed: {exc}\n")
     print(json.dumps(counts, indent=2))
 
