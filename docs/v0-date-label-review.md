@@ -21,10 +21,10 @@
 
 当前 B 分支的训练入口继承上游字典。固定的 PaddleOCR commit `b03f46425e8ff4442b268ce449e3eef758146cd4` 指定 `ppocr/utils/dict/ppocrv5_dict.txt`，启用普通空格，`max_text_length` 为 25。该字典的 SHA-256 为 `d1979e9f794c464c0d2e0b70a7fe14dd978e9dc644c0e71f14158cdf8342af1b`。已核对 ASCII 数字 `0–9`、大小写拉丁字母、普通空格和 `-./`；两组阿拉伯－印度数字 `U+0660–U+0669` 与 `U+06F0–U+06F9` 均不在其中。其他字符逐个对照实际字典，并按日期语义判断是否纳入范围。 [B 的训练入口](https://github.com/DakerDack/dateloop/blob/feat/model-evolution/scripts/model_evolution/run_ocr.py) · [固定的上游配置](https://github.com/PaddlePaddle/PaddleOCR/blob/b03f46425e8ff4442b268ce449e3eef758146cd4/configs/rec/PP-OCRv5/PP-OCRv5_mobile_rec.yml) · [固定的上游字典](https://github.com/PaddlePaddle/PaddleOCR/blob/b03f46425e8ff4442b268ce449e3eef758146cd4/ppocr/utils/dict/ppocrv5_dict.txt)
 
-发布时使用 B 的 `resolved_config.yml` 和对应字典，按其中的 `use_space_char` 选择 `--use-space-char` 或 `--no-use-space-char`，并填写实际 `max_text_length`。
+这套上游配置作为当前复核的暂定基线。正式 V0 训练前，由 B 提供该次训练解析后的 `resolved_config.yml`、所用字典及其实际 SHA-256，以及已确定的日期归一化规则版本。按该配置的 `use_space_char` 选择 `--use-space-char` 或 `--no-use-space-char`，并填写实际 `max_text_length`，重新运行审计并保存结果。 [B 的配置确认](https://github.com/DakerDack/dateloop/pull/13#issuecomment-6896199048)
 
 ```text
 python scripts/audit_ocr_dictionary.py --review-csv PATH_TO_OCR_REVIEW --dictionary PATH_TO_DICTIONARY --use-space-char --max-text-length 25 --output PATH_TO_NEW_REPORT
 ```
 
-报告单独列出已确认转录和来源转录。若已确认转录为零，或其中出现字典外字符、非法空值、制表符、换行或长度超限，命令返回非零。字典检查只核对字符和长度，逐图审核和裁剪血缘仍需另行验证。当前 B 的 OCR 评估入口保留原文做精确匹配和 CER。 [原文评估入口](https://github.com/DakerDack/dateloop/blob/feat/model-evolution/scripts/model_evolution/eval_text.py)
+报告单独列出已确认转录和来源转录。若已确认转录为零，或其中出现字典外字符、非法空值、制表符、换行或长度超限，命令返回非零。字典检查只核对字符和长度，逐图审核和裁剪血缘仍需另行验证。OCR exact-match 和 CER 使用原文，日期语义归一化结果按另行约定的版本评价。 [原文评估入口](https://github.com/DakerDack/dateloop/blob/feat/model-evolution/scripts/model_evolution/eval_text.py)
