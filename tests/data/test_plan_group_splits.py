@@ -1,8 +1,11 @@
+import hashlib
+import json
 import tempfile
 import unittest
+from copy import deepcopy
 from pathlib import Path
 
-from scripts.plan_group_splits import SPLITS, make_plan, reviewed_rows
+from scripts.plan_group_splits import SPLITS, load_previous_plan, locked_hash, make_plan, reviewed_rows
 
 
 def sample(rid, group):
@@ -51,6 +54,30 @@ class PlanGroupSplitsTest(unittest.TestCase):
             make_plan(self.rows, (7, 2, 1), train_only_ids=["missing"])
         with self.assertRaisesRegex(ValueError, "too few unrestricted groups"):
             make_plan(self.rows, (7, 2, 1), train_only_ids=[row["review_id"] for row in self.rows[:-2]])
+
+    def test_previous_plan_rejects_rewritten_rows_with_recomputed_membership_hash(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "previous.json"
+            original = json.dumps(self.plan).encode("utf-8")
+            path.write_bytes(original)
+            recorded = hashlib.sha256(original).hexdigest()
+            self.assertEqual(load_previous_plan(path, "sha256:" + recorded), self.plan)
+
+            rewritten = deepcopy(self.plan)
+            train = next(row["group_id"] for row in rewritten["rows"] if row["split"] == "train")
+            locked = next(row["group_id"] for row in rewritten["rows"] if row["split"] == "locked_test")
+            for row in rewritten["rows"]:
+                if row["group_id"] == train:
+                    row["split"] = "locked_test"
+                elif row["group_id"] == locked:
+                    row["split"] = "train"
+            claimed = locked_hash(rewritten["rows"])
+            rewritten["locked_test_membership_sha256"] = claimed
+            self.assertNotEqual(claimed, self.plan["locked_test_membership_sha256"])
+            self.assertEqual(make_plan(self.rows, previous=rewritten)["locked_test_membership_sha256"], claimed)
+            path.write_text(json.dumps(rewritten), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "previous plan SHA-256 does not match"):
+                load_previous_plan(path, recorded)
 
     def test_unreviewed_groups_and_duplicate_images_are_rejected(self):
         with tempfile.TemporaryDirectory() as temp:

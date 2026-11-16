@@ -87,6 +87,17 @@ def locked_hash(rows):
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
+def load_previous_plan(path, recorded_sha256):
+    expected = recorded_sha256.removeprefix("sha256:").lower()
+    data = path.read_bytes()
+    if not re.fullmatch(r"[0-9a-f]{64}", expected) or hashlib.sha256(data).hexdigest() != expected:
+        raise ValueError("previous plan SHA-256 does not match the recorded value")
+    plan = json.loads(data)
+    if not isinstance(plan, dict):
+        raise ValueError("previous plan must be a JSON object")
+    return plan
+
+
 def extend_assignments(rows, previous):
     if previous.get("schema_version") != SCHEMA:
         raise ValueError("previous file is not a reviewed group split plan")
@@ -148,25 +159,28 @@ def main():
     parser.add_argument("--label-studio-dir", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--train-only-ids", type=Path, help="One review_id per line, reserves its entire group for train")
+    parser.add_argument("--previous-plan-sha256", help="SHA-256 recorded when the prior split plan was frozen")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--weights", type=int, nargs=3, metavar=("TRAIN", "VAL", "TEST"))
     mode.add_argument("--previous-plan", type=Path)
     args = parser.parse_args()
+    if (args.previous_plan is None) != (args.previous_plan_sha256 is None):
+        parser.error("--previous-plan and --previous-plan-sha256 must be supplied together")
     try:
+        previous = load_previous_plan(args.previous_plan, args.previous_plan_sha256) if args.previous_plan else None
         rows = reviewed_rows(args.groups, args.label_studio_dir)
-        previous = json.loads(args.previous_plan.read_text(encoding="utf-8")) if args.previous_plan else None
-        if args.previous_plan and not isinstance(previous, dict):
-            raise ValueError("previous plan must be a JSON object")
         train_only = args.train_only_ids.read_text(encoding="utf-8-sig").split() if args.train_only_ids else ()
         if args.train_only_ids and not train_only:
             raise ValueError("train-only ID list is empty")
         plan = make_plan(rows, args.weights, previous, train_only)
-        with args.output.open("x", encoding="utf-8", newline="\n") as stream:
-            json.dump(plan, stream, ensure_ascii=False, indent=2)
-            stream.write("\n")
+        plan_bytes = (json.dumps(plan, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+        with args.output.open("xb") as stream:
+            stream.write(plan_bytes)
     except (OSError, ValueError, KeyError, TypeError, csv.Error) as exc:
         parser.exit(1, f"Split planning failed: {exc}\n")
-    print(json.dumps({key: value for key, value in plan.items() if key != "rows"}, indent=2))
+    summary = {key: value for key, value in plan.items() if key != "rows"}
+    summary["plan_sha256"] = hashlib.sha256(plan_bytes).hexdigest()
+    print(json.dumps(summary, indent=2))
 
 
 if __name__ == "__main__":
