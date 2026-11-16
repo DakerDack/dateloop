@@ -7,9 +7,11 @@ from pathlib import Path, PurePosixPath
 from zipfile import BadZipFile, ZipFile
 
 if __package__:
+    from .check_review_readiness import read_exclusions, retained_images
     from .refresh_ocr_review import unique_index
     from .stage_dataset_publication import canonical_json, digest
 else:
+    from check_review_readiness import read_exclusions, retained_images
     from refresh_ocr_review import unique_index
     from stage_dataset_publication import canonical_json, digest
 
@@ -19,13 +21,14 @@ def prediction_result(prediction):
             for region in prediction["result"]]
 
 
-def prepare(archive_path, archive_audit, import_path, export_path):
+def prepare(archive_path, archive_audit, import_path, export_path, exclusions=()):
     expected = json.loads(archive_audit.read_bytes())["archive_sha256"]
     with archive_path.open("rb") as stream:
         actual = hashlib.file_digest(stream, "sha256").hexdigest()
     if actual != expected:
         raise ValueError("archive SHA-256 differs from the source audit")
     original = unique_index(json.loads(import_path.read_bytes()), lambda task: task["data"]["review_id"])
+    original = retained_images(original, exclusions)
     export_bytes = export_path.read_bytes()
     tasks = unique_index(json.loads(export_bytes), lambda task: task["data"]["review_id"])
     results = []
@@ -37,6 +40,8 @@ def prepare(archive_path, archive_audit, import_path, export_path):
             raw = archive.read(member)
             label_sources[split] = (member, digest(raw), json.loads(raw))
         for rid, task in sorted(tasks.items()):
+            if rid in exclusions:
+                continue
             active = [a for a in task["annotations"] if a.get("was_cancelled") is False]
             if len(active) != 1 or "parent_prediction" not in active[0]:
                 raise ValueError(f"expected one active annotation with origin metadata: {rid}")
@@ -71,9 +76,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for option in ("archive", "archive-audit", "import-tasks", "detection-export", "output"):
         parser.add_argument(f"--{option}", type=Path, required=True)
+    parser.add_argument("--excluded-images", type=Path, help="CSV of images explicitly excluded by a reviewer")
     args = parser.parse_args()
     try:
-        report = prepare(args.archive, args.archive_audit, args.import_tasks, args.detection_export)
+        report = prepare(args.archive, args.archive_audit, args.import_tasks, args.detection_export,
+                         read_exclusions(args.excluded_images))
         with args.output.open("xb") as stream:
             stream.write(canonical_json(report))
     except (OSError, KeyError, TypeError, ValueError, BadZipFile) as exc:

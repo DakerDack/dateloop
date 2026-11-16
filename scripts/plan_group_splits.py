@@ -8,6 +8,11 @@ import re
 from collections import Counter, defaultdict
 from pathlib import Path
 
+if __package__:
+    from .check_review_readiness import read_exclusions, retained_images
+else:
+    from check_review_readiness import read_exclusions, retained_images
+
 SPLITS = ("train", "val", "locked_test")
 SCHEMA = "reviewed-group-split-v1"
 IDENTITY = ("review_id", "archive_path", "group_id", "image_sha256")
@@ -29,11 +34,15 @@ def read_index(path, columns):
     return rows
 
 
-def reviewed_rows(group_path, studio):
+def reviewed_rows(group_path, studio, exclusions=()):
     groups = read_index(group_path, ("archive_path", "group_id", "group_review_status"))
     images = read_index(studio / "image_index.csv", ("archive_path", "image_file"))
     if groups.keys() != images.keys():
         raise ValueError("group review and image index have different sample coverage")
+    for rid in exclusions:
+        if rid in groups and groups[rid]["archive_path"] != images[rid]["archive_path"]:
+            raise ValueError(f"excluded image source identity changed: {rid}")
+    groups = retained_images(groups, exclusions)
     pending = sum(row["group_review_status"] != "accepted" or not row["group_id"].strip()
                   for row in groups.values())
     if pending:
@@ -153,12 +162,24 @@ def make_plan(rows, weights=None, previous=None, train_only_ids=()):
     }
 
 
+def retained_train_only_ids(train_only, exclusions, group_path, retained):
+    train_only = set(train_only)
+    removed = train_only.intersection(exclusions)
+    if not removed:
+        return train_only
+    registry = read_index(group_path, ("group_id",))
+    reserved_groups = {registry[rid]["group_id"] for rid in removed if registry[rid]["group_id"]}
+    exposed_relatives = {row["review_id"] for row in retained if row["group_id"] in reserved_groups}
+    return (train_only - removed) | exposed_relatives
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--groups", type=Path, required=True)
     parser.add_argument("--label-studio-dir", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--train-only-ids", type=Path, help="One review_id per line, reserves its entire group for train")
+    parser.add_argument("--excluded-images", type=Path, help="CSV of images explicitly excluded by a reviewer")
     parser.add_argument("--previous-plan-sha256", help="SHA-256 recorded when the prior split plan was frozen")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--weights", type=int, nargs=3, metavar=("TRAIN", "VAL", "TEST"))
@@ -168,17 +189,23 @@ def main():
         parser.error("--previous-plan and --previous-plan-sha256 must be supplied together")
     try:
         previous = load_previous_plan(args.previous_plan, args.previous_plan_sha256) if args.previous_plan else None
-        rows = reviewed_rows(args.groups, args.label_studio_dir)
+        exclusions = read_exclusions(args.excluded_images)
+        rows = reviewed_rows(args.groups, args.label_studio_dir, exclusions)
         train_only = args.train_only_ids.read_text(encoding="utf-8-sig").split() if args.train_only_ids else ()
         if args.train_only_ids and not train_only:
             raise ValueError("train-only ID list is empty")
+        train_only = retained_train_only_ids(train_only, exclusions, args.groups, rows)
         plan = make_plan(rows, args.weights, previous, train_only)
+        if exclusions:
+            plan["excluded_images"] = exclusions
         plan_bytes = (json.dumps(plan, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
         with args.output.open("xb") as stream:
             stream.write(plan_bytes)
     except (OSError, ValueError, KeyError, TypeError, csv.Error) as exc:
         parser.exit(1, f"Split planning failed: {exc}\n")
-    summary = {key: value for key, value in plan.items() if key != "rows"}
+    summary = {key: value for key, value in plan.items() if key not in ("rows", "excluded_images")}
+    if exclusions:
+        summary["excluded_images"] = len(exclusions)
     summary["plan_sha256"] = hashlib.sha256(plan_bytes).hexdigest()
     print(json.dumps(summary, indent=2))
 

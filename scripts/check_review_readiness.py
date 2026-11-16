@@ -23,7 +23,7 @@ def read_csv(path, required_fields):
     return rows
 
 
-def read_groups(path, issues):
+def read_groups(path, issues, exclusions=()):
     groups = {}
     for row in read_csv(path, {"review_id", "archive_path", "group_id", "group_review_status"}):
         review_id = row["review_id"]
@@ -31,17 +31,20 @@ def read_groups(path, issues):
             issues.append(("invalid_or_duplicate_image", review_id))
             continue
         groups[review_id] = row["archive_path"]
-        if not row["group_id"].strip() or row["group_review_status"] != "accepted":
+        if review_id not in exclusions and (not row["group_id"].strip() or row["group_review_status"] != "accepted"):
             issues.append(("group_unreviewed", review_id))
+    groups = retained_images(groups, exclusions)
     if not groups:
         issues.append(("empty_image_registry", path.name))
     return groups
 
 
-def check_ocr(path, groups, issues):
+def check_ocr(path, groups, issues, exclusions=()):
     rows = read_csv(path, {"crop_id", "review_id", "crop_path", "confirmed_transcription", "review_status"})
     seen = set()
     for row in rows:
+        if row["review_id"] in exclusions:
+            continue
         crop_id, transcript = row["crop_id"], row["confirmed_transcription"]
         if not crop_id.strip() or crop_id in seen or row["review_id"] not in groups:
             issues.append(("invalid_or_duplicate_crop", crop_id))
@@ -50,12 +53,12 @@ def check_ocr(path, groups, issues):
             issues.append(("ocr_unreviewed_or_invalid", crop_id))
         if not (path.parent / row["crop_path"]).is_file():
             issues.append(("missing_crop", crop_id))
-    if not rows:
+    if not seen:
         issues.append(("empty_ocr_registry", path.name))
-    return len(rows)
+    return sum(row["review_id"] not in exclusions for row in rows)
 
 
-def detection_records(export_path, groups, issues):
+def detection_records(export_path, groups, issues, exclusions=()):
     if not export_path.is_file():
         issues.append(("missing_reviewed_detection_export", str(export_path)))
         return {}
@@ -69,6 +72,8 @@ def detection_records(export_path, groups, issues):
             issues.append(("invalid_detection_task", str(task.get("id")) if isinstance(task, dict) else "unknown"))
             continue
         review_id = data["review_id"]
+        if review_id in exclusions:
+            continue
         if review_id not in groups or review_id in seen or data.get("source_image") != groups[review_id]:
             issues.append(("unexpected_or_duplicate_task", review_id))
             continue
@@ -108,13 +113,35 @@ def has_review_provenance(row):
     return reviewed_at.utcoffset() is not None
 
 
-def check_detection_reviews(path, records, groups, issues):
+def read_exclusions(path):
+    if path is None:
+        return {}
+    fields = ("reason", "reviewer", "reviewed_at")
+    records = {}
+    for row in read_csv(path, {"review_id", *fields}):
+        rid = row["review_id"]
+        if not rid.strip() or rid in records or not row["reason"].strip() or not has_review_provenance(row):
+            raise ValueError(f"invalid or duplicate reviewed exclusion: {rid}")
+        records[rid] = {field: row[field] for field in fields}
+    return records
+
+
+def retained_images(images, exclusions):
+    unknown = set(exclusions) - images.keys()
+    if unknown:
+        raise ValueError(f"reviewed exclusions contain unknown images: {', '.join(sorted(unknown))}")
+    return {rid: row for rid, row in images.items() if rid not in exclusions}
+
+
+def check_detection_reviews(path, records, groups, issues, exclusions=()):
     if not path.is_file():
         issues.append(("missing_detection_review_log", str(path)))
         return 0
     accepted, seen = set(), set()
     for row in read_csv(path, set(DETECTION_FIELDS) - {"reviewer", "reviewed_at"}):
         review_id = row["review_id"]
+        if review_id in exclusions:
+            continue
         if review_id not in groups or review_id in seen:
             issues.append(("unexpected_or_duplicate_detection_review", review_id))
             continue
@@ -137,6 +164,7 @@ def main():
     parser.add_argument("--review-dir", type=Path, default=DEFAULT_REVIEW_DIR)
     parser.add_argument("--detection-export", type=Path, help="Label Studio JSON with task data and annotations")
     parser.add_argument("--detection-review-log", type=Path, help="Path to detection review CSV")
+    parser.add_argument("--excluded-images", type=Path, help="CSV of images explicitly excluded by a reviewer")
     parser.add_argument("--prepare-detection-review", action="store_true", help="Create an unreviewed log from the export")
     args = parser.parse_args()
     review = args.review_dir
@@ -144,11 +172,13 @@ def main():
     log = args.detection_review_log or review / "detection_review.csv"
     issues = []
     image_count = crop_count = accepted = 0
+    exclusions = {}
     try:
-        groups = read_groups(review / "image_groups.csv", issues)
+        exclusions = read_exclusions(args.excluded_images)
+        groups = read_groups(review / "image_groups.csv", issues, exclusions)
         image_count = len(groups)
         export_issues = []
-        records = detection_records(export, groups, export_issues)
+        records = detection_records(export, groups, export_issues, exclusions)
         if args.prepare_detection_review:
             issues = [issue for issue in issues if issue[0] != "group_unreviewed"] + export_issues
             if not issues:
@@ -160,8 +190,8 @@ def main():
                 return 0
         else:
             issues.extend(export_issues)
-            accepted = check_detection_reviews(log, records, groups, issues)
-            crop_count = check_ocr(review / "ocr_review.csv", groups, issues)
+            accepted = check_detection_reviews(log, records, groups, issues, exclusions)
+            crop_count = check_ocr(review / "ocr_review.csv", groups, issues, exclusions)
     except (OSError, ValueError, csv.Error) as exc:
         issues.append(("input_error", str(exc)))
     report = {
@@ -173,6 +203,8 @@ def main():
         "examples": issues[:20],
         "note": "Review coverage only. Verify crop lineage, geometry, group isolation, split and loader separately.",
     }
+    if exclusions:
+        report["excluded_images"] = len(exclusions)
     print(json.dumps(report, ensure_ascii=False, indent=2))
     return int(bool(issues))
 

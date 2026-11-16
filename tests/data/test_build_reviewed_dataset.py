@@ -1,6 +1,8 @@
 import csv
 import json
 import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -10,7 +12,7 @@ from unittest.mock import Mock
 from PIL import Image
 
 from scripts.build_reviewed_dataset import build, sha256
-from scripts.check_review_readiness import DETECTION_FIELDS, detection_records
+from scripts.check_review_readiness import DETECTION_FIELDS, detection_records, read_exclusions
 from scripts.plan_group_splits import make_plan, reviewed_rows
 from scripts.refresh_ocr_review import refresh
 from scripts.verify_published_dataset import verify_inventory
@@ -135,6 +137,76 @@ class BuildReviewedDatasetTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "crop pixels do not match"):
             build(self.args)
         self.assertFalse(self.args.output.exists())
+
+    def test_build_excludes_only_audited_images_and_reserves_g2_relatives(self):
+        args = self.args
+        root = args.output.parent
+        previous_plan = args.split_plan
+        previous_bytes = previous_plan.read_bytes()
+        frozen_id = next(row["review_id"] for row in json.loads(previous_bytes)["rows"] if row["split"] == "locked_test")
+        excluded_id = "unreadable"
+        archive = f"source/{excluded_id}.jpg"
+        Image.new("RGB", (80, 60), "white").save(args.label_studio_dir / "images" / f"{excluded_id}.jpg")
+        index = args.label_studio_dir / "image_index.csv"
+        rows = read_csv(index)
+        rows.append(dict(rows[0], review_id=excluded_id, archive_path=archive, image_file=f"{excluded_id}.jpg"))
+        write_csv(index, rows[0], rows)
+        groups = read_csv(args.groups)
+        relative = next(row for row in groups if row["review_id"] == frozen_id)
+        groups.append(dict(relative, review_id=excluded_id, archive_path=archive, group_review_status="unreviewed"))
+        write_csv(args.groups, groups[0], groups)
+        tasks = json.loads(args.detection_export.read_bytes())
+        tasks.append({"data": {"review_id": excluded_id, "source_image": archive}, "annotations": []})
+        args.detection_export.write_text(json.dumps(tasks), encoding="utf-8")
+        log = read_csv(args.detection_review)
+        log.append(dict.fromkeys(DETECTION_FIELDS, "") | {"review_id": excluded_id, "review_status": "unreviewed"})
+        write_csv(args.detection_review, DETECTION_FIELDS, log)
+        with self.assertRaisesRegex(ValueError, "images lack a confirmed group_id"):
+            build(args)
+
+        args.excluded_images = root / "exclusions.csv"
+        approval = {"review_id": excluded_id, "reason": "Illegible date", "reviewer": "reviewer-a",
+                    "reviewed_at": "2026-11-11T06:00:00Z"}
+        write_csv(args.excluded_images, approval, [approval])
+        exclusions = read_exclusions(args.excluded_images)
+        refreshed = root / "new_ocr"
+        summary = refresh(args.detection_export, args.label_studio_dir, args.ocr_review, refreshed, exclusions)
+        self.assertEqual(summary["images"], 3)
+        self.assertEqual(summary["excluded_images"], 1)
+        self.assertEqual(summary["transcriptions_carried_forward"], 3)
+        args.ocr_review = refreshed / "ocr_review.csv"
+
+        trial = root / "train_only.txt"
+        trial.write_text(excluded_id + "\n", encoding="utf-8")
+        args.split_plan = root / "selected.json"
+        plan_command = [sys.executable, "-m", "scripts.plan_group_splits", "--groups", str(args.groups),
+                        "--label-studio-dir", str(args.label_studio_dir), "--excluded-images", str(args.excluded_images)]
+        result = subprocess.run([*plan_command, "--output", str(args.split_plan), "--weights", "7", "2", "1",
+                                 "--train-only-ids", str(trial)], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        plan = json.loads(args.split_plan.read_bytes())
+        self.assertEqual(plan["excluded_images"], exclusions)
+        self.assertEqual(next(row for row in plan["rows"] if row["review_id"] == frozen_id)["split"], "train")
+        self.assertNotIn(excluded_id, {row["review_id"] for row in plan["rows"]})
+
+        write_csv(args.excluded_images, approval, [dict(approval, reason="Changed after planning")])
+        with self.assertRaisesRegex(ValueError, "reviewed exclusion records differ"):
+            build(args)
+        self.assertFalse(args.output.exists())
+        write_csv(args.excluded_images, approval, [approval])
+        self.assertEqual(build(args)["total"], 3)
+        local = json.loads((args.output / "handoff_manifest_local.json").read_bytes())
+        self.assertEqual(local["excluded_images"], exclusions)
+        self.assertFalse(list(args.output.rglob(f"{excluded_id}*")))
+        self.assertTrue((args.label_studio_dir / "images" / f"{excluded_id}.jpg").is_file())
+
+        write_csv(args.excluded_images, approval, [approval, dict(approval, review_id=frozen_id)])
+        planned_output = root / "frozen_mutation.json"
+        result = subprocess.run([*plan_command, "--output", str(planned_output), "--previous-plan", str(previous_plan),
+                                 "--previous-plan-sha256", sha256(previous_bytes)], capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("locked test member missing", result.stderr)
+        self.assertFalse(planned_output.exists())
 
     def test_stage_publication_with_contract_schema_and_trusted_previous_lock(self):
         schemas = Path(os.environ.get("DATELOOP_CONTRACT_SCHEMAS", "contracts/schemas"))

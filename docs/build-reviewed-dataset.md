@@ -12,6 +12,14 @@ python scripts/build_reviewed_dataset.py --dataset-alias dateloop-v0 --groups da
 
 本地 `sample_id` 使用 `review_id`，交付状态为 `reviewed_local_pending_shared_validation`。以下发布准备步骤需要 B、C 确认对象前缀及平台 ID，并继续使用同一份正式审查通过的导出。
 
+## 记录经人工决定排除的照片
+
+若人工确认整张照片的日期无法可靠标注，保留原图、来源索引及 Label Studio 记录，在组内 CSV 填写 `review_id,reason,reviewer,reviewed_at`。时间使用带时区的 ISO 8601 格式。照片中仍有符合范围、可清晰标注的日期时，按 [日期复核说明](v0-date-label-review.md) 逐区域处理。待裁定照片继续留在复核队列。
+
+使用同一份 CSV 给 `refresh_ocr_review.py`、`check_review_readiness.py`、`plan_group_splits.py` 及本构建命令添加 `--excluded-images PATH_TO_REVIEWED_EXCLUSIONS`。发布时生成公开预标注追溯也使用该选项。构建会核对排除记录与已规划版本一致，使用保留样本的平台 ID 表，并在本地划分计划和交付清单留存排除理由及复核人记录。
+
+延续旧版本时继续使用已冻结的划分计划与其独立记录的哈希。若排除记录涉及已锁定测试成员，现有锁定检查会停止。在初始化划分时，即使某张 G2 照片被排除，已知同组的保留照片仍留在 train。
+
 ## 生成发布材料
 
 如使用 Products-Real 的公开预标注，对每次新的 Label Studio 导出重新生成来源对照。脚本核验原 ZIP 哈希、内部标注文件和原始预测记录，保留链接到公开预标注的审核数据，允许后续人工修正实际框和文字。

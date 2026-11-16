@@ -12,6 +12,11 @@ from pathlib import Path
 
 from PIL import Image
 
+if __package__:
+    from .check_review_readiness import read_exclusions, retained_images
+else:
+    from check_review_readiness import read_exclusions, retained_images
+
 FIELDS = (
     "crop_id", "review_id", "source_image", "annotation_index", "crop_path",
     "source_transcription", "confirmed_transcription", "review_status", "note",
@@ -81,14 +86,15 @@ def active_detection(task, review_id):
     return active[0]
 
 
-def refresh(export_path, label_studio_dir, previous_csv, output):
+def refresh(export_path, label_studio_dir, previous_csv, output, exclusions=()):
     if output.exists():
         raise FileExistsError(f"choose a new output directory: {output}")
     images = unique_index(csv_rows(label_studio_dir / "image_index.csv"), lambda row: row["review_id"])
+    retained = retained_images(images, exclusions)
     previous = unique_index(csv_rows(previous_csv), previous_key)
     export_bytes = export_path.read_bytes()
     tasks = json.loads(export_bytes.decode("utf-8-sig"))
-    if not isinstance(tasks, list) or not images:
+    if not isinstance(tasks, list) or not retained:
         raise ValueError("expected a Label Studio task list and nonempty image index")
     rows, seen = [], set()
     with tempfile.TemporaryDirectory(dir=output.parent, prefix=".ocr-review-") as temp:
@@ -105,6 +111,8 @@ def refresh(export_path, label_studio_dir, previous_csv, output):
             filename = source["image_file"]
             if data["source_image"] != source["archive_path"] or filename != f"{review_id}.jpg":
                 raise ValueError(f"image identity mismatch: {review_id}")
+            if review_id in exclusions:
+                continue
             annotation = active_detection(task, review_id)
             rectangles = [r for r in annotation["result"] if r["type"] == "rectanglelabels"]
             regions = unique_index(rectangles, lambda r: r["id"])
@@ -148,7 +156,7 @@ def refresh(export_path, label_studio_dir, previous_csv, output):
                         "reviewer": old.get("reviewer", "") if accepted else "",
                         "reviewed_at": old.get("reviewed_at", "") if accepted else "",
                     })
-        missing = images.keys() - seen
+        missing = retained.keys() - seen
         if missing:
             raise ValueError(f"export missing {len(missing)} images, including {min(missing)}")
         with (stage / "ocr_review.csv").open("w", encoding="utf-8-sig", newline="") as stream:
@@ -158,12 +166,14 @@ def refresh(export_path, label_studio_dir, previous_csv, output):
         counts = Counter(row["review_status"] for row in rows)
         summary = {
             "detection_export_sha256": hashlib.sha256(export_bytes).hexdigest(),
-            "images": len(seen),
+            "images": len(retained),
             "crops": len(rows),
             "transcriptions_carried_forward": counts["accepted"],
             "transcriptions_pending": counts["unreviewed"],
             "detection_review_updated": False,
         }
+        if exclusions:
+            summary["excluded_images"] = len(exclusions)
         (stage / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
         stage.rename(output)
     return summary
@@ -175,9 +185,11 @@ def main():
     parser.add_argument("--label-studio-dir", type=Path, required=True)
     parser.add_argument("--previous-ocr-review", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--excluded-images", type=Path, help="CSV of images explicitly excluded by a reviewer")
     args = parser.parse_args()
     try:
-        summary = refresh(args.detection_export, args.label_studio_dir, args.previous_ocr_review, args.output)
+        summary = refresh(args.detection_export, args.label_studio_dir, args.previous_ocr_review, args.output,
+                          read_exclusions(args.excluded_images))
     except (OSError, ValueError, KeyError, TypeError, csv.Error) as exc:
         parser.exit(1, f"OCR review refresh failed: {exc}\n")
     print(json.dumps(summary, indent=2))

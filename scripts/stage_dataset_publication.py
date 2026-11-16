@@ -131,7 +131,7 @@ def stage_publication(stage, local, tasks, args):
     for field in ("sample_id", "annotation_id"):
         unique_index(ids.values(), lambda row: row[field])
     provenance = source_rows(args.source_provenance, "sha256:" + local["detection_export_sha256"])
-    if provenance.keys() - local_rows.keys():
+    if provenance.keys() - local_rows.keys() - local.get("excluded_images", {}).keys():
         raise ValueError("source provenance contains unknown reviews")
 
     out = stage / "publication"

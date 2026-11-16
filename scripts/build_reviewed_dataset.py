@@ -13,12 +13,12 @@ from pathlib import Path
 from PIL import Image
 
 if __package__:
-    from .check_review_readiness import check_detection_reviews, detection_records, read_csv
+    from .check_review_readiness import check_detection_reviews, detection_records, read_csv, read_exclusions
     from .plan_group_splits import IDENTITY, SCHEMA, SPLITS, locked_hash, reviewed_rows
     from .refresh_ocr_review import crop_bounds, unique_index
     from .stage_dataset_publication import stage_publication
 else:
-    from check_review_readiness import check_detection_reviews, detection_records, read_csv
+    from check_review_readiness import check_detection_reviews, detection_records, read_csv, read_exclusions
     from plan_group_splits import IDENTITY, SCHEMA, SPLITS, locked_hash, reviewed_rows
     from refresh_ocr_review import crop_bounds, unique_index
     from stage_dataset_publication import stage_publication
@@ -41,10 +41,12 @@ def write_json(path, payload):
     return sha256(data)
 
 
-def reviewed_plan(path, reviewed):
+def reviewed_plan(path, reviewed, exclusions=None):
     plan = json.loads(path.read_text(encoding="utf-8"))
     if plan["schema_version"] != SCHEMA:
         raise ValueError("expected the reviewed group split plan")
+    if plan.get("excluded_images", {}) != (exclusions or {}):
+        raise ValueError("reviewed exclusion records differ from the split plan")
     rows = unique_index(plan["rows"], lambda row: row["review_id"])
     if rows.keys() != {row["review_id"] for row in reviewed}:
         raise ValueError("split plan coverage does not match the reviewed registry")
@@ -151,12 +153,15 @@ def build(args):
         if not re.fullmatch(r"[0-9a-f]{64}", expected) or sha256(previous_bytes) != expected:
             raise ValueError("previous locked test list SHA-256 does not match the recorded value")
         previous = json.loads(previous_bytes)
-    reviewed = reviewed_rows(args.groups, args.label_studio_dir)
-    splits, plan = reviewed_plan(args.split_plan, reviewed)
+    exclusions = read_exclusions(getattr(args, "excluded_images", None))
+    reviewed = reviewed_rows(args.groups, args.label_studio_dir, exclusions)
+    splits, plan = reviewed_plan(args.split_plan, reviewed, exclusions)
     groups = {row["review_id"]: row["archive_path"] for row in reviewed}
     ocr = defaultdict(dict)
     for row in read_csv(args.ocr_review, OCR_FIELDS):
         rid, region = row["review_id"], row["annotation_region_id"]
+        if rid in exclusions:
+            continue
         if rid not in splits or not region or region in ocr[rid]:
             raise ValueError(f"unexpected or duplicate OCR row: {rid}/{region}")
         ocr[rid][region] = row
@@ -166,8 +171,8 @@ def build(args):
         export_bytes = args.detection_export.read_bytes()
         snapshot.write_bytes(export_bytes)
         issues = []
-        records = detection_records(snapshot, groups, issues)
-        accepted = check_detection_reviews(args.detection_review, records, groups, issues)
+        records = detection_records(snapshot, groups, issues, exclusions)
+        accepted = check_detection_reviews(args.detection_review, records, groups, issues, exclusions)
         if issues or accepted != len(groups):
             counts = dict(Counter(kind for kind, _ in issues))
             raise ValueError(f"detection review incomplete: {accepted}/{len(groups)} accepted, {counts}")
@@ -178,7 +183,8 @@ def build(args):
                 (stage / "yolo" / kind / split).mkdir(parents=True)
         (stage / "ocr" / "images").mkdir(parents=True)
         (stage / "annotations").mkdir()
-        tasks = json.loads(export_bytes.decode("utf-8-sig"))
+        tasks = [task for task in json.loads(export_bytes.decode("utf-8-sig"))
+                 if task["data"]["review_id"] not in exclusions]
         rows = []
         for task in sorted(tasks, key=lambda task: task["data"]["review_id"]):
             rid = task["data"]["review_id"]
@@ -213,6 +219,8 @@ def build(args):
             },
             "rows": rows,
         }
+        if exclusions:
+            manifest["excluded_images"] = exclusions
         write_json(stage / "handoff_manifest_local.json", manifest)
         if publication_config:
             stage_publication(stage, manifest, tasks, args)
@@ -238,6 +246,7 @@ def main():
                    "ocr-review", "output"):
         parser.add_argument(f"--{option}", type=Path, required=True)
     parser.add_argument("--dataset-alias", required=True)
+    parser.add_argument("--excluded-images", type=Path, help="Same reviewed exclusion CSV as the split plan")
     parser.add_argument("--previous-locked-list", type=Path)
     parser.add_argument("--previous-locked-list-sha256", help="SHA-256 saved when the prior list was frozen")
     for option in ("publication-config", "platform-ids", "contracts-dir", "source-provenance",
