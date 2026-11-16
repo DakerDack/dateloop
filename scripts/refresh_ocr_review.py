@@ -16,6 +16,7 @@ FIELDS = (
     "crop_id", "review_id", "source_image", "annotation_index", "crop_path",
     "source_transcription", "confirmed_transcription", "review_status", "note",
     "annotation_id", "annotation_region_id", "crop_bounds", "crop_sha256",
+    "reviewer", "reviewed_at",
 )
 
 
@@ -73,6 +74,13 @@ def identical_crop(crop, previous_path):
         return previous.size == crop.size and previous.convert("RGB").tobytes() == crop.tobytes()
 
 
+def active_detection(task, review_id):
+    active = [annotation for annotation in task["annotations"] if annotation.get("was_cancelled") is False]
+    if len(active) != 1 or type(active[0]["id"]) is not int or active[0]["id"] <= 0:
+        raise ValueError(f"expected one active detection annotation: {review_id}")
+    return active[0]
+
+
 def refresh(export_path, label_studio_dir, previous_csv, output):
     if output.exists():
         raise FileExistsError(f"choose a new output directory: {output}")
@@ -97,10 +105,7 @@ def refresh(export_path, label_studio_dir, previous_csv, output):
             filename = source["image_file"]
             if data["source_image"] != source["archive_path"] or filename != f"{review_id}.jpg":
                 raise ValueError(f"image identity mismatch: {review_id}")
-            active = [a for a in task["annotations"] if a.get("was_cancelled") is False]
-            if len(active) != 1 or type(active[0]["id"]) is not int or active[0]["id"] <= 0:
-                raise ValueError(f"expected one active detection annotation: {review_id}")
-            annotation = active[0]
+            annotation = active_detection(task, review_id)
             rectangles = [r for r in annotation["result"] if r["type"] == "rectanglelabels"]
             regions = unique_index(rectangles, lambda r: r["id"])
             if not regions:
@@ -140,6 +145,8 @@ def refresh(export_path, label_studio_dir, previous_csv, output):
                         "annotation_region_id": region_id,
                         "crop_bounds": json.dumps(bounds, separators=(",", ":")),
                         "crop_sha256": hashlib.sha256(target.read_bytes()).hexdigest(),
+                        "reviewer": old.get("reviewer", "") if accepted else "",
+                        "reviewed_at": old.get("reviewed_at", "") if accepted else "",
                     })
         missing = images.keys() - seen
         if missing:
