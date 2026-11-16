@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 from PIL import Image
 
@@ -12,6 +13,7 @@ from scripts.build_reviewed_dataset import build, sha256
 from scripts.check_review_readiness import DETECTION_FIELDS, detection_records
 from scripts.plan_group_splits import make_plan, reviewed_rows
 from scripts.refresh_ocr_review import refresh
+from scripts.verify_published_dataset import verify_inventory
 
 
 def write_csv(path, fields, rows):
@@ -193,6 +195,49 @@ class BuildReviewedDatasetTest(unittest.TestCase):
         self.assertEqual(lock["rows"], [{key: locked_row[key] for key in (
             "sample_id", "group_id", "image_sha256", "annotation_sha256",
         )}])
+
+        inventory_path = out / "upload_inventory.json"
+        inventory = json.loads(inventory_path.read_bytes())
+        local_rows = json.loads((args.output / "handoff_manifest_local.json").read_bytes())["rows"]
+        expected_paths = {"manifest.json", "yolo/data.yaml", "ocr/train.txt", "ocr/val.txt",
+                          "ocr/locked_test.txt", "ocr/test.txt"}
+        for local_row in local_rows:
+            expected_paths.update((local_row["image_path"], local_row["yolo_label_path"]))
+            expected_paths.update(crop["path"] for crop in local_row["ocr_paths"])
+        expected_paths.update(f"annotations/{row['annotation_id']}.json" for row in manifest["rows"])
+        self.assertEqual(inventory["objects"].keys(), expected_paths)
+        uploaded = {}
+        for name in expected_paths:
+            root_dir = args.output if name.startswith(("yolo/", "ocr/")) else out
+            uploaded[f"{dataset_id}/{name}"] = (root_dir / name).read_bytes()
+        responses = []
+
+        def get_object(bucket, name):
+            self.assertEqual(bucket, "test-fixtures")
+            data = uploaded[name]
+            response = Mock()
+            response.stream.return_value = iter((data[:10], data[10:]))
+            responses.append(response)
+            return response
+
+        client = SimpleNamespace(get_object=get_object)
+        report = verify_inventory(client, inventory_path)
+        self.assertEqual(report["status"], "pass")
+        self.assertEqual(report["objects_verified"], len(expected_paths))
+        self.assertEqual(report["manifest_sha256"], draft["manifest_sha256"])
+        for response in responses:
+            response.close.assert_called_once_with()
+            response.release_conn.assert_called_once_with()
+
+        uploaded[f"{dataset_id}/ocr/train.txt"] += b"changed"
+        del uploaded[f"{dataset_id}/yolo/data.yaml"]
+        report = verify_inventory(client, inventory_path)
+        self.assertEqual(report["status"], "failed")
+        self.assertEqual(report["objects_verified"], len(expected_paths) - 2)
+        self.assertEqual(report["errors"], [
+            {"path": "ocr/train.txt", "reason": "sha256_mismatch"},
+            {"path": "yolo/data.yaml", "reason": "read_failed (KeyError)"},
+        ])
 
         args.previous_formal_locked_list = out / "locked_test_list.json"
         config.update(dataset_id=f"ds_{namespace}1", parent_dataset_id=dataset_id,

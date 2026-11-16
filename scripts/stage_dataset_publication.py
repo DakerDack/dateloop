@@ -9,9 +9,11 @@ from pathlib import PurePosixPath
 if __package__:
     from .check_review_readiness import read_csv
     from .refresh_ocr_review import unique_index
+    from .verify_published_dataset import write_inventory
 else:
     from check_review_readiness import read_csv
     from refresh_ocr_review import unique_index
+    from verify_published_dataset import write_inventory
 
 
 LOCK_FIELDS = ("sample_id", "group_id", "image_sha256", "annotation_sha256")
@@ -171,3 +173,4 @@ def stage_publication(stage, local, tasks, args):
     (out / "locked_test_list.json.sha256").write_text(digest(lock_bytes).removeprefix("sha256:") + "  locked_test_list.json\n",
                                                        encoding="ascii", newline="\n")
     (out / "dataset_version_draft.json").write_bytes(canonical_json(dataset_version))
+    write_inventory(stage, dataset_version)

@@ -32,8 +32,16 @@ python scripts/prepare_source_preannotation_provenance.py --archive Products-Rea
 
 ## 对象验证与交接
 
-将包中的 `yolo/`、`ocr/`、`publication/manifest.json` 和 `publication/annotations/` 上传到同一组内前缀，保留路径 `yolo/`、`ocr/`、`manifest.json` 和 `annotations/`。将锁定测试清单及校验值一并存档。C 使用 [PR #6](https://github.com/DakerDack/dateloop/pull/6) 的校验工具，在能访问实际对象的环境执行以下命令。B 在同一交付上验证 YOLO 和 PaddleOCR 的实际训练入口与读取权限。保存三项验证记录后，由 C 按发布流程冻结。
+将包中的 `yolo/`、`ocr/`、`publication/manifest.json` 和 `publication/annotations/` 上传到同一组内前缀，保留路径 `yolo/`、`ocr/`、`manifest.json` 和 `annotations/`。将锁定测试清单及校验值一并存档。构建生成的 `publication/upload_inventory.json` 列出这一批文件的路径及完整字节的 SHA-256，随交接材料交给 B、C。C 使用 [PR #6](https://github.com/DakerDack/dateloop/pull/6) 的校验工具在能访问实际对象的环境检查 manifest、锁定名单和对象存在性。
 
 ```text
 python scripts/validate_manifest.py PATH_TO_OUTPUT/publication/manifest.json --locked-test-list PATH_TO_OUTPUT/publication/locked_test_list.json --locked-test-strict --check-objects
 ```
+
+用同一组内 MinIO 连接设置运行下列命令，实际读取上传的 `manifest.json`、平台标注、YOLO 图片与标签，以及 OCR 裁剪与文本列表。命令使用 `minio` Python 包以及与 `validate_manifest.py` 相同的 `MINIO_*` 环境变量。报告记录已核验对象数和清单、manifest 的 SHA-256。对象不可读或字节哈希不符时返回非零。标注文件在这里对比完整文件字节，manifest 中的 `annotation_sha256` 仍按标注核心字段计算。
+
+```text
+python scripts/verify_published_dataset.py PATH_TO_OUTPUT/publication/upload_inventory.json --report PATH_TO_NEW_READBACK_REPORT.json
+```
+
+B 在同一交付上验证 YOLO 和 PaddleOCR 的实际训练入口。保存 strict 校验、实际对象读取和训练入口验证记录后，由 C 按发布流程冻结。
