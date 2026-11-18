@@ -76,6 +76,7 @@ python scripts/validate_manifest.py path/to/manifest.json --check-objects   # �
 - 数据契约：`docs/contracts/data_contract_v1.md`
 - 闭环架构：`docs/architecture/closed_loop.md`
 - 演示手册：`docs/demo/runbook.md`
+- 组内数据共享与 ID 约定：`docs/data-sharing.md`
 - 迭代记录：`DateLoop_迭代记录.md`（仓库外）与 `docs/evidence/`
 
 ## 安全
