@@ -63,6 +63,14 @@ sha256sum dateloop_batch64_loader_smoke.zip
   - `s3://dateloop-data/datasets/ds_01J.../yolo/...`
   - `s3://dateloop-data/datasets/ds_01J.../ocr/...`
 - A 的 `s3_prefix` 填 `s3://dateloop-data/datasets/<dataset_id>`；`verify_published_dataset.py` 要求 manifest URI 的末段等于 `dataset_id`。
+- 上传前可在本地校验 manifest 与标注核心字段哈希（不需要 MinIO）：
+
+```bash
+python scripts/validate_manifest.py PATH_TO/publication/manifest.json \
+  --annotations-dir PATH_TO/publication/annotations \
+  --locked-test-list PATH_TO/publication/locked_test_list.json --locked-test-strict
+```
+
 - 共享 MinIO 的 endpoint 与凭据尚未部署，**不写进 GitHub**；就绪后通过私密渠道交付给 A/B。在 endpoint 就绪前，A 只能本地构建，C 不能跑 `--check-objects`。
 
 ## 4. label_config_version

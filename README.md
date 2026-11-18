@@ -69,6 +69,7 @@ python scripts/e2e_smoke.py
 python scripts/validate_manifest.py path/to/manifest.json
 python scripts/validate_manifest.py path/to/candidate_pool.json --kind candidate_pool
 python scripts/validate_manifest.py path/to/manifest.json --check-objects   # 需要 MINIO_* 环境变量
+python scripts/validate_manifest.py path/to/manifest.json --annotations-dir path/to/annotations  # 核心字段哈希
 ```
 
 ## 文档
