@@ -71,7 +71,12 @@ python scripts/validate_manifest.py PATH_TO/publication/manifest.json \
   --locked-test-list PATH_TO/publication/locked_test_list.json --locked-test-strict
 ```
 
-- 共享 MinIO 的 endpoint 与凭据尚未部署，**不写进 GitHub**；就绪后通过私密渠道交付给 A/B。在 endpoint 就绪前，A 只能本地构建，C 不能跑 `--check-objects`。
+- **共享 MinIO 已部署在 ECS**（端口 `9000/TCP`，bucket `dateloop-data`），服务端已创建两个最小权限账号：
+  - `dateloop-a`：`readwrite`，供 A 上传；
+  - `dateloop-b`：`readonly`，供 B 下载/校验。
+- 服务端权限已验证：A 可上传/下载/删除测试对象，B 可下载但上传被拒。
+- **endpoint、access key、secret key 只通过私密渠道发送**（C 本地凭据文件分别给 A、B），不写进 GitHub/Issue/PR。
+- 当前为 **HTTP（无 TLS）** 的临时方案，仅用于课程项目；不要复用这些凭据。安全组放行 `9000/TCP` 后由 C 从公网复验；项目结束后撤销账号并清理 bucket。
 
 ## 4. label_config_version
 
@@ -95,3 +100,11 @@ git ls-remote --tags origin | grep data-batch64-smoke-20261118 || echo "tag remo
 ```
 
 3. 再执行一次第 5 节敏感信息检查（`.env`、token、权重、原始数据、release asset）。
+
+## 6. 项目结束后的 MinIO 清理
+
+1. 撤销 `dateloop-a`、`dateloop-b`（`mc admin user disable/remove`）；
+2. 删除 `dateloop-data` bucket 中的数据集对象；
+3. 停止并删除 `dateloop-minio` 容器与 `/opt/dateloop-minio`（确认无保留价值后再执行）；
+4. 关闭安全组 `9000/TCP`；
+5. 删除 C 本地的 A/B 凭据文件。
