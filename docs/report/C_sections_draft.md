@@ -79,6 +79,7 @@ model_versions.config_hash + git_commit + weights_sha256 -> 重放评估
 - **manifest 拆分**：已标注 train/val/locked_test 一个 manifest（强制 `group_id`/`image_uri`/`annotation_uri`），候选池单独 manifest，物理上防止候选池污染训练/准入；
 - **契约机器化**：`scripts/generate_contracts.py` 从单一来源生成 14 个 JSON Schema、14 个示例和 OpenAPI draft；101 个测试（62 契约 + 31 API + 8 适配器单测）覆盖枚举、坐标、必填、组件、正确反馈、准入策略、旧 payload 迁移、manifest 泄漏与 ref。
 - **旧数据可迁移**：Alembic `0002` 数据迁移为 v0.3 之前持久化的 model payload 补 `pad_stage`（detector→`pixel_domain`、recognizer→`normalized_tensor`），避免升级后 `/predict` 因旧对象校验失败而 500；迁移在本地 Compose 实测可重复执行且可 downgrade/upgrade 往返。
+- **平台 ID 与标注哈希交接**：`review_id` 仅作追溯，正式 `sample_id`/`annotation_id` 由 A 首次发布时一次性生成并冻结 mapping，C 校验格式、唯一性与跨版本稳定；`validate_manifest.py --annotations-dir` 按 `sample_id + boxes + ocr + label_config_version` 重算 `annotation_sha256`，可在上传前离线发现缺失或篡改。
 
 数据契约的详细字段见 `docs/contracts/data_contract_v1.md`，实现与测试见 `contracts/` 与 `tests/contract/`。
 
