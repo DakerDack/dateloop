@@ -1,0 +1,21 @@
+{
+  "checked_on": "2026-11-19",
+  "scope": "DateLoop A组任务、GitHub开放PR与下游阻塞",
+  "overall_status": "in_progress",
+  "source_predictions_are_not_human_truth": true,
+  "requirements": [
+    {"id":"A1_source_real_images","status":"pass","evidence":["data/manifests/source_archive_audit.json","data/manifests/data_audit.json"],"note":"1767张原始图片及归档完整性已有审计。"},
+    {"id":"A2_yolo_trainable_format","status":"provisional_pass","evidence":["data/review/dateloop_v0_auto_candidate/local_handoff_validation.json","data/review/review_queue_validation_20261117.json"],"note":"路径、标签和框格式通过；检测框人工验收仍为0/1767。"},
+    {"id":"A3_ocr_trainable_format","status":"provisional_pass","evidence":["data/review/dateloop_v0_auto_candidate/local_handoff_validation.json","data/review/ocr_from_ls_20261111/ocr_review.csv","data/review/loader_smoke_preflight_20261119.json"],"note":"1977条裁剪可追溯；人工确认文字仍为75/1977。"},
+    {"id":"A4_split_and_leakage","status":"blocked","evidence":["data/review/a_downstream_blocker_audit_20261119.json","data/review/dateloop_v0_auto_candidate/locked_test_list_provisional.json"],"note":"group_id和train/val/locked_test仍是临时候选，尚未人工确认和正式冻结。"},
+    {"id":"A5_manifest_and_traceability","status":"local_pass_formal_missing","evidence":["data/review/dateloop_v0_auto_candidate/local_handoff_validation.json","data/review/loader_smoke_preflight_20261119.json","docs/evidence/b_side_smoke_receipt_20261119.json (PR #16)"],"note":"本地路径/哈希及64图联调可追溯；正式对象URI、冻结manifest和strict对象GET/SHA仍缺。"},
+    {"id":"A6_candidate_pool","status":"missing_external_input","evidence":["data/review/a_downstream_blocker_audit_20261119.json","data/review/dateloop_v0_auto_candidate/pool/pool.jsonl"],"note":"没有授权的额外真实未标注图片，候选池保持为空。"},
+    {"id":"A7_label_studio_submission","status":"submitted_unreviewed","evidence":["data/review/label_studio_truth_audit_20261119.json","data/review/detection_review.csv","data/review/ocr_from_ls_20261111/ocr_review.csv"],"note":"主项目1767条completion均带source-unreviewed prediction，human_annotation_rows=0。"},
+    {"id":"A8_pr_review_progress","status":"remote_verified","evidence":["https://github.com/DakerDack/dateloop/pull/6","https://github.com/DakerDack/dateloop/pull/16","https://github.com/DakerDack/dateloop/pull/18","https://github.com/DakerDack/dateloop/issues/5"],"note":"#6、#16、#18远端状态已复核；#6与#16 CI通过，#18 smoke CI通过，B真实64图和HTTPS只读smoke已回报。"},
+    {"id":"A9_training_preflight","status":"provisional_pass","evidence":["data/review/dateloop_v0_auto_candidate/training_preflight.json","data/review/loader_smoke_preflight_20261119.json"],"note":"格式和加载预检通过，不等于正式模型训练、指标或阈值验收。"},
+    {"id":"A10_b_smoke_handoff","status":"pass_smoke_only","evidence":["data/review/loader_smoke_preflight_20261119.json","docs/evidence/b_side_smoke_receipt_20261119.json (PR #16)","https://github.com/DakerDack/dateloop/pull/6#issuecomment-7006506855"],"note":"B已独立复算64图ZIP SHA、loader预检和HTTPS MinIO只读GET/SHA；仅关闭联调smoke阻塞，不代表formal_v0_ready。"}
+  ],
+  "latest_blocker_report":"data/review/a_downstream_blocker_audit_20261119.json",
+  "latest_truth_audit":"data/review/label_studio_truth_audit_20261119.json",
+  "next_required_external_action":"A人工完成检测框/OCR/group_id/split/locked_test复核并冻结；C对正式冻结manifest执行strict对象GET/SHA；B在正式数据冻结后训练并提交真实权重与验证指标。"
+}
