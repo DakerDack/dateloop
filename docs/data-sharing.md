@@ -71,12 +71,17 @@ python scripts/validate_manifest.py PATH_TO/publication/manifest.json \
   --locked-test-list PATH_TO/publication/locked_test_list.json --locked-test-strict
 ```
 
-- **共享 MinIO 已部署在 ECS**（端口 `9000/TCP`，bucket `dateloop-data`），服务端已创建两个最小权限账号：
+- **共享 MinIO 已部署在 ECS，公网只提供 HTTPS（443）**：
+  - Nginx 终止 TLS（Let's Encrypt 可信证书，域名由 `sslip.io` 解析到服务器），反向代理到 `127.0.0.1:9000`；
+  - MinIO 仅绑定 `127.0.0.1:9000`，公网 9000 不再可达；证书由 certbot 自动续期；
+  - bucket：`dateloop-data`；
   - `dateloop-a`：`readwrite`，供 A 上传；
   - `dateloop-b`：`readonly`，供 B 下载/校验。
-- 服务端权限已验证：A 可上传/下载/删除测试对象，B 可下载但上传被拒。
+- 公网 HTTPS 实测：健康检查 200；A 上传/读取成功；B 读取成功，写入与删除均返回 `AccessDenied`。
+- B 的只读测试对象：`s3://dateloop-data/_smoke/readonly-check.txt`，内容 SHA-256 为 `f915fdf3b2cbe59f976fc8a11e6230fb1975760f4632ea5199af32ebec397f9b`。
+- 客户端配置：`MINIO_SECURE=true`（或 Python `Minio(..., secure=True)`）；endpoint 不带端口。
 - **endpoint、access key、secret key 只通过私密渠道发送**（C 本地凭据文件分别给 A、B），不写进 GitHub/Issue/PR。
-- 当前为 **HTTP（无 TLS）** 的临时方案，仅用于课程项目；不要复用这些凭据。C 已从公网复验：健康检查 200，A 上传/读取/删除成功，B 读取成功、写入返回 `AccessDenied`。项目结束后撤销账号并清理 bucket。
+- 项目结束后撤销账号、删除 bucket 与证书/容器，并关闭 443（见第 6 节）。
 
 ## 4. label_config_version
 
@@ -105,6 +110,6 @@ git ls-remote --tags origin | grep data-batch64-smoke-20261118 || echo "tag remo
 
 1. 撤销 `dateloop-a`、`dateloop-b`（`mc admin user disable/remove`）；
 2. 删除 `dateloop-data` bucket 中的数据集对象；
-3. 停止并删除 `dateloop-minio` 容器与 `/opt/dateloop-minio`（确认无保留价值后再执行）；
-4. 关闭安全组 `9000/TCP`；
+3. 停止并删除 `dateloop-minio` 容器、`/opt/dateloop-minio`、Nginx 站点与 Let's Encrypt 证书；
+4. 关闭云防火墙的 `9000/TCP`（如仍保留）与 `443/TCP`；
 5. 删除 C 本地的 A/B 凭据文件。
