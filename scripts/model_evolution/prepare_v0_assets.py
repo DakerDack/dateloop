@@ -66,7 +66,11 @@ def inventory_config(config):
 
 
 def env_versions(interpreter, deps):
-    interpreter = required_file(interpreter)
+    # Preserve the virtualenv path: resolving a bin/python symlink escapes the
+    # venv and reports global package versions rather than installed venv ones.
+    interpreter = Path(interpreter).expanduser().absolute()
+    if not interpreter.is_file():
+        raise FileNotFoundError(interpreter)
     source = ("import importlib.metadata, json; "
               "names=" + repr(list(deps)) + "; "
               "result={}; "
