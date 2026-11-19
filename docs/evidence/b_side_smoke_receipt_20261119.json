@@ -1,0 +1,36 @@
+{
+  "schema_version": "b-side-smoke-receipt.v1",
+  "recorded_at": "2026-11-19T12:17:29+08:00",
+  "source_pr": "https://github.com/DakerDack/dateloop/pull/6#issuecomment-7006506855",
+  "issue": "https://github.com/DakerDack/dateloop/issues/5#issuecomment-7008855688",
+  "asset_url": "https://github.com/DakerDack/dateloop/releases/download/data-batch64-smoke-20261118/dateloop_batch64_loader_smoke.zip",
+  "asset_sha256": "5738c8e0e2e472365bc6755f4a918ae04223c08aad437be024367b44e2fb8cbd",
+  "asset_bytes": 19225523,
+  "b_loader_check": {
+    "status": "passed",
+    "issues": [],
+    "train_images": 52,
+    "train_yolo_boxes": 63,
+    "train_ocr_crops": 63,
+    "val_images": 12,
+    "val_yolo_boxes": 12,
+    "val_ocr_crops": 12,
+    "independent_sha256_check": true,
+    "environment": "Cloud Studio /workspace/dateloop-b-smoke"
+  },
+  "b_minio_smoke": {
+    "status": "passed",
+    "tls_required": true,
+    "operation": "GET only",
+    "object": "s3://dateloop-data/_smoke/readonly-check.txt",
+    "bytes": 33,
+    "sha256": "f915fdf3b2cbe59f976fc8a11e6230fb1975760f4632ea5199af32ebec397f9b"
+  },
+  "formal_v0_ready": false,
+  "dataset_frozen": false,
+  "limits": [
+    "A human detection/OCR/group/split/locked_test review is incomplete",
+    "formal manifest must run strict object GET/SHA on frozen data",
+    "source predictions are not human truth"
+  ]
+}
