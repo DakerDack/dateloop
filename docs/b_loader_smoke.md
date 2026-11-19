@@ -74,3 +74,52 @@ freeze the experiment protocol, and run:
 The official check must report READY before training. Locked_test is
 reserved for a separately authorized final evaluation; do not train or
 tune on it.
+
+
+## B-only HTTPS test-object acceptance (new)
+
+C's PR #6 provides a read-only test object at
+\`s3://dateloop-data/_smoke/readonly-check.txt\`, with expected SHA-256:
+
+    f915fdf3b2cbe59f976fc8a11e6230fb1975760f4632ea5199af32ebec397f9b
+
+C privately delivered B a text file containing the new HTTPS Endpoint,
+Access key and Secret key. **Never commit, paste or screenshot its contents.**
+The public repo intentionally does not record the actual hostname or secret.
+
+From PowerShell in the repo root, run the following on **B's computer**.
+Change the path to the location of C's private credentials file. These
+commands do not echo credentials and never modify MinIO objects:
+
+    python -m pip install minio
+    $cfg = @{}
+    Get-Content "D:\DateLoopPrivate\dateloop_minio_for_B.txt" | ForEach-Object {
+        if ($_ -match '^([^:]+):\s*(.*)$') { $cfg[$Matches[1]] = $Matches[2] }
+    }
+    $env:MINIO_ENDPOINT = $cfg["Endpoint"]
+    $env:MINIO_ACCESS_KEY = $cfg["Access key"]
+    $env:MINIO_SECRET_KEY = $cfg["Secret key"]
+    $env:MINIO_SECURE = "true"
+    python scripts/model_evolution/check_minio_readonly.py --json-out "D:\DateLoopPrivate\minio_https_readonly_report.json"
+    Remove-Item Env:\MINIO_ENDPOINT,Env:\MINIO_ACCESS_KEY,Env:\MINIO_SECRET_KEY,Env:\MINIO_SECURE
+
+The checker uses secure=True and the default validating TLS client. It
+performs **only a GET** of C's fixed test object and computes a streaming
+SHA-256. It does not PUT or DELETE and does not print the endpoint or
+credentials. Do not disable TLS verification. If a check fails, do not
+say B accepted it. A valid report has status=passed and matching
+actual_sha256/expected_sha256, but always formal_v0_ready=false and
+dataset_frozen=false. Store the report privately. Only share non-secret
+status, byte count and SHA-256 in PR #6.
+
+**The GitHub CI synthetic checks are not live MinIO acceptance**: only a
+successful B-side actual HTTPS GET plus hash match proves the read check.
+C has separately reported the account's PUT/DELETE denial; B's read-only
+checker does not attempt mutation against the production bucket.
+
+When A's 64-image asset is truly uploaded and accessible, perform the
+separate loader check described above. Formal V0 requires reviewed/frozen
+data, strict locked-test evidence, real object verification and training
+preflight READY. Weight artifacts and admission thresholds come **after**
+formal val experiments; C only then integrates the native adapter and
+tests real deployment switch and rollback.
