@@ -56,3 +56,20 @@ def test_environment_records_dependency_versions():
     versions = env_versions(Path(sys.executable), ("pytest", "package-that-does-not-exist-xyz"))
     assert versions["pytest"]
     assert versions["package-that-does-not-exist-xyz"] is None
+
+def test_env_versions_preserves_venv_symlink(tmp_path, monkeypatch):
+    import types
+    from scripts.model_evolution import prepare_v0_assets as asset
+    bin_dir = tmp_path / "myvenv" / "bin"
+    bin_dir.mkdir(parents=True)
+    python_link = bin_dir / "python"
+    python_link.symlink_to(Path(sys.executable))
+    seen = []
+
+    def fake_run(command, **kwargs):
+        seen.append(command[0])
+        return types.SimpleNamespace(stdout='{"pytest":"9.2.0"}')
+
+    monkeypatch.setattr(asset.subprocess, "run", fake_run)
+    assert asset.env_versions(python_link, ("pytest",))["pytest"] == "9.2.0"
+    assert seen == [str(python_link)]
