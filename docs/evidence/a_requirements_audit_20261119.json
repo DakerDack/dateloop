@@ -101,10 +101,18 @@
         "https://github.com/DakerDack/dateloop/pull/6#issuecomment-7006506855"
       ],
       "note": "B已独立复算64图ZIP SHA、loader预检和HTTPS MinIO只读GET/SHA；仅关闭联调smoke阻塞，不代表formal_v0_ready。"
+    },
+    {
+      "id": "A11_b_real_preprocess_diagnostic",
+      "status": "diagnostic_only",
+      "evidence": [
+        "https://github.com/DakerDack/dateloop/pull/18#issuecomment-7009227094",
+        "https://github.com/DakerDack/dateloop/issues/5#issuecomment-7009352111"
+      ],
+      "note": "B对75条暂定OCR裁剪完成三种输入对照；存在退化且验证集无改善，未采用为V0默认预处理，正式训练仍PREFLIGHT: PENDING。"
     }
   ],
   "latest_blocker_report": "data/review/a_downstream_blocker_audit_20261119.json",
   "latest_truth_audit": "data/review/label_studio_truth_audit_20261119.json",
   "next_required_external_action": "A人工完成检测框/OCR/group_id/split/locked_test复核并冻结；C对正式冻结manifest执行strict对象GET/SHA；B在正式数据冻结后训练并提交真实权重与验证指标。"
 }
-
