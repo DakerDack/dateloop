@@ -49,7 +49,9 @@ def git_output(repo, *args):
 
 
 def inventory_config(config):
-    dataset = config.get("dataset") or {}
+    dataset = config.get("dataset", {})
+    if dataset is None:
+        dataset = {}
     if not isinstance(dataset, dict):
         raise ValueError("dataset config must be a mapping")
     missing = []
