@@ -1,125 +1,123 @@
-# B-side loader smoke (before formal V0)
+# B-side Cloud Studio preparation and HTTPS handoff checks
 
-This is a read-only preparation check for the 64-image provisional A-side
-handoff. Passing it is NOT evidence of dataset freezing, model training,
-OCR accuracy, detection mAP or readiness for V1.
+**Execution environment: Tencent Cloud Studio (Linux), not Windows PowerShell.**
+The DateLoop repository should be at /workspace/dateloop. This guidance
+supersedes the Windows examples accidentally supplied earlier. Do not
+move training or data checks to the user's Windows PC.
 
-## Input and known hash
+## Prepare B code in Cloud Studio
 
-A prepared a private package called dateloop_batch64_loader_smoke.zip.
-The expected SHA-256 from Issue #5 is:
+From the existing repo, first check for local modifications:
+
+    cd /workspace/dateloop
+    git status --short
+    git fetch origin
+    git switch feat/b-loader-smoke-preflight
+
+If the local branch is absent, use git switch --track
+origin/feat/b-loader-smoke-preflight. If you have uncommitted changes,
+use a separate worktree instead of overwriting them.
+
+Use an isolated light preflight environment; this does NOT replace the
+existing GPU/PaddleOCR training environment:
+
+    mkdir -p /workspace/.venvs
+    python3 -m venv /workspace/.venvs/dateloop-smoke
+    source /workspace/.venvs/dateloop-smoke/bin/activate
+    python -m pip install pytest PyYAML Pillow minio
+    python -m pytest tests/test_check_handoff.py tests/test_check_minio_readonly.py -q
+
+These tests contain synthetic images only. They do not read MinIO or
+validate A's private dataset.
+
+## C's HTTPS MinIO test object
+
+C provided a read-only test object:
+
+    s3://dateloop-data/_smoke/readonly-check.txt
+
+Expected SHA-256:
+
+    f915fdf3b2cbe59f976fc8a11e6230fb1975760f4632ea5199af32ebec397f9b
+
+C provided B a private text file with Endpoint, Access key and Secret key.
+Upload ONLY the newest HTTPS config to a private Cloud Studio location:
+~/.config/dateloop/dateloop_minio_for_B(1).txt (outside the repo).
+Never paste credentials into Git, CI, terminal logs, Issues, PRs or screenshots.
+Use chmod 700 on the directory and chmod 600 on the text file.
+
+From Cloud Studio inside /workspace/dateloop, execute this Python heredoc.
+It reads the private file and passes the credentials to a subprocess
+without displaying them or storing them in Git:
+
+    python - <<'PY'
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    private = Path.home() / ".config/dateloop/dateloop_minio_for_B(1).txt"
+    settings = {}
+    for line in private.read_text(encoding="utf-8-sig").splitlines():
+        if ":" in line:
+            key, value = line.split(":", 1)
+            settings[key.strip()] = value.strip()
+    required = ("Endpoint", "Access key", "Secret key")
+    if any(not settings.get(key) for key in required):
+        raise SystemExit("Private HTTPS config missing required fields")
+    env = os.environ.copy()
+    env.update({
+        "MINIO_ENDPOINT": settings["Endpoint"],
+        "MINIO_ACCESS_KEY": settings["Access key"],
+        "MINIO_SECRET_KEY": settings["Secret key"],
+        "MINIO_SECURE": "true",
+    })
+    report = str(Path.home() / ".config/dateloop/minio_https_report.json")
+    sys.exit(subprocess.call([
+        sys.executable, "scripts/model_evolution/check_minio_readonly.py",
+        "--json-out", report,
+    ], env=env))
+    PY
+
+Only status=passed AND matching SHA-256 prove B's live HTTPS GET.
+The script verifies TLS and uses GET only; it does not PUT or DELETE.
+It always reports formal_v0_ready=false and dataset_frozen=false.
+C-side server tests or GitHub CI do NOT count as B-side live acceptance.
+Report only nonsecret status, byte count and hash in PR #6.
+
+## A's private 64-image ZIP: loader smoke, NOT V0
+
+Wait until A uploads dateloop_batch64_loader_smoke.zip via the approved
+private handoff. Expected ZIP SHA-256:
 
     5738c8e0e2e472365bc6755f4a918ae04223c08aad437be024367b44e2fb8cbd
 
-The layout is aligned with A's build_reviewed_dataset.py:
-- yolo/data.yaml, yolo/images/train and val, yolo/labels/train and val
-- ocr/images, ocr/train.txt, ocr/val.txt
-- optional handoff traceability metadata
+Download to /workspace/private_dateloop OUTSIDE the repo, then run:
 
-Only download from an authorized private handoff. Never commit raw images,
-passwords, ZIPs or trained weights to Git.
+    mkdir -p /workspace/private_dateloop
+    python scripts/model_evolution/check_handoff.py \
+      --zip /workspace/private_dateloop/dateloop_batch64_loader_smoke.zip \
+      --expected-sha256 5738c8e0e2e472365bc6755f4a918ae04223c08aad437be024367b44e2fb8cbd \
+      --json-out /workspace/private_dateloop/loader_smoke_report.json
 
-## Windows PowerShell
+This validates only train/val YOLO image/label pairs, class 0 date_region,
+normalized xywh boxes, OCR crops and text, integrity and obvious duplicate
+bytes. It never inspects locked_test or runs training. Capture report
+screenshots of nonsecret command/status/counts and one authorized
+image/box/crop/text pairing. Do not claim synthetic smoke results are metrics.
 
-Use the existing B Python environment in the repository root:
+## Formal V0 remains a separate gate
 
-    python -m pip install PyYAML Pillow pytest
-    python -m pytest tests/test_check_handoff.py -q
-
-After A actually uploads the ZIP and B downloads it:
-
-    python scripts/model_evolution/check_handoff.py --zip "D:\DateLoopPrivate\dateloop_batch64_loader_smoke.zip" --expected-sha256 5738c8e0e2e472365bc6755f4a918ae04223c08aad437be024367b44e2fb8cbd --json-out "D:\DateLoopPrivate\loader_smoke_report.json"
-
-For an already extracted trusted package:
-
-    python scripts/model_evolution/check_handoff.py --root "D:\DateLoopPrivate\extracted_dataset" --json-out "D:\DateLoopPrivate\loader_smoke_extracted_report.json"
-
-A successful report must say status=passed and include nonzero train/val
-image, YOLO box, and OCR crop counts. It always reports formal_v0_ready=false
-and dataset_frozen=false.
-
-The script checks the expected ZIP digest before extraction, rejects
-unsafe archive entries, validates YOLO date_region labels and normalized
-coordinates, opens images and OCR crops to check readability, and detects
-obvious train/val duplication. It deliberately never reads locked_test or
-runs model training. Every JSON report uses exclusive file creation: use
-a fresh report filename instead of overwriting historical evidence.
-
-## Evidence screenshots
-
-After the real files arrive and tests run, save:
-1. Terminal showing the exact command, check status and counts.
-2. The resulting JSON report and file digest (no credentials on screen).
-3. One authorized original image, matching YOLO label, OCR crop and text,
-   making the sample linkage visible.
-
-Synthetic unit tests and provisional samples must not appear in the report
-as formal training results or measured metrics.
-
-## Formal V0 remains gated
-
-Wait for A to release a reviewed, frozen, B-readable dataset with stable
-dataset_id, manifest, group-safe train/val/locked_test, locked-test hashes,
-reviewed detection and OCR truth, and published object verification by C/A.
-Run formal strict manifest and actual object verification as described in
-PR #6 and PR #14. Then apply this loader smoke to train/val.
-
-Only once formal checks pass, fill the existing configs/experiments
-YOLO and OCR draft files with verified dataset paths and pretrained weights,
-freeze the experiment protocol, and run:
+Only after A/C deliver a reviewed and frozen, B-readable dataset with
+dataset_id, manifest, group-safe train/val/locked_test split, locked-test
+content hashes, real YOLO and OCR truth and verified object reads should
+B freeze the experiment configs and start real training. On Cloud Studio:
 
     python scripts/model_evolution/run_yolo.py --config configs/experiments/yolo_v0_draft.yaml --check
     python scripts/model_evolution/run_ocr.py --config configs/experiments/ocr_v0_draft.yaml --check
 
-The official check must report READY before training. Locked_test is
-reserved for a separately authorized final evaluation; do not train or
-tune on it.
-
-
-## B-only HTTPS test-object acceptance (new)
-
-C's PR #6 provides a read-only test object at
-\`s3://dateloop-data/_smoke/readonly-check.txt\`, with expected SHA-256:
-
-    f915fdf3b2cbe59f976fc8a11e6230fb1975760f4632ea5199af32ebec397f9b
-
-C privately delivered B a text file containing the new HTTPS Endpoint,
-Access key and Secret key. **Never commit, paste or screenshot its contents.**
-The public repo intentionally does not record the actual hostname or secret.
-
-From PowerShell in the repo root, run the following on **B's computer**.
-Change the path to the location of C's private credentials file. These
-commands do not echo credentials and never modify MinIO objects:
-
-    python -m pip install minio
-    $cfg = @{}
-    Get-Content "D:\DateLoopPrivate\dateloop_minio_for_B.txt" | ForEach-Object {
-        if ($_ -match '^([^:]+):\s*(.*)$') { $cfg[$Matches[1]] = $Matches[2] }
-    }
-    $env:MINIO_ENDPOINT = $cfg["Endpoint"]
-    $env:MINIO_ACCESS_KEY = $cfg["Access key"]
-    $env:MINIO_SECRET_KEY = $cfg["Secret key"]
-    $env:MINIO_SECURE = "true"
-    python scripts/model_evolution/check_minio_readonly.py --json-out "D:\DateLoopPrivate\minio_https_readonly_report.json"
-    Remove-Item Env:\MINIO_ENDPOINT,Env:\MINIO_ACCESS_KEY,Env:\MINIO_SECRET_KEY,Env:\MINIO_SECURE
-
-The checker uses secure=True and the default validating TLS client. It
-performs **only a GET** of C's fixed test object and computes a streaming
-SHA-256. It does not PUT or DELETE and does not print the endpoint or
-credentials. Do not disable TLS verification. If a check fails, do not
-say B accepted it. A valid report has status=passed and matching
-actual_sha256/expected_sha256, but always formal_v0_ready=false and
-dataset_frozen=false. Store the report privately. Only share non-secret
-status, byte count and SHA-256 in PR #6.
-
-**The GitHub CI synthetic checks are not live MinIO acceptance**: only a
-successful B-side actual HTTPS GET plus hash match proves the read check.
-C has separately reported the account's PUT/DELETE denial; B's read-only
-checker does not attempt mutation against the production bucket.
-
-When A's 64-image asset is truly uploaded and accessible, perform the
-separate loader check described above. Formal V0 requires reviewed/frozen
-data, strict locked-test evidence, real object verification and training
-preflight READY. Weight artifacts and admission thresholds come **after**
-formal val experiments; C only then integrates the native adapter and
-tests real deployment switch and rollback.
+These must report READY. Then train YOLOv8n and PP-OCRv5_mobile_rec,
+produce native weights/configuration/dictionary/version hashes, measure
+val metrics and choose evidence-based admission thresholds. Locked-test
+is reserved for final evaluation. C receives the real native artifacts
+later and validates deployment switch and rollback.
