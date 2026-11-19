@@ -1,0 +1,22 @@
+{
+  "dictionary_sha256": "d1979e9f794c464c0d2e0b70a7fe14dd978e9dc644c0e71f14158cdf8342af1b",
+  "review_sha256": "e1b8c8cd0a5a6084ff71e1cba757ebc2ec10301106e11f5724de0ecea3dc15fe",
+  "use_space_char": true,
+  "max_text_length": 25,
+  "single_character_labels": 18374,
+  "review_rows": 1977,
+  "accepted": {
+    "rows": 75,
+    "flagged_rows": 0,
+    "issues_by_type": {},
+    "missing_characters": {},
+    "examples": []
+  },
+  "source_only": {
+    "rows": 1977,
+    "flagged_rows": 0,
+    "issues_by_type": {},
+    "missing_characters": {},
+    "examples": []
+  }
+}
