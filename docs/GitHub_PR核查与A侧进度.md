@@ -80,3 +80,4 @@ GitHub 连接仍未启用，PR 和 Issue 的最新状态无法读取，也没有
 - 64 张 loader smoke ZIP 已上传到私有 pre-release `data-batch64-smoke-20261118`，资产大小 `19225523` bytes，SHA-256 为 `5738c8e0e2e472365bc6755f4a918ae04223c08aad437be024367b44e2fb8cbd`。
 - 已在 Issue #5 和 PR #18 回报资产链接。PR #18 的两个 CI 检查通过，但 B 尚未回报真实 ZIP 下载、哈希和 loader preflight 结果。
 - PR #16 已追加提交 `a2a33ff`，两个 CI 检查通过。正式 V0 仍等待人工检测框、OCR、group_id 和 split 冻结。
+- 使用 PR #18 的 `check_handoff.py` 对同一 64 张真实 ZIP 完成本地只读预检，报告 `data/review/loader_smoke_preflight_20261119.json` 为 `status=passed`，train 52 张/63 框/63 OCR，val 12 张/12 框/12 OCR，ZIP SHA-256 匹配。该报告只证明联调 smoke，B 仍需在自己的环境独立下载并复算。
