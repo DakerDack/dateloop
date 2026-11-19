@@ -4,6 +4,7 @@ import argparse
 import csv
 import hashlib
 import json
+import sys
 from collections import Counter
 from datetime import datetime
 from pathlib import Path
@@ -160,6 +161,10 @@ def check_detection_reviews(path, records, groups, issues, exclusions=()):
 
 
 def main():
+    # Keep subprocess JSON output stable on Windows locales such as cp936.
+    # Review reports contain Chinese text, while callers consume UTF-8.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--review-dir", type=Path, default=DEFAULT_REVIEW_DIR)
     parser.add_argument("--detection-export", type=Path, help="Label Studio JSON with task data and annotations")
