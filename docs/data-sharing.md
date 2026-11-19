@@ -76,7 +76,7 @@ python scripts/validate_manifest.py PATH_TO/publication/manifest.json \
   - `dateloop-b`：`readonly`，供 B 下载/校验。
 - 服务端权限已验证：A 可上传/下载/删除测试对象，B 可下载但上传被拒。
 - **endpoint、access key、secret key 只通过私密渠道发送**（C 本地凭据文件分别给 A、B），不写进 GitHub/Issue/PR。
-- 当前为 **HTTP（无 TLS）** 的临时方案，仅用于课程项目；不要复用这些凭据。安全组放行 `9000/TCP` 后由 C 从公网复验；项目结束后撤销账号并清理 bucket。
+- 当前为 **HTTP（无 TLS）** 的临时方案，仅用于课程项目；不要复用这些凭据。C 已从公网复验：健康检查 200，A 上传/读取/删除成功，B 读取成功、写入返回 `AccessDenied`。项目结束后撤销账号并清理 bucket。
 
 ## 4. label_config_version
 
