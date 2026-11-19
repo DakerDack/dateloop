@@ -73,3 +73,10 @@ PR #6 明确未完成：真实模型权重/adapter、B 的真实 val 指标和 a
 GitHub 连接仍未启用，PR 和 Issue 的最新状态无法读取，也没有执行远端评论、审批或推送。本地最新要求审计为 `data/review/A_requirements_audit_20261117.json`，下游阻塞和 Label Studio 真值审计继续显示人工检测、分组和 OCR 验收未完成。A 组 schedule 已改为每 10 分钟巡检。
 
 已准备待 GitHub 连接恢复后发布的交接文本 `data/review/github_handoff_update_20261117.md`，内容包括当前验收计数、下游影响、复核入口和 B/C 需要提供的共享位置及配置字段。
+
+## 2026-11-19 远端交接更新
+
+- GitHub CLI 已恢复授权，`RyeYen` 可读取私有仓库并推送分支。
+- 64 张 loader smoke ZIP 已上传到私有 pre-release `data-batch64-smoke-20261118`，资产大小 `19225523` bytes，SHA-256 为 `5738c8e0e2e472365bc6755f4a918ae04223c08aad437be024367b44e2fb8cbd`。
+- 已在 Issue #5 和 PR #18 回报资产链接。PR #18 的两个 CI 检查通过，但 B 尚未回报真实 ZIP 下载、哈希和 loader preflight 结果。
+- PR #16 已追加提交 `a2a33ff`，两个 CI 检查通过。正式 V0 仍等待人工检测框、OCR、group_id 和 split 冻结。
