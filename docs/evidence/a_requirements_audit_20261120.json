@@ -82,14 +82,14 @@
     },
     {
       "id": "A8_pr_review_progress",
-      "status": "remote_verified_last_known",
+      "status": "remote_verified_current",
       "evidence": [
         "https://github.com/DakerDack/dateloop/pull/6",
         "https://github.com/DakerDack/dateloop/pull/16",
         "https://github.com/DakerDack/dateloop/pull/18",
         "https://github.com/DakerDack/dateloop/issues/5"
       ],
-      "note": "#6、#16、#18与Issue #5曾于2026-11-19复核；当前GitHub API/token不可用，不能声称2026-11-20远端无变化。"
+      "note": "2026-11-20 GitHub 已恢复并复核：PR #6 head d1338d、PR #16 head a628949、PR #18 head 38ad51b；#6/#16/#18 CI 均成功，B 资产清单已回报。"
     },
     {
       "id": "A9_training_preflight",
@@ -121,11 +121,11 @@
     },
     {
       "id": "A12_github_connectivity",
-      "status": "blocked_external",
+      "status": "resolved_external",
       "evidence": [
         "data/review/github_connectivity_audit_20261120.json"
       ],
-      "note": "GitHub API不可达且gh token显示invalid；最后可信远端状态保留为PR #16 ffdaefd、两条CI SUCCESS，不从缓存推断新状态。"
+      "note": "提升权限的 GitHub CLI 已恢复访问；本轮 PR/Issue 已复核并完成 PR #16 推送。普通沙箱网络仍可能与提升权限环境不同。"
     }
   ],
   "latest_blocker_report": "data/review/a_downstream_blocker_audit_20261119.json",
