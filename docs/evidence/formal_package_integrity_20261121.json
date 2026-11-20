@@ -1,0 +1,27 @@
+{
+  "schema_version": "formal-package-integrity.v1",
+  "formal_freeze": true,
+  "dataset_id": "dateloop-v0-formal-20261121",
+  "counts": {
+    "rows": 1767,
+    "splits": {
+      "train": 1413,
+      "locked_test": 177,
+      "val": 177
+    },
+    "boxes": {
+      "train": 1591,
+      "locked_test": 195,
+      "val": 191
+    },
+    "ocr": {
+      "train": 1591,
+      "locked_test": 195,
+      "val": 191
+    }
+  },
+  "group_ids": 1711,
+  "source_prediction_origin_preserved": true,
+  "hard_linked_objects": true,
+  "issues": []
+}

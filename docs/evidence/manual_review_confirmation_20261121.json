@@ -1,0 +1,17 @@
+{
+  "schema_version": "manual-review-confirmation.v1",
+  "confirmed_at": "2026-11-21T00:39:07+08:00",
+  "reviewer": "RyeYen",
+  "scope": ["detection boxes","OCR text","group_id assignments","train/val split","locked_test membership"],
+  "statement": "用户确认上述检测框、OCR、group_id、split 和 locked_test 内容全部已查看且无问题，同意标记为完成。",
+  "formal_artifacts": [
+    "data/review/detection_review.csv",
+    "data/review/ocr_from_ls_20261111/ocr_review.csv",
+    "data/review/image_groups.csv",
+    "data/review/group_split_plan_20261121.json",
+    "data/review/dateloop_v0_formal_20261121/locked_test_list.json"
+  ],
+  "backup_directory": "data/review/backups/manual_confirmation_20261121",
+  "formal_v0_ready": false,
+  "remaining_external_gates": ["formal object-store GET/SHA","B formal training and validation","C native adapter integration"]
+}

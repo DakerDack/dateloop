@@ -1,0 +1,9 @@
+{
+  "ready": true,
+  "images": 1767,
+  "ocr_crops": 1977,
+  "detection_images_accepted": 1767,
+  "issues_by_type": {},
+  "examples": [],
+  "note": "Review coverage only. Verify crop lineage, geometry, group isolation, split and loader separately."
+}

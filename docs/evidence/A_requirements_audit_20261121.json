@@ -1,0 +1,130 @@
+{
+  "checked_on": "2026-11-21",
+  "scope": "DateLoop A组任务与用户确认后的正式冻结交付",
+  "overall_status": "in_progress_external_gates_pending",
+  "source_predictions_are_not_human_truth": true,
+  "requirements": [
+    {
+      "id": "A1_source_real_images",
+      "status": "pass",
+      "evidence": [
+        "data/manifests/source_archive_audit.json",
+        "data/manifests/data_audit.json"
+      ],
+      "note": "原始图片和归档完整性已审计。"
+    },
+    {
+      "id": "A2_yolo_trainable_format",
+      "status": "pass_reviewed",
+      "evidence": [
+        "data/review/detection_review.csv",
+        "data/review/review_readiness_20261121.json",
+        "data/review/agent_structural_review_20261120.json"
+      ],
+      "note": "用户确认全部检测框，1767/1767 accepted，字段和哈希完整。"
+    },
+    {
+      "id": "A3_ocr_trainable_format",
+      "status": "pass_reviewed",
+      "evidence": [
+        "data/review/ocr_from_ls_20261111/ocr_review.csv",
+        "data/review/review_readiness_20261121.json"
+      ],
+      "note": "用户确认全部 OCR，1977/1977 accepted，原文与确认文本一致。"
+    },
+    {
+      "id": "A4_split_and_leakage",
+      "status": "pass_frozen",
+      "evidence": [
+        "data/review/group_split_plan_20261121.json",
+        "data/review/group_split_freeze_feasibility_20261121.json",
+        "data/review/dateloop_v0_formal_20261121/manifest.json"
+      ],
+      "note": "用户确认分组和划分，26个跨划分冲突已修复，正式 split group_collisions=0。"
+    },
+    {
+      "id": "A5_manifest_and_traceability",
+      "status": "formal_frozen_external_objects_pending",
+      "evidence": [
+        "data/review/dateloop_v0_formal_20261121/manifest.json",
+        "data/review/dateloop_v0_formal_20261121/formal_package_integrity.json",
+        "data/review/dateloop_v0_formal_20261121/freeze_record.json"
+      ],
+      "note": "正式冻结 manifest 和本地对象已物化，外部对象 GET/SHA 仍待执行。"
+    },
+    {
+      "id": "A6_candidate_pool",
+      "status": "missing_external_input",
+      "evidence": [
+        "data/review/a_downstream_blocker_audit_20261121.json",
+        "data/review/dateloop_v0_auto_candidate/pool/pool.jsonl"
+      ],
+      "note": "V1 候选池仍没有授权真实未标注图片。"
+    },
+    {
+      "id": "A7_label_studio_submission",
+      "status": "user_confirmed_csv",
+      "evidence": [
+        "data/review/manual_review_confirmation_20261121.json",
+        "data/review/detection_review.csv",
+        "data/review/ocr_from_ls_20261111/ocr_review.csv",
+        "data/review/image_groups.csv"
+      ],
+      "note": "用户已确认通过审核 CSV 完成复核，Label Studio 数据库仍保留 source prediction 血缘。"
+    },
+    {
+      "id": "A8_pr_review_progress",
+      "status": "remote_verified_current",
+      "evidence": [
+        "https://github.com/DakerDack/dateloop/pull/6",
+        "https://github.com/DakerDack/dateloop/pull/16",
+        "https://github.com/DakerDack/dateloop/pull/18",
+        "https://github.com/DakerDack/dateloop/issues/5"
+      ],
+      "note": "PR #6 head d1338d、PR #16 head b7f200d、PR #18 head 38ad51b，关键 CI 已通过。"
+    },
+    {
+      "id": "A9_training_preflight",
+      "status": "local_formal_package_ready",
+      "evidence": [
+        "data/review/dateloop_v0_formal_20261121/formal_package_integrity.json",
+        "data/review/review_readiness_20261121.json"
+      ],
+      "note": "本地正式包已准备，B 正式训练和 C native adapter 仍未验收。"
+    },
+    {
+      "id": "A10_b_smoke_handoff",
+      "status": "pass_smoke_only",
+      "evidence": [
+        "https://github.com/DakerDack/dateloop/pull/6#issuecomment-7006506855",
+        "https://github.com/DakerDack/dateloop/pull/18#issuecomment-7011478296"
+      ],
+      "note": "64 图 smoke 与 B 资产清单已通过，正式训练尚未启动。"
+    },
+    {
+      "id": "A11_b_real_preprocess_diagnostic",
+      "status": "diagnostic_only",
+      "evidence": [
+        "https://github.com/DakerDack/dateloop/pull/18#issuecomment-7009227094"
+      ],
+      "note": "预处理诊断存在退化，未作为 V0 默认策略。"
+    },
+    {
+      "id": "A12_github_connectivity",
+      "status": "resolved_external",
+      "evidence": [
+        "data/review/github_connectivity_audit_20261120.json"
+      ],
+      "note": "提升权限环境已恢复 GitHub，PR #16 已继续推送。"
+    }
+  ],
+  "latest_blocker_report": "data/review/a_downstream_blocker_audit_20261121.json",
+  "latest_readiness_report": "data/review/review_readiness_20261121.json",
+  "formal_freeze_directory": "data/review/dateloop_v0_formal_20261121",
+  "formal_v0_ready": false,
+  "remaining_external_gates": [
+    "formal object-store GET/SHA",
+    "B formal training and validation",
+    "C native adapter integration"
+  ]
+}

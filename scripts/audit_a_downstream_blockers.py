@@ -31,7 +31,10 @@ def audit(review_dir: Path) -> dict:
     pool_rows = [line for line in pool_path.read_text(encoding="utf-8").splitlines() if line.strip()] if pool_path.exists() else []
 
     detection_accepted = count(detection, "review_status", "accepted")
-    group_confirmed = count(groups, "group_review_status", "confirmed")
+    group_confirmed = sum(
+        row.get("group_review_status", "").strip().lower() in {"confirmed", "accepted"}
+        for row in groups
+    )
     ocr_accepted = count(ocr, "review_status", "accepted")
     provisional = count(groups, "group_review_status", "provisional")
 

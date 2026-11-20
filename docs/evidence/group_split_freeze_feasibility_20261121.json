@@ -1,0 +1,12 @@
+{
+  "schema_version": "group-split-freeze-feasibility.v2",
+  "checked_on": "2026-11-21",
+  "formal_freeze": true,
+  "source_predictions_are_not_human_truth": true,
+  "reviewer": "RyeYen",
+  "reviewed_at": "2026-11-21T00:39:07+08:00",
+  "group_registry": {"rows":1767,"status_counts":{"accepted":1767},"nonempty_group_id_rows":1767,"unique_group_ids":1711,"confirmed_rows":1767,"provisional_rows":0},
+  "split_plan": {"path":"data/review/group_split_plan_20261121.json","counts":{"train":1413,"val":177,"locked_test":177},"group_collisions":0,"locked_test_membership_sha256":"70dd49cc1f5710fe07d5f6d0188a86851beb5f216122356cfc210364f8473afd"},
+  "formal_package": {"path":"data/review/dateloop_v0_formal_20261121","manifest":"manifest.json","integrity":"formal_package_integrity.json","locked_test_rows":177},
+  "remaining_external_checks":["formal object-store GET/SHA","B formal training and validation","C native adapter integration"]
+}
