@@ -1,0 +1,95 @@
+{
+  "ready": false,
+  "images": 1767,
+  "ocr_crops": 1977,
+  "detection_images_accepted": 0,
+  "issues_by_type": {
+    "group_unreviewed": 1767,
+    "missing_reviewed_detection_export": 1,
+    "detection_review_pending": 1767,
+    "ocr_unreviewed_or_invalid": 1902
+  },
+  "examples": [
+    [
+      "group_unreviewed",
+      "train_img_00001"
+    ],
+    [
+      "group_unreviewed",
+      "train_img_00002"
+    ],
+    [
+      "group_unreviewed",
+      "train_img_00003"
+    ],
+    [
+      "group_unreviewed",
+      "train_img_00004"
+    ],
+    [
+      "group_unreviewed",
+      "train_img_00005"
+    ],
+    [
+      "group_unreviewed",
+      "train_img_00006"
+    ],
+    [
+      "group_unreviewed",
+      "train_img_00007"
+    ],
+    [
+      "group_unreviewed",
+      "train_img_00008"
+    ],
+    [
+      "group_unreviewed",
+      "train_img_00009"
+    ],
+    [
+      "group_unreviewed",
+      "train_img_00010"
+    ],
+    [
+      "group_unreviewed",
+      "train_img_00011"
+    ],
+    [
+      "group_unreviewed",
+      "train_img_00012"
+    ],
+    [
+      "group_unreviewed",
+      "train_img_00013"
+    ],
+    [
+      "group_unreviewed",
+      "train_img_00014"
+    ],
+    [
+      "group_unreviewed",
+      "train_img_00015"
+    ],
+    [
+      "group_unreviewed",
+      "train_img_00016"
+    ],
+    [
+      "group_unreviewed",
+      "train_img_00017"
+    ],
+    [
+      "group_unreviewed",
+      "train_img_00018"
+    ],
+    [
+      "group_unreviewed",
+      "train_img_00019"
+    ],
+    [
+      "group_unreviewed",
+      "train_img_00020"
+    ]
+  ],
+  "note": "Review coverage only. Verify crop lineage, geometry, group isolation, split and loader separately."
+}

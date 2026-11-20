@@ -1,0 +1,44 @@
+{
+  "schema_version": "label-studio-truth-audit.v1",
+  "database": "data\\label_studio\\runtime\\label_studio.sqlite3",
+  "source_predictions_are_not_human_truth": true,
+  "project_1": {
+    "tasks": 1767,
+    "predictions": 1767,
+    "completions": 1767,
+    "labeled_tasks": 1767,
+    "completions_with_prediction": 1767,
+    "human_annotation_rows": 0,
+    "prediction_model_versions": [
+      "source-unreviewed"
+    ]
+  },
+  "g2_projects": {
+    "2": {
+      "tasks": 12,
+      "predictions": 0,
+      "completions": 0
+    },
+    "3": {
+      "tasks": 12,
+      "predictions": 12,
+      "completions": 0
+    },
+    "4": {
+      "tasks": 12,
+      "predictions": 12,
+      "completions": 0
+    },
+    "5": {
+      "tasks": 12,
+      "predictions": 0,
+      "completions": 0
+    },
+    "6": {
+      "tasks": 24,
+      "predictions": 0,
+      "completions": 0
+    }
+  },
+  "conclusion": "Project 1 has imported source-unreviewed predictions; rows without a prediction are the only database evidence this audit treats as human annotations."
+}
