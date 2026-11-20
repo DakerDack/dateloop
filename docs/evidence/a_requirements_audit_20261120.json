@@ -20,7 +20,8 @@
         "data/review/dateloop_v0_auto_candidate/local_handoff_validation.json",
         "data/review/review_queue_validation_20261117.json",
         "data/review/review_queue_validation_20261119.json",
-        "data/review/review_readiness_20261120.json"
+        "data/review/review_readiness_20261120.json",
+        "data/review/agent_structural_review_20261120.json"
       ],
       "note": "路径、标签和框格式通过；检测框人工验收仍为0/1767。"
     },
@@ -32,7 +33,8 @@
         "data/review/ocr_from_ls_20261111/ocr_review.csv",
         "data/review/loader_smoke_preflight_20261119.json",
         "data/review/review_queue_validation_20261119.json",
-        "data/review/review_readiness_20261120.json"
+        "data/review/review_readiness_20261120.json",
+        "data/review/agent_structural_review_20261120.json"
       ],
       "note": "1977条裁剪可追溯；人工确认文字仍为75/1977。"
     },
@@ -43,7 +45,9 @@
         "data/review/a_downstream_blocker_audit_20261119.json",
         "data/review/dateloop_v0_auto_candidate/locked_test_list_provisional.json",
         "data/review/review_readiness_20261120.json",
-        "data/review/manual_review_status_20261120.json"
+        "data/review/manual_review_status_20261120.json",
+        "data/review/group_split_freeze_feasibility_20261120.json",
+        "data/review/dateloop_v0_auto_candidate/locked_test_reconciliation.json"
       ],
       "note": "group_id和train/val/locked_test仍是临时候选，尚未人工确认和正式冻结。"
     },
@@ -53,7 +57,8 @@
       "evidence": [
         "data/review/dateloop_v0_auto_candidate/local_handoff_validation.json",
         "data/review/loader_smoke_preflight_20261119.json",
-        "docs/evidence/b_side_smoke_receipt_20261119.json (PR #16)"
+        "docs/evidence/b_side_smoke_receipt_20261119.json (PR #16)",
+        "data/review/agent_structural_review_20261120.json"
       ],
       "note": "本地路径/哈希及64图联调可追溯；正式对象URI、冻结manifest和strict对象GET/SHA仍缺。"
     },
@@ -76,7 +81,8 @@
         "data/review/ocr_from_ls_20261111/ocr_review.csv",
         "data/review/review_readiness_20261120.json",
         "data/review/label_studio_truth_audit_20261120.json",
-        "data/review/manual_review_status_20261120.json"
+        "data/review/manual_review_status_20261120.json",
+        "data/review/agent_structural_review_20261120.json"
       ],
       "note": "主项目1767条completion均带source-unreviewed prediction，human_annotation_rows=0。"
     },

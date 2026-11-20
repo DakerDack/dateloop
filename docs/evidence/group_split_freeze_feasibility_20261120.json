@@ -1,0 +1,49 @@
+{
+  "schema_version": "group-split-freeze-feasibility.v1",
+  "checked_on": "2026-11-20",
+  "formal_freeze": false,
+  "source_predictions_are_not_human_truth": true,
+  "group_registry": {
+    "rows": 1767,
+    "status_counts": {
+      "provisional": 103,
+      "unreviewed": 1664
+    },
+    "nonempty_group_id_rows": 103,
+    "unique_nonempty_group_ids": 47,
+    "confirmed_rows": 0,
+    "provisional_rows": 103
+  },
+  "locked_test_review": {
+    "provisional_rows": 665,
+    "placeholder_group_ids": 665,
+    "content_hash_rows": 665,
+    "cross_split_notes": 14,
+    "notes_with_decision": 0,
+    "notes_with_reviewer": 0
+  },
+  "candidate_manifest": {
+    "dataset_id": "dateloop-v0-auto-candidate",
+    "status": "auto_imported_unreviewed_not_frozen",
+    "counts": {
+      "total": 1767,
+      "train": 870,
+      "val": 232,
+      "locked_test": 665,
+      "boxes_total": 1977,
+      "ocr_crops_total": 1977
+    },
+    "split_policy": "source evaluation kept as locked_test; source train deterministically hashed 80/20 train/val; group isolation unverified"
+  },
+  "automatable_checks": [
+    "image_groups coverage and duplicate IDs",
+    "provisional locked-test content hash reconciliation",
+    "split candidate counts and path/hash checks"
+  ],
+  "manual_required": [
+    "confirm group_id membership for all 1767 images",
+    "review 14 locked-test cross-split group notes",
+    "freeze train/val/locked_test membership with independent SHA-256",
+    "replace placeholder group IDs and rerun strict validator"
+  ]
+}
