@@ -56,11 +56,9 @@ sha256sum dateloop_batch64_loader_smoke.zip
 ## 3. 正式对象前缀
 
 - Bucket：`dateloop-data`（与开发用 `dateloop` 分离）
-- 前缀：`datasets/<dataset_id>`（`dataset_id` 为 `ds_` + 26 位 Crockford，由 C 生成、A 在发布配置中冻结）
-- V0 正式 ID（2026-11-21 冻结）：
-  - `dataset_id = ds_C4E550DD3ED74A0299B303D98E`
-  - `dataset_alias = dateloop-v0-formal-20261121`
-  - 前缀：`s3://dateloop-data/datasets/ds_C4E550DD3ED74A0299B303D98E/`
+- 前缀：`datasets/<dataset_id>`（`dataset_id` 为 `ds_` + 26 位 Crockford **由 A 在首次正式发布时生成并冻结**；C 只校验格式、唯一性与 prefix 一致性，不预分配）
+- 2026-11-21 协作决议：A 是正式 `dataset_id` 的唯一生成/冻结责任人，`smp_`/`ann_` ID 同样由 A 生成并登记；C 维护 schema 与发布校验器。此前 C 给出的候选 `ds_C4E550DD3ED74A0299B303D98E` **不用于正式发布**（当时正式对象为 0/5523，无迁移），保留为协作记录。
+- A 生成新 ID 后，将 `dataset_id` 与 `dataset_alias=dateloop-v0-formal-20261121` 一并写入发布配置；正式前缀为 `s3://dateloop-data/datasets/<dataset_id>/`。
 - 示例：
   - `s3://dateloop-data/datasets/ds_01J.../manifest.json`
   - `s3://dateloop-data/datasets/ds_01J.../annotations/ann_01J....json`
