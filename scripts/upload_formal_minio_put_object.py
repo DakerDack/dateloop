@@ -52,7 +52,8 @@ def upload_one(package: Path, bucket: str, prefix: str, item: dict, endpoint: st
     actual_sha = sha256_file(local)
     if actual_sha != item["sha256"]:
         raise ValueError(f"sha256 mismatch before upload: {relative}")
-    object_name = f"{prefix.rstrip('/')}/{relative.as_posix()}"
+    object_relative = item.get("object_path", relative.as_posix())
+    object_name = f"{prefix.rstrip('/')}/{object_relative}"
     client = client_from_env(endpoint, secure)
     with local.open("rb") as stream:
         # Do not pass metadata or custom headers.  A single internal part
@@ -61,7 +62,14 @@ def upload_one(package: Path, bucket: str, prefix: str, item: dict, endpoint: st
     stat = client.stat_object(bucket, object_name)
     if stat.size != expected_size:
         raise ValueError(f"remote size mismatch: {relative}")
-    return {"path": relative.as_posix(), "object": object_name, "bytes": expected_size, "sha256": actual_sha, "remote_size": stat.size}
+    return {
+        "path": relative.as_posix(),
+        "object_path": object_relative,
+        "object": object_name,
+        "bytes": expected_size,
+        "sha256": actual_sha,
+        "remote_size": stat.size,
+    }
 
 
 def main() -> int:
