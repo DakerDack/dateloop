@@ -84,14 +84,17 @@ A real reference pipeline should, for each source image:
 5. Pass actual crops to the recognizer with exact training-consistent
    resize, normalization and character dictionary.
 6. Decode text and confidence without silently rewriting the raw OCR text.
-7. Return `detections`, `ocr`, `normalized_date`,
-   `date_format`, `parse_status`, and `warnings` through
-   the C adapter seam; report `preprocess_version` and
-   `postprocess_version`. Failure must be explicit, not Mock fallback.
+7. B outputs all `detections` with coordinates/indices and all `ocr`
+   entries with **unmodified raw text, confidence and box association**;
+   B also records `preprocess_version` and `postprocess_version`.
+   C's versioned parser—not B—fills `normalized_date`,
+   `date_format`, `parse_status` and parse-related `warnings`
+   in the adapter/snapshot output. Failure must be explicit, not Mock fallback.
 
-Date normalization / parsing rules and whether B or C owns them require
-**one shared decision**, rather than assuming arbitrary parsing logic.
-Use the contract's native fields and make failures explicit.
+**Ownership is resolved by C's 2026-11-21 PR #6 decision: B does not
+implement production/expiry date semantics, date normalization, or primary
+date tie-breaking.** C owns `normalize_rule_version`, primary-date
+selection and multi-date ambiguity handling.
 
 ## Training controls and external release gate
 
@@ -117,17 +120,49 @@ These config fields remain `status: draft`. No formal V0 training before:
 4. Only then set a uniquely versioned frozen experiment configuration,
    preserving the original draft and prior artifacts.
 
-## Open questions for B/C before real deployment
+## Agreed B/C native interface (C decision in PR #6, 2026-11-21)
 
-- Exact `model_version` artifact packaging paths and runtime device
-  supported on C's server (CPU/GPU).
-- Explicit frame for coordinates, rounding and crop padding as agreed B/C.
-- OCR decoder head usage, raw date text vs normalized date; tie-breaks
-  when multiple date regions are predicted.
-- Expected latency / model size and the **validation-based** thresholds
-  required to activate admission. Do not invent values now.
-- Which environment lock and trained model weights C will independently
-  GET/SHA-verify after B delivers the native package.
+1. **Device / local files:** CPU is the V0 default. GPU may be enabled only
+   via explicit `DATALOOP_NATIVE_DEVICE=cuda`, and unavailable devices
+   fail closed. C reads local artifacts only:
+   `DATALOOP_NATIVE_DETECTOR_PATH`,
+   `DATALOOP_NATIVE_RECOGNIZER_PATH`, and
+   `DATALOOP_NATIVE_PIPELINE_PATH`. It does not download at prediction
+   time. B packages artifacts under `models/<model_id>/...`. C verifies
+   `ModelVersion.components[].weights_sha256` before loading.
+2. **Recognition vs date semantics:** B implements image decode → actual
+   YOLO detection → original-coordinate boxes → padded crops → OCR,
+   returning *all* raw text entries, confidences and box associations.
+   C owns `normalize_rule_version`, date parsing, the principal
+   `normalized_date`, production/expiry classifications, and
+   multi-date/ambiguity warnings. C will add optional backward-compatible
+   `dates[]` objects with `kind=production|expiry|unknown`, `raw_text`,
+   `normalized_date`, `date_format`, and `box_index`; V0's existing
+   `parsed_output` remains compatible.
+3. **Manifest and immutable versions:** B includes
+   `artifact_manifest.json` and `environment.lock`, with per-component
+   `preprocess.version`, `postprocess.version`, the
+   `pipeline_version`, and SHA-256 evidence for corresponding assets.
+   C checks roles, runtimes, actual weights hashes, pre/post/pipeline
+   identifiers against `ModelVersion` at `NativeAdapter.load()`.
+   Any missing file, mismatch, or unsupported runtime must fail closed.
+   **This is an agreed future contract, not evidence that load() is
+   already implemented.**
 
-Until resolved, NativeAdapter correctly remains unavailable, and no
+## Still open before real deployment
+
+- Exact original-image coordinate frame, box rounding and crop padding
+  numerical contract; B and C must verify consistency with a shared
+  fixture when trained detector weights exist.
+- OCR decoder head and per-item raw text/confidence representation,
+  including association with `box_index`.
+- The specific URI and content-hash scheme used for versioning
+  `artifact_manifest.json`, `environment.lock` and pipeline code,
+  plus actual local relative paths under `models/<model_id>/...`.
+- Performance/latency budget, runtime compatibility and **real frozen-val**
+  thresholds for admission. Do not invent metrics or model IDs.
+- C's real adapter implementation, test evidence and final independent
+  artifact GET/SHA must still be completed.
+
+Until validated, NativeAdapter correctly remains unavailable, and no
 registered/deployed status should be asserted.
