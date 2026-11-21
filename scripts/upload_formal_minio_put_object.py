@@ -67,7 +67,14 @@ def upload_one(package: Path, bucket: str, prefix: str, item: dict, endpoint: st
     with local.open("rb") as stream:
         # Do not pass metadata or custom headers.  A single internal part
         # worker avoids the unsigned-header path observed with upload_file.
-        client.put_object(bucket, object_name, stream, length=expected_size, part_size=part_size, num_parallel=1)
+        client.put_object(
+            bucket,
+            object_name,
+            stream,
+            length=expected_size,
+            part_size=part_size,
+            num_parallel_uploads=1,
+        )
     stat = client.stat_object(bucket, object_name)
     if stat.size != expected_size:
         raise ValueError(f"remote size mismatch: {relative}")
