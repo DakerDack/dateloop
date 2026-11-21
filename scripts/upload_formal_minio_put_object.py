@@ -50,6 +50,10 @@ def client_from_env(endpoint: str, secure: bool) -> Minio:
     return Minio(endpoint, access_key=access_key, secret_key=secret_key, secure=secure, region="us-east-1")
 
 
+def write_receipt(path: Path, receipt: dict) -> None:
+    path.write_text(json.dumps(receipt, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
 def upload_one(package: Path, bucket: str, prefix: str, item: dict, endpoint: str, secure: bool, part_size: int) -> dict:
     relative = Path(item["path"])
     local = package / relative
@@ -125,7 +129,9 @@ def main() -> int:
         "failures": [],
     }
     output = args.receipt or args.package / "minio_upload_receipt_20261121.json"
-    output.write_text(json.dumps(receipt, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    receipt["uploaded_count"] = 0
+    receipt["failed_count"] = 0
+    write_receipt(output, receipt)
     with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as pool:
         futures = [pool.submit(upload_one, args.package, args.bucket, prefix, item, endpoint, secure, part_size) for item in items]
         for item, future in zip(items, futures):
@@ -133,11 +139,11 @@ def main() -> int:
                 receipt["uploaded_objects"].append(future.result())
             except Exception as exc:  # noqa: BLE001 - preserve per-object failure receipt
                 receipt["failures"].append({"path": item.get("path"), "error": repr(exc)})
-    receipt["uploaded_objects"] = receipt["uploaded_objects"]
-    receipt["uploaded_count"] = len(receipt["uploaded_objects"])
-    receipt["failed_count"] = len(receipt["failures"])
+            receipt["uploaded_count"] = len(receipt["uploaded_objects"])
+            receipt["failed_count"] = len(receipt["failures"])
+            write_receipt(output, receipt)
     receipt["status"] = "passed" if not receipt["failures"] else "failed"
-    output.write_text(json.dumps(receipt, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    write_receipt(output, receipt)
     print(json.dumps({"status": receipt["status"], "uploaded": receipt["uploaded_count"], "failed": receipt["failed_count"], "receipt": str(output)}, ensure_ascii=False, indent=2))
     return 0 if not receipt["failures"] else 1
 
