@@ -1,0 +1,143 @@
+{
+  "schema_version": "formal-minio-upload.v2",
+  "status": "failed",
+  "dataset_id": "dateloop-v0-formal-20261121",
+  "bucket": "dateloop-data",
+  "endpoint": "https://120-77-177-171.sslip.io",
+  "object_prefix": "datasets/dateloop-v0-formal-20261121/",
+  "uploaded_objects": 0,
+  "expected_objects": 5523,
+  "failures": [
+    {
+      "path": "formal_package_integrity.json",
+      "error": "S3UploadFailedError('Failed to upload data\\\\review\\\\dateloop_v0_formal_20261121\\\\formal_package_integrity.json to dateloop-data/datasets/dateloop-v0-formal-20261121/formal_package_integrity.json: An error occurred (AccessDenied) when calling the PutObject operation: There were headers present in the request which were not signed')"
+    },
+    {
+      "path": "locked_test_list.sha256",
+      "error": "S3UploadFailedError('Failed to upload data\\\\review\\\\dateloop_v0_formal_20261121\\\\locked_test_list.sha256 to dateloop-data/datasets/dateloop-v0-formal-20261121/locked_test_list.sha256: An error occurred (AccessDenied) when calling the PutObject operation: There were headers present in the request which were not signed')"
+    },
+    {
+      "path": "locked_test_list.json",
+      "error": "S3UploadFailedError('Failed to upload data\\\\review\\\\dateloop_v0_formal_20261121\\\\locked_test_list.json to dateloop-data/datasets/dateloop-v0-formal-20261121/locked_test_list.json: An error occurred (AccessDenied) when calling the PutObject operation: There were headers present in the request which were not signed')"
+    },
+    {
+      "path": "freeze_record.json",
+      "error": "S3UploadFailedError('Failed to upload data\\\\review\\\\dateloop_v0_formal_20261121\\\\freeze_record.json to dateloop-data/datasets/dateloop-v0-formal-20261121/freeze_record.json: An error occurred (AccessDenied) when calling the PutObject operation: There were headers present in the request which were not signed')"
+    },
+    {
+      "path": "ocr/images/locked_test/evaluation_test_00003_box0001.png",
+      "error": "S3UploadFailedError('Failed to upload data\\\\review\\\\dateloop_v0_formal_20261121\\\\ocr\\\\images\\\\locked_test\\\\evaluation_test_00003_box0001.png to dateloop-data/datasets/dateloop-v0-formal-20261121/ocr/images/locked_test/evaluation_test_00003_box0001.png: An error occurred (AccessDenied) when calling the PutObject operation: There were headers present in the request which were not signed')"
+    },
+    {
+      "path": "ocr/images/locked_test/evaluation_test_00009_box0001.png",
+      "error": "S3UploadFailedError('Failed to upload data\\\\review\\\\dateloop_v0_formal_20261121\\\\ocr\\\\images\\\\locked_test\\\\evaluation_test_00009_box0001.png to dateloop-data/datasets/dateloop-v0-formal-20261121/ocr/images/locked_test/evaluation_test_00009_box0001.png: An error occurred (AccessDenied) when calling the PutObject operation: There were headers present in the request which were not signed')"
+    },
+    {
+      "path": "ocr/images/locked_test/evaluation_test_00005_box0001.png",
+      "error": "S3UploadFailedError('Failed to upload data\\\\review\\\\dateloop_v0_formal_20261121\\\\ocr\\\\images\\\\locked_test\\\\evaluation_test_00005_box0001.png to dateloop-data/datasets/dateloop-v0-formal-20261121/ocr/images/locked_test/evaluation_test_00005_box0001.png: An error occurred (AccessDenied) when calling the PutObject operation: There were headers present in the request which were not signed')"
+    },
+    {
+      "path": "manifest.json",
+      "error": "S3UploadFailedError('Failed to upload data\\\\review\\\\dateloop_v0_formal_20261121\\\\manifest.json to dateloop-data/datasets/dateloop-v0-formal-20261121/manifest.json: An error occurred (AccessDenied) when calling the PutObject operation: There were headers present in the request which were not signed')"
+    },
+    {
+      "path": "ocr/images/locked_test/evaluation_test_00026_box0001.png",
+      "error": "S3UploadFailedError('Failed to upload data\\\\review\\\\dateloop_v0_formal_20261121\\\\ocr\\\\images\\\\locked_test\\\\evaluation_test_00026_box0001.png to dateloop-data/datasets/dateloop-v0-formal-20261121/ocr/images/locked_test/evaluation_test_00026_box0001.png: An error occurred (AccessDenied) when calling the PutObject operation: There were headers present in the request which were not signed')"
+    },
+    {
+      "path": "ocr/images/locked_test/evaluation_test_00029_box0001.png",
+      "error": "S3UploadFailedError('Failed to upload data\\\\review\\\\dateloop_v0_formal_20261121\\\\ocr\\\\images\\\\locked_test\\\\evaluation_test_00029_box0001.png to dateloop-data/datasets/dateloop-v0-formal-20261121/ocr/images/locked_test/evaluation_test_00029_box0001.png: An error occurred (AccessDenied) when calling the PutObject operation: There were headers present in the request which were not signed')"
+    },
+    {
+      "path": "ocr/images/locked_test/evaluation_test_00038_box0001.png",
+      "error": "S3UploadFailedError('Failed to upload data\\\\review\\\\dateloop_v0_formal_20261121\\\\ocr\\\\images\\\\locked_test\\\\evaluation_test_00038_box0001.png to dateloop-data/datasets/dateloop-v0-formal-20261121/ocr/images/locked_test/evaluation_test_00038_box0001.png: An error occurred (AccessDenied) when calling the PutObject operation: There were headers present in the request which were not signed')"
+    },
+    {
+      "path": "ocr/images/locked_test/evaluation_test_00040_box0001.png",
+      "error": "S3UploadFailedError('Failed to upload data\\\\review\\\\dateloop_v0_formal_20261121\\\\ocr\\\\images\\\\locked_test\\\\evaluation_test_00040_box0001.png to dateloop-data/datasets/dateloop-v0-formal-20261121/ocr/images/locked_test/evaluation_test_00040_box0001.png: An error occurred (AccessDenied) when calling the PutObject operation: There were headers present in the request which were not signed')"
+    },
+    {
+      "path": "ocr/images/locked_test/evaluation_test_00055_box0001.png",
+      "error": "S3UploadFailedError('Failed to upload data\\\\review\\\\dateloop_v0_formal_20261121\\\\ocr\\\\images\\\\locked_test\\\\evaluation_test_00055_box0001.png to dateloop-data/datasets/dateloop-v0-formal-20261121/ocr/images/locked_test/evaluation_test_00055_box0001.png: An error occurred (AccessDenied) when calling the PutObject operation: There were headers present in the request which were not signed')"
+    },
+    {
+      "path": "ocr/images/locked_test/evaluation_test_00054_box0001.png",
+      "error": "S3UploadFailedError('Failed to upload data\\\\review\\\\dateloop_v0_formal_20261121\\\\ocr\\\\images\\\\locked_test\\\\evaluation_test_00054_box0001.png to dateloop-data/datasets/dateloop-v0-formal-20261121/ocr/images/locked_test/evaluation_test_00054_box0001.png: An error occurred (AccessDenied) when calling the PutObject operation: There were headers present in the request which were not signed')"
+    },
+    {
+      "path": "ocr/images/locked_test/evaluation_test_00058_box0001.png",
+      "error": "S3UploadFailedError('Failed to upload data\\\\review\\\\dateloop_v0_formal_20261121\\\\ocr\\\\images\\\\locked_test\\\\evaluation_test_00058_box0001.png to dateloop-data/datasets/dateloop-v0-formal-20261121/ocr/images/locked_test/evaluation_test_00058_box0001.png: An error occurred (AccessDenied) when calling the PutObject operation: There were headers present in the request which were not signed')"
+    },
+    {
+      "path": "ocr/images/locked_test/evaluation_test_00062_box0001.png",
+      "error": "S3UploadFailedError('Failed to upload data\\\\review\\\\dateloop_v0_formal_20261121\\\\ocr\\\\images\\\\locked_test\\\\evaluation_test_00062_box0001.png to dateloop-data/datasets/dateloop-v0-formal-20261121/ocr/images/locked_test/evaluation_test_00062_box0001.png: An error occurred (AccessDenied) when calling the PutObject operation: There were headers present in the request which were not signed')"
+    },
+    {
+      "path": "ocr/images/locked_test/evaluation_test_00070_box0001.png",
+      "error": "S3UploadFailedError('Failed to upload data\\\\review\\\\dateloop_v0_formal_20261121\\\\ocr\\\\images\\\\locked_test\\\\evaluation_test_00070_box0001.png to dateloop-data/datasets/dateloop-v0-formal-20261121/ocr/images/locked_test/evaluation_test_00070_box0001.png: An error occurred (AccessDenied) when calling the PutObject operation: There were headers present in the request which were not signed')"
+    },
+    {
+      "path": "ocr/images/locked_test/evaluation_test_00066_box0001.png",
+      "error": "S3UploadFailedError('Failed to upload data\\\\review\\\\dateloop_v0_formal_20261121\\\\ocr\\\\images\\\\locked_test\\\\evaluation_test_00066_box0001.png to dateloop-data/datasets/dateloop-v0-formal-20261121/ocr/images/locked_test/evaluation_test_00066_box0001.png: An error occurred (AccessDenied) when calling the PutObject operation: There were headers present in the request which were not signed')"
+    },
+    {
+      "path": "ocr/images/locked_test/evaluation_test_00081_box0001.png",
+      "error": "S3UploadFailedError('Failed to upload data\\\\review\\\\dateloop_v0_formal_20261121\\\\ocr\\\\images\\\\locked_test\\\\evaluation_test_00081_box0001.png to dateloop-data/datasets/dateloop-v0-formal-20261121/ocr/images/locked_test/evaluation_test_00081_box0001.png: An error occurred (AccessDenied) when calling the PutObject operation: There were headers present in the request which were not signed')"
+    },
+    {
+      "path": "ocr/images/locked_test/evaluation_test_00072_box0001.png",
+      "error": "S3UploadFailedError('Failed to upload data\\\\review\\\\dateloop_v0_formal_20261121\\\\ocr\\\\images\\\\locked_test\\\\evaluation_test_00072_box0001.png to dateloop-data/datasets/dateloop-v0-formal-20261121/ocr/images/locked_test/evaluation_test_00072_box0001.png: An error occurred (AccessDenied) when calling the PutObject operation: There were headers present in the request which were not signed')"
+    },
+    {
+      "path": "ocr/images/locked_test/evaluation_test_00118_box0001.png",
+      "error": "S3UploadFailedError('Failed to upload data\\\\review\\\\dateloop_v0_formal_20261121\\\\ocr\\\\images\\\\locked_test\\\\evaluation_test_00118_box0001.png to dateloop-data/datasets/dateloop-v0-formal-20261121/ocr/images/locked_test/evaluation_test_00118_box0001.png: An error occurred (AccessDenied) when calling the PutObject operation: There were headers present in the request which were not signed')"
+    },
+    {
+      "path": "ocr/images/locked_test/evaluation_test_00091_box0001.png",
+      "error": "S3UploadFailedError('Failed to upload data\\\\review\\\\dateloop_v0_formal_20261121\\\\ocr\\\\images\\\\locked_test\\\\evaluation_test_00091_box0001.png to dateloop-data/datasets/dateloop-v0-formal-20261121/ocr/images/locked_test/evaluation_test_00091_box0001.png: An error occurred (AccessDenied) when calling the PutObject operation: There were headers present in the request which were not signed')"
+    },
+    {
+      "path": "ocr/images/locked_test/evaluation_test_00128_box0001.png",
+      "error": "S3UploadFailedError('Failed to upload data\\\\review\\\\dateloop_v0_formal_20261121\\\\ocr\\\\images\\\\locked_test\\\\evaluation_test_00128_box0001.png to dateloop-data/datasets/dateloop-v0-formal-20261121/ocr/images/locked_test/evaluation_test_00128_box0001.png: An error occurred (AccessDenied) when calling the PutObject operation: There were headers present in the request which were not signed')"
+    },
+    {
+      "path": "ocr/images/locked_test/evaluation_test_00135_box0001.png",
+      "error": "S3UploadFailedError('Failed to upload data\\\\review\\\\dateloop_v0_formal_20261121\\\\ocr\\\\images\\\\locked_test\\\\evaluation_test_00135_box0001.png to dateloop-data/datasets/dateloop-v0-formal-20261121/ocr/images/locked_test/evaluation_test_00135_box0001.png: An error occurred (AccessDenied) when calling the PutObject operation: There were headers present in the request which were not signed')"
+    },
+    {
+      "path": "ocr/images/locked_test/evaluation_test_00142_box0001.png",
+      "error": "S3UploadFailedError('Failed to upload data\\\\review\\\\dateloop_v0_formal_20261121\\\\ocr\\\\images\\\\locked_test\\\\evaluation_test_00142_box0001.png to dateloop-data/datasets/dateloop-v0-formal-20261121/ocr/images/locked_test/evaluation_test_00142_box0001.png: An error occurred (AccessDenied) when calling the PutObject operation: There were headers present in the request which were not signed')"
+    },
+    {
+      "path": "ocr/images/locked_test/evaluation_test_00152_box0001.png",
+      "error": "S3UploadFailedError('Failed to upload data\\\\review\\\\dateloop_v0_formal_20261121\\\\ocr\\\\images\\\\locked_test\\\\evaluation_test_00152_box0001.png to dateloop-data/datasets/dateloop-v0-formal-20261121/ocr/images/locked_test/evaluation_test_00152_box0001.png: An error occurred (AccessDenied) when calling the PutObject operation: There were headers present in the request which were not signed')"
+    },
+    {
+      "path": "ocr/images/locked_test/evaluation_test_00153_box0001.png",
+      "error": "S3UploadFailedError('Failed to upload data\\\\review\\\\dateloop_v0_formal_20261121\\\\ocr\\\\images\\\\locked_test\\\\evaluation_test_00153_box0001.png to dateloop-data/datasets/dateloop-v0-formal-20261121/ocr/images/locked_test/evaluation_test_00153_box0001.png: An error occurred (AccessDenied) when calling the PutObject operation: There were headers present in the request which were not signed')"
+    },
+    {
+      "path": "ocr/images/locked_test/evaluation_test_00184_box0001.png",
+      "error": "S3UploadFailedError('Failed to upload data\\\\review\\\\dateloop_v0_formal_20261121\\\\ocr\\\\images\\\\locked_test\\\\evaluation_test_00184_box0001.png to dateloop-data/datasets/dateloop-v0-formal-20261121/ocr/images/locked_test/evaluation_test_00184_box0001.png: An error occurred (AccessDenied) when calling the PutObject operation: There were headers present in the request which were not signed')"
+    },
+    {
+      "path": "ocr/images/locked_test/evaluation_test_00193_box0001.png",
+      "error": "S3UploadFailedError('Failed to upload data\\\\review\\\\dateloop_v0_formal_20261121\\\\ocr\\\\images\\\\locked_test\\\\evaluation_test_00193_box0001.png to dateloop-data/datasets/dateloop-v0-formal-20261121/ocr/images/locked_test/evaluation_test_00193_box0001.png: An error occurred (AccessDenied) when calling the PutObject operation: There were headers present in the request which were not signed')"
+    },
+    {
+      "path": "ocr/images/locked_test/evaluation_test_00196_box0001.png",
+      "error": "S3UploadFailedError('Failed to upload data\\\\review\\\\dateloop_v0_formal_20261121\\\\ocr\\\\images\\\\locked_test\\\\evaluation_test_00196_box0001.png to dateloop-data/datasets/dateloop-v0-formal-20261121/ocr/images/locked_test/evaluation_test_00196_box0001.png: An error occurred (AccessDenied) when calling the PutObject operation: There were headers present in the request which were not signed')"
+    },
+    {
+      "path": "ocr/images/locked_test/evaluation_test_00224_box0001.png",
+      "error": "S3UploadFailedError('Failed to upload data\\\\review\\\\dateloop_v0_formal_20261121\\\\ocr\\\\images\\\\locked_test\\\\evaluation_test_00224_box0001.png to dateloop-data/datasets/dateloop-v0-formal-20261121/ocr/images/locked_test/evaluation_test_00224_box0001.png: An error occurred (AccessDenied) when calling the PutObject operation: There were headers present in the request which were not signed')"
+    },
+    {
+      "path": "ocr/images/locked_test/evaluation_test_00226_box0001.png",
+      "error": "S3UploadFailedError('Failed to upload data\\\\review\\\\dateloop_v0_formal_20261121\\\\ocr\\\\images\\\\locked_test\\\\evaluation_test_00226_box0001.png to dateloop-data/datasets/dateloop-v0-formal-20261121/ocr/images/locked_test/evaluation_test_00226_box0001.png: An error occurred (AccessDenied) when calling the PutObject operation: There were headers present in the request which were not signed')"
+    }
+  ],
+  "elapsed_seconds": 22.84,
+  "retry_status": "blocked_after_signature_fix",
+  "last_error": "Original upload_file path failed with AccessDenied: headers present in request were not signed. Retrying put_object was blocked by automatic approval usage limit, and normal sandbox cannot start Python."
+}
