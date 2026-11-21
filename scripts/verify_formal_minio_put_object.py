@@ -47,7 +47,7 @@ def main() -> int:
     errors = []
     verified = 0
     for item in inventory["files"]:
-        name = item["path"]
+        name = item.get("object_path", item["path"])
         try:
             observed = digest_stream(client.get_object(bucket, f"{prefix}/{name}"))
             if observed != item["sha256"]:
