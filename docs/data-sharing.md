@@ -56,7 +56,11 @@ sha256sum dateloop_batch64_loader_smoke.zip
 ## 3. 正式对象前缀
 
 - Bucket：`dateloop-data`（与开发用 `dateloop` 分离）
-- 前缀：`datasets/<dataset_id>`（`dataset_id` 为 `ds_` + 26 位 Crockford，由 A 在发布配置中冻结）
+- 前缀：`datasets/<dataset_id>`（`dataset_id` 为 `ds_` + 26 位 Crockford，由 C 生成、A 在发布配置中冻结）
+- V0 正式 ID（2026-11-21 冻结）：
+  - `dataset_id = ds_C4E550DD3ED74A0299B303D98E`
+  - `dataset_alias = dateloop-v0-formal-20261121`
+  - 前缀：`s3://dateloop-data/datasets/ds_C4E550DD3ED74A0299B303D98E/`
 - 示例：
   - `s3://dateloop-data/datasets/ds_01J.../manifest.json`
   - `s3://dateloop-data/datasets/ds_01J.../annotations/ann_01J....json`
