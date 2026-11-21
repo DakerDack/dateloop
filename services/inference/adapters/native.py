@@ -12,7 +12,10 @@ The API therefore keeps using `MockAdapter` (simulated=true) until a later
 iteration wires this adapter in. No silent fallback to mock is allowed.
 """
 
+import hashlib
 import importlib.util
+import json
+import re
 from pathlib import Path
 
 from .base import AdapterNotConfigured, AdapterResult, AdapterUnavailable, InferenceAdapter
@@ -20,6 +23,7 @@ from .base import AdapterNotConfigured, AdapterResult, AdapterUnavailable, Infer
 REQUIRED_ROLES = ("detector", "recognizer")
 EXPECTED_RUNTIME = {"detector": "ultralytics", "recognizer": "paddleocr"}
 REQUIRED_MODULES = ("ultralytics", "paddleocr")
+DEVICE_PATTERN = re.compile(r"^(cpu|cuda(:\d+)?)$")
 
 
 def _model_dict(model):
@@ -33,12 +37,31 @@ def _model_dict(model):
 class NativeAdapter(InferenceAdapter):
     backend = "native"
 
-    def __init__(self, model, artifact_paths, device="cpu"):
+    def __init__(
+        self,
+        model,
+        artifact_paths,
+        device="cpu",
+        artifact_manifest_path=None,
+        artifact_manifest_sha256=None,
+        pipeline_path=None,
+    ):
         self.model = _model_dict(model)
         self.artifact_paths = {role: Path(path) for role, path in (artifact_paths or {}).items()}
+        if not isinstance(device, str) or DEVICE_PATTERN.fullmatch(device) is None:
+            raise AdapterNotConfigured(
+                "device must be 'cpu', 'cuda' or 'cuda:N', got %r" % (device,)
+            )
         self.device = device
+        self.artifact_manifest_path = (
+            Path(artifact_manifest_path) if artifact_manifest_path else None
+        )
+        self.artifact_manifest_sha256 = artifact_manifest_sha256
+        self.pipeline_path = Path(pipeline_path) if pipeline_path else None
         self._loaded = False
         self.components = self._validate_model()
+        self._validate_pipeline_path()
+        self.artifact_manifest = self._validate_artifact_manifest()
 
     def _validate_model(self):
         components = {}
@@ -79,11 +102,108 @@ class NativeAdapter(InferenceAdapter):
             raise AdapterNotConfigured("artifact file not found: " + ", ".join(absent))
         return components
 
+    def _validate_pipeline_path(self):
+        if self.pipeline_path is not None and not self.pipeline_path.exists():
+            raise AdapterNotConfigured(
+                "pipeline path not found: %s" % self.pipeline_path
+            )
+
+    def _validate_artifact_manifest(self):
+        """Cross-check B's artifact manifest against the ModelVersion.
+
+        Expected shape (paths are delivered separately through
+        ``artifact_paths``)::
+
+            {"model_id": "mdl_...", "pipeline_version": "b-pipeline-v1",
+             "components": [
+               {"role": "detector", "weights_sha256": "sha256:...",
+                "preprocess_version": "...", "postprocess_version": "..."},
+               {"role": "recognizer", ...}
+             ]}
+        """
+        if self.artifact_manifest_path is None:
+            return None
+        if not self.artifact_manifest_path.is_file():
+            raise AdapterNotConfigured(
+                "artifact manifest not found: %s" % self.artifact_manifest_path
+            )
+        raw = self.artifact_manifest_path.read_bytes()
+        if self.artifact_manifest_sha256:
+            expected_hash = self.artifact_manifest_sha256
+            if not expected_hash.startswith("sha256:"):
+                expected_hash = "sha256:" + expected_hash
+            actual_hash = "sha256:" + hashlib.sha256(raw).hexdigest()
+            if actual_hash != expected_hash:
+                raise AdapterNotConfigured(
+                    "artifact manifest SHA-256 mismatch"
+                )
+        try:
+            document = json.loads(raw)
+        except Exception as exc:
+            raise AdapterNotConfigured(
+                "artifact manifest is not valid JSON: " + str(exc)[:120]
+            )
+        if not isinstance(document, dict):
+            raise AdapterNotConfigured("artifact manifest must be a JSON object")
+
+        model_id = document.get("model_id")
+        if model_id and model_id != self.model.get("model_id"):
+            raise AdapterNotConfigured("artifact manifest model_id mismatch")
+        pipeline_version = document.get("pipeline_version")
+        if not pipeline_version:
+            raise AdapterNotConfigured("artifact manifest lacks pipeline_version")
+        expected_pipeline = self.model.get("pipeline_version")
+        if expected_pipeline and pipeline_version != expected_pipeline:
+            raise AdapterNotConfigured(
+                "artifact manifest pipeline_version mismatch (%r != %r)"
+                % (pipeline_version, expected_pipeline)
+            )
+
+        entries = {}
+        for item in document.get("components") or []:
+            role = item.get("role") if isinstance(item, dict) else None
+            if role in REQUIRED_ROLES:
+                entries[role] = item
+        missing = [role for role in REQUIRED_ROLES if role not in entries]
+        if missing:
+            raise AdapterNotConfigured(
+                "artifact manifest lacks components " + ", ".join(missing)
+            )
+
+        for role, expected in self.components.items():
+            item = entries[role]
+            if item.get("weights_sha256") != expected.get("weights_sha256"):
+                raise AdapterNotConfigured(
+                    "artifact manifest weights_sha256 mismatch for %s" % role
+                )
+            preprocess = expected.get("preprocess") or {}
+            postprocess = expected.get("postprocess") or {}
+            if item.get("preprocess_version") != preprocess.get("version"):
+                raise AdapterNotConfigured(
+                    "artifact manifest preprocess version mismatch for %s" % role
+                )
+            if item.get("postprocess_version") != postprocess.get("version"):
+                raise AdapterNotConfigured(
+                    "artifact manifest postprocess version mismatch for %s" % role
+                )
+        return document
+
     @property
     def is_ready(self) -> bool:
         return self._loaded
 
     def load(self) -> None:
+        if self.device.startswith("cuda"):
+            if importlib.util.find_spec("torch") is None:
+                raise AdapterUnavailable(
+                    "cuda requested but torch is not installed"
+                )
+            import torch
+
+            if not torch.cuda.is_available():
+                raise AdapterUnavailable(
+                    "cuda requested but no CUDA device is available"
+                )
         missing = [
             name
             for name in REQUIRED_MODULES

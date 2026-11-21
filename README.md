@@ -78,6 +78,7 @@ python scripts/validate_manifest.py path/to/manifest.json --annotations-dir path
 - 闭环架构：`docs/architecture/closed_loop.md`
 - 演示手册：`docs/demo/runbook.md`
 - 组内数据共享与 ID 约定：`docs/data-sharing.md`
+- 原生适配器接口：`docs/native_adapter_interface.md`
 - 迭代记录：`DateLoop_迭代记录.md`（仓库外）与 `docs/evidence/`
 
 ## 安全
