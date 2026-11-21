@@ -12,8 +12,17 @@ import concurrent.futures
 import hashlib
 import json
 import os
+import sys
 from pathlib import Path
 from urllib.parse import urlparse
+
+
+# Label Studio's vendored packages contain a cffi Python module that can be
+# paired with a different native extension than the user's MinIO environment.
+# The uploader needs the user's MinIO dependencies and does not need the
+# Label Studio package directory.
+_label_studio_packages = (Path(__file__).resolve().parents[1] / "data" / "label_studio" / "python_packages").resolve()
+sys.path[:] = [entry for entry in sys.path if Path(entry or ".").resolve() != _label_studio_packages]
 
 from minio import Minio
 
