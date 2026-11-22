@@ -1,0 +1,20 @@
+{
+  "gate": "Gate 2",
+  "date": "2026-11-22",
+  "passed": true,
+  "objects_checked": 7289,
+  "object_errors": 0,
+  "total_bytes": 696189207,
+  "manifest_rows": 1767,
+  "locked_test_rows": 177,
+  "splits": {
+    "train": 1413,
+    "val": 177,
+    "locked_test": 177
+  },
+  "manifest_image_hashes_matched": 1767,
+  "annotation_core_hashes_matched": 1767,
+  "strict_validation": "OK manifest (1767 rows)",
+  "publication_inventory_objects": 7284,
+  "full_inventory_objects": 7289
+}
