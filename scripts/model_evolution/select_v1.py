@@ -211,10 +211,11 @@ def select_pair(
 
     if (
         source.get("status") != "frozen"
+        or source.get("smoke_only") is True
         or source.get("round_id") != "V1"
         or source.get("split") != "pool"
     ):
-        raise ValueError("必须提供已冻结的V1候选来源")
+        raise ValueError("必须提供已冻结的非smoke V1候选来源")
 
     actual = {
         "candidates_sha256": sha256_file(candidates),
