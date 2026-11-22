@@ -1,0 +1,45 @@
+{
+  "note": "Redacted copy of the local admission report. Full component hashes, object URIs and the private report object are intentionally omitted; the full report stays in the local MinIO bucket and was produced from B's privately delivered candidate manifest.",
+  "policy_version": "admission-v1",
+  "decision": "passed",
+  "model_id": "mdl_01M81ACH39HKQ5QFW7G242K7TG",
+  "dataset_id": "ds_01M7Z8YXMFND3K9ZVA0MRFZ4F8",
+  "metrics": {
+    "eval_dataset_id": "ds_01M7Z8YXMFND3K9ZVA0MRFZ4F8",
+    "eval_split": "val",
+    "sample_count": 177,
+    "detection": {
+      "mAP50": 0.9854998112059632,
+      "mAP50_95": 0.8436384149403453
+    },
+    "ocr": {
+      "exact_match": 0.9581151832460733,
+      "cer": 0.004343105320304018
+    },
+    "e2e": {
+      "accuracy": 0.8586387434554974,
+      "definition_version": "e2e-raw-text-exact-recall-at-iou50-v1"
+    }
+  },
+  "component_weights": [
+    {
+      "artifact_id": "art_6D1A4DD592624E4FA7B6317C1A",
+      "weights_sha256_prefix": "sha256:40bf77563a81"
+    },
+    {
+      "artifact_id": "art_74409A17CC16429BB171497E31",
+      "weights_sha256_prefix": "sha256:031f6e22d7ba"
+    }
+  ],
+  "checks": {
+    "gate1_passed": true,
+    "gate2_passed": true,
+    "c_side_val_images": 177,
+    "c_side_val_gt_regions": 191,
+    "c_side_val_matched_regions": 186,
+    "c_side_val_exact_matches": 164,
+    "c_side_val_fully_correct_images": 140,
+    "c_side_val_p95_ms": 664.03,
+    "locked_test_reads": 0
+  }
+}

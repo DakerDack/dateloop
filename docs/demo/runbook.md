@@ -51,7 +51,8 @@ export MINIO_ACCESS_KEY="$MINIO_ROOT_USER"
 export MINIO_SECRET_KEY="$MINIO_ROOT_PASSWORD"
 export MINIO_SECURE=false
 export STORE_BACKEND=postgres
-export ADMISSION_POLICY_PATH=configs/admission_policy.json
+# 仓库默认 policy 是 draft；本机演示使用已验证但待 B 正式批准的 local active 配置
+export ADMISSION_POLICY_PATH=configs/admission_policy.v0-local.json
 export INFERENCE_BACKEND=native
 export NATIVE_DEVICE=cpu
 export NATIVE_DETECTOR_PATH="<candidate>/detector/best.pt"

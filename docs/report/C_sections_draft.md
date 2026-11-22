@@ -210,7 +210,7 @@ Label Studio 1.23.2，公开 REST API；实测 `Authorization: Token`、组织 l
 
 2026-11-22 已完成 V0 正式数据集的 Gate 2 验收：7,289 个对象逐字节 GET + SHA-256、1,767 行 manifest、177 条 locked_test 严格校验全部通过，0 错误；1,767 条 annotation 核心哈希与 1,767 条图像哈希均一致。按私密交接要求，dataset_id/URI/完整哈希不写入仓库。Gate 2 只代表数据发布验收，B 的训练 Gate 1、真实模型准入与部署仍独立执行。
 
-随后 C 用真实 native pipeline 对 177 张 val 全量复评，独立得到 191 GT / 203 预测 / 186 匹配 / 164 raw-text 完全匹配 / 140 整图全对，所有比率与 B 报告逐项一致；CPU p50 347.44 ms、p95 664.03 ms。B 确认真实 OCR GT-crop val CER 为 0.004343。准入策略 `admission-v1` 随之激活（mAP50≥0.95、OCR exact≥0.93、CER≤0.01、p95≤800 ms、体积≤200 MiB），真实 ModelVersion 注册为 `registered`，并完成 switch → rollback → switch，审计 3 条 success。API 已支持 `INFERENCE_BACKEND=native`：本机 conda 运行时下 `/predict` 返回 `simulated=false` 的真实结果（暖请求约 537 ms）；Docker API 默认仍为 Mock，演示前需切换到 native 运行时或构建带 YOLO/Paddle 的镜像，报告不得把默认 Docker Mock 表述为真实推理。
+随后 C 用真实 native pipeline 对 177 张 val 全量复评，独立得到 191 GT / 203 预测 / 186 匹配 / 164 raw-text 完全匹配 / 140 整图全对，所有比率与 B 报告逐项一致；CPU p50 347.44 ms、p95 664.03 ms。B 确认真实 OCR GT-crop val CER 为 0.004343。C 在本地测试配置 `configs/admission_policy.v0-local.json` 中激活 `admission-v1`（mAP50≥0.95、OCR exact≥0.93、CER≤0.01、p95≤800 ms、体积≤200 MiB），并完成真实 ModelVersion 注册、switch → rollback → switch 与 3 条审计；**这些是 C 侧本地测试结果，B 尚未正式批准 active/registered 或生产部署**，仓库默认 `configs/admission_policy.json` 保持 draft。API 已支持 `INFERENCE_BACKEND=native`：本机 conda 运行时下 `/predict` 返回 `simulated=false` 的真实结果（暖请求约 537 ms）；Docker API 默认仍为 Mock，演示前需切换到 native 运行时或构建带 YOLO/Paddle 的镜像，报告不得把默认 Docker Mock 表述为真实推理。
 
 ### 5.6 模型轻量化（真实 V0 已有，轻量化未做）
 

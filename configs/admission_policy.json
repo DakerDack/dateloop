@@ -1,16 +1,16 @@
 {
   "schema_version": "v1",
-  "policy_version": "admission-v1",
-  "status": "active",
-  "min_sample_count": 177,
+  "policy_version": "admission-draft-v1",
+  "status": "draft",
+  "min_sample_count": null,
   "thresholds": {
-    "min_detection_map50": 0.95,
-    "min_ocr_exact_match": 0.93,
-    "max_ocr_cer": 0.01,
-    "max_p95_latency_ms": 800,
-    "max_size_bytes": 209715200
+    "min_detection_map50": null,
+    "min_ocr_exact_match": null,
+    "max_ocr_cer": null,
+    "max_p95_latency_ms": null,
+    "max_size_bytes": null
   },
-  "description": "Active V0 policy: B-confirmed thresholds after C-side independent val matched B (186/191 matched, 164/191 exact, 140/177 fully correct).",
-  "created_at": "2026-11-22T11:31:59Z",
-  "notes": "locked_test excluded; Gate 1/2 passed; C native load/predict verified. Review before any change."
+  "description": "Repository default stays draft until B formally approves the active V0 thresholds. Local test config: configs/admission_policy.v0-local.json.",
+  "created_at": "2026-11-06T00:00:00Z",
+  "notes": "Do not ship active by default; B final approval required."
 }

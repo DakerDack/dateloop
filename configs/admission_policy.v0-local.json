@@ -1,0 +1,16 @@
+{
+  "schema_version": "v1",
+  "policy_version": "admission-v1",
+  "status": "active",
+  "min_sample_count": 177,
+  "thresholds": {
+    "min_detection_map50": 0.95,
+    "min_ocr_exact_match": 0.93,
+    "max_ocr_cer": 0.01,
+    "max_p95_latency_ms": 800,
+    "max_size_bytes": 209715200
+  },
+  "description": "Active V0 policy: B-confirmed thresholds after C-side independent val matched B (186/191 matched, 164/191 exact, 140/177 fully correct).",
+  "created_at": "2026-11-22T11:31:59Z",
+  "notes": "LOCAL TEST ONLY: used for C-side admission/switch evidence; repository default remains draft pending B formal approval."
+}
