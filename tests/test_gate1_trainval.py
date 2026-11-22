@@ -155,7 +155,7 @@ def test_gate1_complete_download_only_train_val(tmp_path):
     assert (args["dest"] / "gate1_verified.json").exists()
     assert "test:" not in (args["dest"] / "training/yolo_trainval.yaml").read_text()
     assert result["selected_objects"] == 12
-    assert len(args["client"].keys_read) == 13  # metadata GET plus selected objects
+    assert len(args["client"].keys_read) == 15  # manifest/lists preflight plus selected objects
 
 
 def test_gate1_metadata_only_does_not_read_images(tmp_path):
@@ -163,7 +163,7 @@ def test_gate1_metadata_only_does_not_read_images(tmp_path):
     result = gate.run_gate1(**{**args, "metadata_only": True})
     assert result["status"] == "metadata_verified"
     assert result["formal_train_allowed"] is False
-    assert len(args["client"].keys_read) == 1
+    assert len(args["client"].keys_read) == 3
     assert not args["dest"].exists()
 
 
@@ -254,3 +254,65 @@ def test_gate1_refuses_unverified_existing_file(tmp_path):
 def test_gateway_must_be_safe_https(value):
     with pytest.raises(gate.Gate1Error):
         gate.normalize_endpoint(value)
+
+
+def to_flat_ocr_inventory(args):
+    """Synthetic approximation of A's actual flat OCR object layout."""
+    inv = json.loads(args["inventory_path"].read_bytes())
+    key_changes = {}
+    for item in inv["files"]:
+        path = item["object_path"]
+        if path.startswith("ocr/images/"):
+            new_path = "ocr/images/" + Path(path).name
+            key_changes[path] = new_path
+            item["object_path"] = new_path
+            item["s3_key"] = f"s3://{gate.BUCKET}/datasets/{DATASET_ID}/{new_path}"
+        if path in ("ocr/train.txt", "ocr/val.txt"):
+            split = path.split("/")[1].split(".")[0]
+            old_key = f"datasets/{DATASET_ID}/{path}"
+            original = args["client"].files[old_key]
+            updated = original.replace(f"images/{split}/".encode(), b"images/")
+            args["client"].files[old_key] = updated
+            item["bytes"] = len(updated)
+            item["sha256"] = gate.sha256(updated)
+    for old_path, new_path in key_changes.items():
+        old_key = f"datasets/{DATASET_ID}/{old_path}"
+        new_key = f"datasets/{DATASET_ID}/{new_path}"
+        args["client"].files[new_key] = args["client"].files.pop(old_key)
+    inv["total_bytes"] = sum(item["bytes"] for item in inv["files"])
+    encoded_inv = encoded(inv)
+    args["inventory_path"].write_bytes(encoded_inv)
+    args["inventory_sha"] = gate.sha256(encoded_inv)
+    return args
+
+
+def test_gate1_accepts_frozen_flat_ocr_layout_without_test_reads(tmp_path):
+    args = to_flat_ocr_inventory(make_case(tmp_path))
+    result = gate.run_gate1(**args)
+    assert result["status"] == "passed"
+    assert "ocr/images/sample1_crop.png" in {
+        k.split(f"datasets/{DATASET_ID}/", 1)[1] for k in args["client"].keys_read
+    }
+    assert not (args["dest"] / "ocr/images/sample3_crop.png").exists()
+    assert (args["dest"] / "ocr/images/sample1_crop.png").is_file()
+    assert (args["dest"] / "ocr/images/sample2_crop.png").is_file()
+
+
+def test_gate1_flat_layout_rejects_val_crop_falsely_labeled_train(tmp_path):
+    args = to_flat_ocr_inventory(make_case(tmp_path))
+    key = f"datasets/{DATASET_ID}/ocr/train.txt"
+    old = args["client"].files[key]
+    new = old.replace(b"sample1_crop.png", b"sample2_crop.png")
+    args["client"].files[key] = new
+    inv = json.loads(args["inventory_path"].read_bytes())
+    for item in inv["files"]:
+        if item["object_path"] == "ocr/train.txt":
+            item["bytes"] = len(new)
+            item["sha256"] = gate.sha256(new)
+    inv["total_bytes"] = sum(item["bytes"] for item in inv["files"])
+    inv_raw = encoded(inv)
+    args["inventory_path"].write_bytes(inv_raw)
+    args["inventory_sha"] = gate.sha256(inv_raw)
+    with pytest.raises(gate.Gate1Error, match="not owned by this frozen split"):
+        gate.run_gate1(**{**args, "metadata_only": True})
+    assert len(args["client"].keys_read) < 4
