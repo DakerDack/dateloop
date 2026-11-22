@@ -107,6 +107,19 @@ def read_feedback(path, eligible_ids, smoke):
     return values
 
 
+def feedback_source_for_metadata(source, feedback_path, feedback):
+    """Record offline provenance only when backed by a score file of all zeroes."""
+    if source == "offline":
+        if feedback_path is None:
+            raise ValueError("offline反馈来源需要显式反馈分数文件")
+        if any(score != 0.0 for score in feedback.values()):
+            raise ValueError("offline候选不得包含非零反馈评分")
+        return "offline"
+    if source not in (None, "external"):
+        raise ValueError("不支持的反馈来源")
+    return "synthetic_zero" if feedback_path is None else "external"
+
+
 def uncertainty_from_confidences(confidences):
     """最高检测框的置信度边界启发式；无框单独记录。"""
     if not confidences:
@@ -180,6 +193,9 @@ def main():
     parser.add_argument("--manifest", required=True)
     parser.add_argument("--model", required=True)
     parser.add_argument("--feedback")
+    parser.add_argument("--feedback-source", choices=("offline", "external"),
+                        help="Explicitly mark verified offline zero scores; "
+                             "unspecified file-backed sources remain external")
     parser.add_argument("--protocol")
     parser.add_argument("--smoke", action="store_true")
     parser.add_argument("--confidence-threshold", type=float, default=0.01)
@@ -231,6 +247,10 @@ def main():
         args.smoke,
     )
 
+    source_label = feedback_source_for_metadata(
+        args.feedback_source, args.feedback, feedback
+    )
+
     from ultralytics import YOLO
 
     model_path = Path(args.model).resolve()
@@ -273,7 +293,11 @@ def main():
         "round_id": "V1",
         "split": "pool",
         "smoke_only": args.smoke,
-        "feedback_source": "synthetic_zero" if not args.feedback else "external",
+        "feedback_source": source_label,
+        "feedback_source_explicit": args.feedback_source is not None,
+        "feedback_score_origin": (
+            "implicit_smoke_zero" if args.feedback is None else "supplied_score_file"
+        ),
         "uncertainty_method": "top_box_confidence_margin",
         "zero_detection_policy": "score_zero_and_flag",
         "confidence_threshold": threshold,
