@@ -164,7 +164,7 @@ def stage_detect(args):
     gate, rows = frozen_val_rows(snapshot)
     dataset_id = gate["dataset_id"]
     out = args.out.resolve()
-    if not out.is_relative_to(snapshot.parent.parent.parent):
+    if not out.is_relative_to(snapshot.parent.parent):
         raise E2EError("E2E output must remain under private_dateloop")
     if out.exists():
         raise FileExistsError("E2E evaluation directory exists; never overwrite")
@@ -184,7 +184,7 @@ def stage_detect(args):
     for i, row in enumerate(rows):
         img_path = private_object(snapshot, dataset_id, row["image_uri"], "yolo/images/val/")
         ann_path = private_object(snapshot, dataset_id, row["annotation_uri"], "annotations/")
-        if "sha256:" + sha_file(img_path) != row["image_sha256"]:
+        if sha_file(img_path) != row["image_sha256"].removeprefix("sha256:"):
             raise E2EError("validation image SHA differs from manifest")
         annotation = read_json(ann_path)
         if annotation.get("annotation_sha256") != row["annotation_sha256"]:
@@ -241,7 +241,7 @@ def stage_recognize(args):
     snapshot = args.snapshot.resolve()
     gate, rows = frozen_val_rows(snapshot)
     out = args.out.resolve()
-    if not out.is_relative_to(snapshot.parent.parent.parent):
+    if not out.is_relative_to(snapshot.parent.parent):
         raise E2EError("E2E output must remain under private_dateloop")
     stage = read_json(out / "detector_stage.json")
     if (stage.get("schema_version") != "b-real-e2e-val-v1"
