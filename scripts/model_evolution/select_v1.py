@@ -242,13 +242,25 @@ def select_pair(
 
     distinct_groups = {row["group_id"] for row in pool}
 
-    if len(distinct_groups) < budget:
+    # Group-level disjointness is mandatory for a two-arm comparison:
+    # selecting each arm independently from the same pool permits overlap.
+    if len(distinct_groups) < 2 * budget:
         raise ValueError(
-            f"可用独立组不足：{len(distinct_groups)} < {budget}"
+            f"可用独立组不足以组成互斥双臂："
+            f"{len(distinct_groups)} < {2 * budget}"
         )
 
     active = active_select(pool, budget)
-    random_arm = random_select(pool, budget, seed)
+    active_groups = {row["group_id"] for row in active}
+    remaining_pool = [
+        row for row in pool if row["group_id"] not in active_groups
+    ]
+    # This is a conditional random comparator sampled from remaining
+    # eligible groups, not a randomized causal trial.
+    random_arm = random_select(remaining_pool, budget, seed)
+
+    if active_groups.intersection(row["group_id"] for row in random_arm):
+        raise ValueError("主动组与随机组存在重叠来源组")
 
     return {
         "schema_version": "0.1",
@@ -256,6 +268,9 @@ def select_pair(
         "status": "selection_only",
         "budget_unit": "images",
         "budget_per_arm": budget,
+        "arm_disjoint_policy": "active_first_random_on_remaining_groups",
+        "random_sampling_frame": "eligible groups excluding active-selected groups",
+        "comparative_claim_limit": "offline selection pilot; not a causal estimate of feedback benefit",
         "seed": seed,
         "eligible_images": len(pool),
         "eligible_groups": len(distinct_groups),
