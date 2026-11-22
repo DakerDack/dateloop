@@ -16,6 +16,12 @@
 | 启动后首次推理 | 约 4.8 s（pipeline 首次推理的惰性初始化；启动预热只加载模型） |
 | active model | 已注册真实 V0（policy `admission-v1` active） |
 
+## Gradio 真实模型链路
+
+- 启动第二个 web 容器（7861），`API_BASE_URL=http://host.docker.internal:8090`，指向 native API。
+- 浏览器上传正式 val 图像 → 识别：界面显示真实模型 ID、`simulated=false`、真实日期与 OCR；截图 `ui-native-real.png`。
+- UI 文案已改为按 `simulated` 动态显示，不再固定写“当前为 Mock”。
+
 ## 实现
 
 - `Settings` 新增 `INFERENCE_BACKEND`、native 设备/权重/pipeline/PaddleOCR source/manifest 配置。
