@@ -27,7 +27,9 @@ def audit(review_dir: Path) -> dict:
     detection = read_csv(review_dir / "detection_review.csv")
     groups = read_csv(review_dir / "image_groups.csv")
     ocr = read_csv(review_dir / "ocr_from_ls_20261111" / "ocr_review.csv")
-    pool_path = review_dir / "dateloop_v0_auto_candidate" / "pool" / "pool.jsonl"
+    pool_path = review_dir / "dateloop_v1_candidate_intake" / "pool" / "pool.jsonl"
+    if not pool_path.exists():
+        pool_path = review_dir / "dateloop_v0_auto_candidate" / "pool" / "pool.jsonl"
     pool_rows = [line for line in pool_path.read_text(encoding="utf-8").splitlines() if line.strip()] if pool_path.exists() else []
 
     detection_accepted = count(detection, "review_status", "accepted")
@@ -72,6 +74,7 @@ def audit(review_dir: Path) -> dict:
             "next_action": "Provide an authorized real-image source after V0 starts; do not fill the pool with predictions or synthetic data.",
         })
 
+    review_blocked = any(item["id"] in {"detection_review", "group_freeze", "ocr_review"} for item in blockers)
     return {
         "schema_version": "a-downstream-blocker-audit.v1",
         "read_only": True,
@@ -87,9 +90,9 @@ def audit(review_dir: Path) -> dict:
             "candidate_pool_rows": len(pool_rows),
         },
         "milestones": {
-            "local_review_readiness": "blocked" if any(item["id"] in {"detection_review", "group_freeze", "ocr_review"} for item in blockers) else "ready",
-            "formal_v0_training": "blocked" if any(item["id"] in {"detection_review", "group_freeze", "ocr_review"} for item in blockers) else "unblocked",
-            "v1_candidate_pool": "blocked" if any(item["id"] == "candidate_pool_source" for item in blockers) else "unblocked",
+            "local_review_readiness": "blocked" if review_blocked else "ready",
+            "formal_v0_training": "blocked" if review_blocked else "external_confirmation_required",
+            "v1_candidate_pool": "awaiting_validation" if pool_rows else "blocked",
             "real_shared_storage": "external_confirmation_required",
             "real_model_result": "B-owned_external_confirmation_required",
         },

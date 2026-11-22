@@ -43,6 +43,35 @@ class AuditADownstreamBlockersTest(unittest.TestCase):
             self.assertEqual(result["counts"]["candidate_pool_rows"], 0)
             self.assertTrue(result["source_predictions_are_not_human_truth"])
 
+    def test_current_pool_takes_precedence_over_legacy_pool(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.make_review_dir(root)
+            legacy_pool = root / "dateloop_v0_auto_candidate" / "pool" / "pool.jsonl"
+            legacy_pool.write_text('{"sample_id":"pool_legacy"}\n', encoding="utf-8")
+            self.assertEqual(audit(root)["counts"]["candidate_pool_rows"], 1)
+            current_pool = root / "dateloop_v1_candidate_intake" / "pool" / "pool.jsonl"
+            current_pool.parent.mkdir(parents=True)
+            current_pool.write_text("", encoding="utf-8")
+            result = audit(root)
+            self.assertEqual(result["counts"]["candidate_pool_rows"], 0)
+            self.assertEqual(result["milestones"]["v1_candidate_pool"], "blocked")
+
+    def test_completed_csv_reviews_do_not_approve_formal_training(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.make_review_dir(root)
+            for name, old, new in (
+                ("detection_review.csv", "unreviewed", "accepted"),
+                ("image_groups.csv", "provisional", "confirmed"),
+                ("ocr_from_ls_20261111/ocr_review.csv", "unreviewed", "accepted"),
+            ):
+                path = root / name
+                path.write_text(path.read_text(encoding="utf-8").replace(old, new), encoding="utf-8")
+            result = audit(root)
+            self.assertEqual(result["milestones"]["local_review_readiness"], "ready")
+            self.assertEqual(result["milestones"]["formal_v0_training"], "external_confirmation_required")
+
 
 if __name__ == "__main__":
     unittest.main()
