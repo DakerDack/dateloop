@@ -2,7 +2,7 @@
 
 面向商品包装日期喷码的**反馈驱动识别与持续进化系统**：检测日期区域 → OCR 识别与结构化 → 用户反馈 → 重标注回流 → 数据版本 → 再训练 → 模型注册/准入 → 切换/回滚。
 
-> 当前状态：推理仍为 **Mock**（`simulated=true`）；契约 v0.3 已按 B 确认落地；真实权重、val 指标与 A 的正式 manifest 待交付。演示与报告不得把 Mock 数值当作模型性能。
+> 当前状态：Docker API 默认仍为 **Mock**（`simulated=true`）；真实 V0 已注册、准入并可通过 `INFERENCE_BACKEND=native` 返回 `simulated=false`；Gate 1/2、C-side val、切换/回滚均有证据。演示时必须区分 Mock 与 native，不把 Mock 数值当作模型性能。
 
 ## 目录
 
@@ -42,7 +42,7 @@ python -m pytest tests/contract -q
 python -m pytest tests/api tests/unit -q
 ```
 
-当前基线：**62 个契约测试 + 31 个 API 测试 + 8 个适配器单测**。CI 在 Python 3.12 上运行同一套契约/API 测试与 manifest 示例校验。
+当前基线：**62 个契约测试 + 31 个 API 测试 + 38 个适配器/manifest/annotation 单测 = 131**。CI 在 Python 3.12 上运行同一套契约/API 测试与 manifest 示例校验。
 
 ## 一键 E2E（需要 Compose 已启动）
 
