@@ -12,6 +12,7 @@ from services.inference.adapters import (
     NativeAdapter,
     create_adapter,
 )
+from services.inference.adapters.native import map_raw_output, parse_dates
 
 ZERO_HASH = "sha256:" + "0" * 64
 
@@ -217,4 +218,84 @@ def test_native_cuda_load_fails_closed(tmp_path):
     adapter = NativeAdapter(model_payload(), artifact_files(tmp_path), device="cuda")
 
     with pytest.raises(AdapterUnavailable):
+        adapter.load()
+
+
+def raw_output(text):
+    return {
+        "detections": [
+            {
+                "box_index": 0,
+                "class_id": 0,
+                "label": "date_region",
+                "xyxy": [10.0, 20.0, 110.0, 60.0],
+                "confidence": 0.9,
+                "crop_xyxy": [10, 20, 110, 60],
+            }
+        ],
+        "ocr": [{"box_index": 0, "raw_text": text, "confidence": 0.88}],
+        "pipeline_version": "b-raw-date-pipeline-v0.1",
+        "preprocess_version": "b-original-xyxy-floorceil-pad-v0.1",
+        "postprocess_version": "b-raw-ocr-no-normalize-v0.1",
+    }
+
+
+def test_parse_dates_normalizes_primary_date():
+    ocr = [{"text": "生产日期 2026.11.04", "box_index": 0}]
+
+    normalized, fmt, status, warnings = parse_dates(ocr)
+
+    assert normalized == "2026-11-04"
+    assert fmt == "YYYY-MM-DD"
+    assert status == "success"
+    assert warnings == []
+
+
+def test_parse_dates_flags_multiple_dates():
+    ocr = [
+        {"text": "生产 2026.11.04", "box_index": 0},
+        {"text": "到期 2027-11-04", "box_index": 1},
+    ]
+
+    normalized, _, status, warnings = parse_dates(ocr)
+
+    assert normalized == "2026-11-04"
+    assert status == "success"
+    assert "multiple_dates" in warnings
+
+
+def test_parse_dates_marks_unparsed_ocr_partial():
+    normalized, fmt, status, warnings = parse_dates([{"text": "LOT 12345"}])
+
+    assert normalized is None
+    assert fmt is None
+    assert status == "partial"
+    assert "no_date_parsed" in warnings
+
+
+def test_map_raw_output_uses_real_pipeline_shape():
+    result = map_raw_output(raw_output("2026.11.04"))
+
+    assert result.simulated is False
+    assert result.normalized_date == "2026-11-04"
+    assert result.detections[0]["box"]["x1"] == 10.0
+    assert result.detections[0]["score"] == 0.9
+    assert result.ocr[0]["text"] == "2026.11.04"
+    assert result.preprocess_version.startswith("b-")
+    assert result.to_parsed_output()["parse_status"] == "success"
+
+
+def test_native_load_requires_paddleocr_source(tmp_path):
+    pipeline = tmp_path / "pipeline"
+    pipeline.mkdir()
+    (pipeline / "real_backends.py").write_text("", encoding="utf-8")
+    manifest = write_manifest(tmp_path)
+    adapter = NativeAdapter(
+        model_payload(),
+        artifact_files(tmp_path),
+        artifact_manifest_path=manifest,
+        pipeline_path=pipeline,
+    )
+
+    with pytest.raises(AdapterUnavailable, match="PaddleOCR source"):
         adapter.load()

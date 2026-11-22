@@ -1,6 +1,6 @@
 # Native adapter 接口约定（C ↔ B）
 
-> 状态：v1（2026-11-21，C）。B 已在 PR #6 确认三项决策；当前 adapter 仍为 fail-closed 骨架，**没有真实推理**。
+> 状态：v2（2026-11-22，C）。B 已确认三项接口；`NativeAdapter` 已在独立 conda 运行时接入 B 的 reference pipeline，并在正式 val 样本上完成真实 load/predict。缺少运行时/权重/源码时仍 fail-closed。
 > 参考：B 的 `docs/b_native_v0_handoff_draft.md`（Draft PR #18，commit `5019e62`）。
 
 ## 1. 组件与运行时
@@ -18,16 +18,19 @@ ModelVersion 必须恰好包含两个组件：
 
 - 默认 `device=cpu`；GPU 必须显式设置 `DATALOOP_NATIVE_DEVICE=cuda` 或 `cuda:N`。
 - adapter **只读本地文件**，推理时不联网下载；模型下载/校验由注册/部署流程完成。
-- 计划的环境变量（API 接线时使用，当前骨架通过构造参数传入）：
+- 计划的环境变量（API 接线时使用；当前 `NativeAdapter` 通过构造参数接收）：
 
 | 变量 | 含义 |
 | --- | --- |
 | `DATALOOP_NATIVE_DEVICE` | `cpu`（默认）、`cuda`、`cuda:N` |
 | `DATALOOP_NATIVE_DETECTOR_PATH` | detector 权重本地路径 |
 | `DATALOOP_NATIVE_RECOGNIZER_PATH` | recognizer 权重本地路径 |
-| `DATALOOP_NATIVE_PIPELINE_PATH` | B 的参考前后处理代码/包路径 |
+| `DATALOOP_NATIVE_PIPELINE_PATH` | B 的 `pipeline/` 目录（含 `real_backends.py`） |
+| `DATALOOP_NATIVE_PADDLEOCR_SOURCE` | 固定 commit 的 PaddleOCR 源码目录（含 `ppocr/`） |
 | `DATALOOP_NATIVE_ARTIFACT_MANIFEST` | `artifact_manifest.json` 路径 |
 | `DATALOOP_NATIVE_ARTIFACT_MANIFEST_SHA256` | 可选，清单文件自身的 SHA-256 |
+
+`load()` 会在 CPU/CUDA 校验后导入 B 的 `real_backends.load_raw_pipeline()`；YOLO 权重、OCR checkpoint、`resolved_config.yml`、`dictionary.txt` 与 PaddleOCR 源码缺一不可。Windows 上需先加载 torch 再加载 OpenCV/Albumentations，避免 DLL 冲突。
 
 B 的交付包按 `models/<model_id>/` 组织：
 
@@ -91,8 +94,16 @@ C 在 `NativeAdapter` 构造时读取并交叉校验：
 
 ## 6. 当前测试
 
-`tests/unit/test_adapters.py` 覆盖：缺组件、缺路径、缺文件、错误 runtime、错误设备、清单哈希/版本/组件不匹配、CUDA fail-closed、未加载拒绝预测。运行：
+`tests/unit/test_adapters.py` 覆盖：缺组件、缺路径、缺文件、错误 runtime、错误设备、清单哈希/版本/组件不匹配、CUDA fail-closed、未加载拒绝预测、日期解析与 raw 输出映射。运行：
 
 ```bash
 python -m pytest tests/unit/test_adapters.py -q
 ```
+
+## 7. 真实运行时验证（2026-11-22）
+
+- 环境：Windows CPU，conda Python 3.11.18；torch 2.11.0+cpu、ultralytics 8.4.198、paddlepaddle 3.2.0、PaddleOCR 源码 commit `b03f464`。
+- 在正式 val 图像上：YOLO 检出 1 个日期框，训练后 OCR 返回 1 条文本，C 侧解析成功，`simulated=False`；与 B 的逐样本报告该样本 `exact=True` 一致。
+- CPU 延迟（同一张 val 图，warmup 5 + 30 次）：**p50 482.93 ms，p95 523.28 ms**。
+- candidate 模型文件大小：140,478,894 bytes（约 134 MiB），所以 `max_size_bytes` 建议 200 MiB。
+- 该验证是**单样本 native load/predict**，不是完整 val 复评、admission 或部署证据；C-side 全量 val 与 admission 仍需执行。

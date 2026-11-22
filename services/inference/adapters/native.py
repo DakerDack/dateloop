@@ -1,29 +1,102 @@
-"""Fail-closed skeleton for the real YOLOv8n + PP-OCRv5 pipeline.
+"""Fail-closed adapter for B's real YOLOv8n + PP-OCRv5 pipeline.
 
-This module intentionally does not implement inference yet. B owns the model
-package (weights + preprocess/postprocess reference code); C must not write a
-second implementation. Until that package is delivered and validated:
+C does not implement a second pre/post pipeline: `load()` imports B's
+reference `real_backends.py` from the candidate bundle and calls its
+`load_raw_pipeline()`. Date normalization/parsing remains C-owned.
 
-* construction requires both component roles and local artifact paths;
-* `load()` raises `AdapterUnavailable` instead of pretending to work;
+Fail-closed rules:
+* construction requires both component roles, local artifact paths and a
+  matching artifact manifest;
+* `load()` raises `AdapterUnavailable` when runtime modules, the pipeline
+  directory or the pinned PaddleOCR source are missing;
 * `predict()` raises instead of returning placeholder boxes or text.
-
-The API therefore keeps using `MockAdapter` (simulated=true) until a later
-iteration wires this adapter in. No silent fallback to mock is allowed.
 """
 
 import hashlib
 import importlib.util
 import json
 import re
+import sys
 from pathlib import Path
 
 from .base import AdapterNotConfigured, AdapterResult, AdapterUnavailable, InferenceAdapter
 
 REQUIRED_ROLES = ("detector", "recognizer")
 EXPECTED_RUNTIME = {"detector": "ultralytics", "recognizer": "paddleocr"}
-REQUIRED_MODULES = ("ultralytics", "paddleocr")
+REQUIRED_MODULES = ("ultralytics", "paddle")
 DEVICE_PATTERN = re.compile(r"^(cpu|cuda(:\d+)?)$")
+DATE_PATTERN = re.compile(
+    r"(?<!\d)((?:19|20)\d{2})[./年-](\d{1,2})[./月-](\d{1,2})(?:日)?(?!\d)"
+)
+
+
+def parse_dates(ocr_items):
+    """C-owned date parsing: normalized primary date plus ambiguity warnings."""
+    parsed = []
+    for item in ocr_items:
+        text = item.get("text") or ""
+        for match in DATE_PATTERN.finditer(text):
+            year, month, day = (int(part) for part in match.groups())
+            try:
+                from datetime import date
+
+                date(year, month, day)
+            except ValueError:
+                continue
+            parsed.append("%04d-%02d-%02d" % (year, month, day))
+    warnings = []
+    if len(parsed) > 1:
+        warnings.append("multiple_dates")
+    if not parsed and ocr_items:
+        warnings.append("no_date_parsed")
+    if parsed:
+        status = "success"
+    elif ocr_items:
+        status = "partial"
+    else:
+        status = "failed"
+    return (parsed[0] if parsed else None, "YYYY-MM-DD" if parsed else None, status, warnings)
+
+
+def map_raw_output(raw):
+    """Map B's raw pipeline output to the API's AdapterResult shape."""
+    detections = []
+    for item in raw.get("detections") or []:
+        x1, y1, x2, y2 = item["xyxy"]
+        detections.append(
+            {
+                "box": {
+                    "x1": float(x1),
+                    "y1": float(y1),
+                    "x2": float(x2),
+                    "y2": float(y2),
+                    "label": "date_region",
+                },
+                "label": "date_region",
+                "score": float(item["confidence"]),
+            }
+        )
+    ocr = [
+        {
+            "box_index": int(item["box_index"]),
+            "text": item["raw_text"],
+            "normalized_text": None,
+            "score": float(item["confidence"]),
+        }
+        for item in raw.get("ocr") or []
+    ]
+    normalized_date, date_format, parse_status, warnings = parse_dates(ocr)
+    return AdapterResult(
+        detections=detections,
+        ocr=ocr,
+        normalized_date=normalized_date,
+        date_format=date_format,
+        parse_status=parse_status,
+        warnings=warnings,
+        simulated=False,
+        preprocess_version=raw.get("preprocess_version"),
+        postprocess_version=raw.get("postprocess_version"),
+    )
 
 
 def _model_dict(model):
@@ -45,6 +118,7 @@ class NativeAdapter(InferenceAdapter):
         artifact_manifest_path=None,
         artifact_manifest_sha256=None,
         pipeline_path=None,
+        paddleocr_source=None,
     ):
         self.model = _model_dict(model)
         self.artifact_paths = {role: Path(path) for role, path in (artifact_paths or {}).items()}
@@ -58,6 +132,8 @@ class NativeAdapter(InferenceAdapter):
         )
         self.artifact_manifest_sha256 = artifact_manifest_sha256
         self.pipeline_path = Path(pipeline_path) if pipeline_path else None
+        self.paddleocr_source = Path(paddleocr_source) if paddleocr_source else None
+        self._pipeline = None
         self._loaded = False
         self.components = self._validate_model()
         self._validate_pipeline_path()
@@ -103,9 +179,17 @@ class NativeAdapter(InferenceAdapter):
         return components
 
     def _validate_pipeline_path(self):
-        if self.pipeline_path is not None and not self.pipeline_path.exists():
+        if self.pipeline_path is None:
+            return
+        if not self.pipeline_path.exists():
             raise AdapterNotConfigured(
                 "pipeline path not found: %s" % self.pipeline_path
+            )
+        if self.pipeline_path.is_dir() and not (
+            self.pipeline_path / "real_backends.py"
+        ).is_file():
+            raise AdapterNotConfigured(
+                "pipeline path lacks real_backends.py: %s" % self.pipeline_path
             )
 
     def _validate_artifact_manifest(self):
@@ -204,6 +288,15 @@ class NativeAdapter(InferenceAdapter):
                 raise AdapterUnavailable(
                     "cuda requested but no CUDA device is available"
                 )
+        if self.pipeline_path is None:
+            raise AdapterUnavailable("native pipeline path is required")
+        if self.paddleocr_source is None:
+            raise AdapterUnavailable("pinned PaddleOCR source path is required")
+        source = self.paddleocr_source
+        if not (source / "ppocr" / "modeling" / "architectures").is_dir():
+            raise AdapterUnavailable(
+                "paddleocr source does not contain ppocr/modeling/architectures"
+            )
         missing = [
             name
             for name in REQUIRED_MODULES
@@ -213,15 +306,57 @@ class NativeAdapter(InferenceAdapter):
             raise AdapterUnavailable(
                 "native inference dependencies are not installed: " + ", ".join(missing)
             )
-        raise AdapterUnavailable(
-            "native pre/post integration is not implemented; waiting for B's model package"
+        pipeline_dir = (
+            self.pipeline_path
+            if self.pipeline_path.is_dir()
+            else self.pipeline_path.parent
         )
+        if str(pipeline_dir) not in sys.path:
+            sys.path.insert(0, str(pipeline_dir))
+        try:
+            # Load torch before OpenCV/Albumentations on Windows to avoid DLL conflicts.
+            import torch  # noqa: F401
+        except Exception as exc:
+            raise AdapterUnavailable("torch is unavailable: " + str(exc)[:200])
+        try:
+            import real_backends
+        except Exception as exc:
+            raise AdapterUnavailable(
+                "cannot import B reference pipeline: " + str(exc)[:200]
+            )
+        recognizer_path = self.artifact_paths["recognizer"]
+        config = recognizer_path.parent / "resolved_config.yml"
+        dictionary = recognizer_path.parent / "dictionary.txt"
+        for path in (config, dictionary):
+            if not path.is_file():
+                raise AdapterUnavailable("missing OCR runtime file: %s" % path)
+        try:
+            self._pipeline = real_backends.load_raw_pipeline(
+                detector_weights=self.artifact_paths["detector"],
+                recognizer_weights=recognizer_path,
+                recognizer_config=config,
+                recognizer_dictionary=dictionary,
+                paddleocr_source=source,
+                device=self.device,
+                confidence=0.25,
+                imgsz=640,
+                padding=0,
+            )
+        except Exception as exc:
+            raise AdapterUnavailable(
+                "native pipeline load failed: " + str(exc)[:300]
+            )
+        self._loaded = True
 
     def predict(self, image) -> AdapterResult:
-        if not self._loaded:
+        if not self._loaded or self._pipeline is None:
             raise AdapterUnavailable(
                 "native adapter is not loaded; refusing to fabricate output"
             )
-        raise AdapterUnavailable(
-            "native inference is not implemented; refusing to fabricate output"
-        )
+        try:
+            raw = self._pipeline.predict_raw(image)
+        except Exception as exc:
+            raise AdapterUnavailable(
+                "native inference failed: " + str(exc)[:300]
+            )
+        return map_raw_output(raw)
