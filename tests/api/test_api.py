@@ -504,8 +504,10 @@ def test_switch_rejects_draft_policy(client, internal_headers, admin_headers):
     report["policy_version"] = "admission-draft-v1"
     report_uri = store_report(model, report)
 
-    # Point the API at the repository's shipped draft policy.
-    api.settings.admission_policy_path = str(ROOT / "configs" / "admission_policy.json")
+    # Point the API at a dedicated draft fixture (the shipped policy is active).
+    api.settings.admission_policy_path = str(
+        ROOT / "tests" / "fixtures" / "admission_policy_draft.json"
+    )
     response = client.post(
         "/api/v1/deployments/switch",
         json={
@@ -524,7 +526,9 @@ def test_switch_rejects_unconfigured_thresholds(
     client, internal_headers, admin_headers, tmp_path
 ):
     config = json.loads(
-        (ROOT / "configs" / "admission_policy.json").read_text(encoding="utf-8")
+        (ROOT / "tests" / "fixtures" / "admission_policy_draft.json").read_text(
+            encoding="utf-8"
+        )
     )
     config["status"] = "active"
     config["min_sample_count"] = 1

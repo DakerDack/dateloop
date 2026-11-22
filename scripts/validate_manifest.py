@@ -6,17 +6,20 @@ Checks performed:
 3. Every group_id is non-empty and, for annotated manifests, never crosses
    train/val/locked_test splits (leakage guard).
 4. Optional: every referenced s3:// object exists in MinIO.
+5. Optional: annotation JSON files match the manifest's core-field hash.
 
 Usage:
     python scripts/validate_manifest.py path/to/manifest.json
     python scripts/validate_manifest.py path/to/pool.json --kind candidate_pool
     python scripts/validate_manifest.py manifest.json --check-objects
+    python scripts/validate_manifest.py manifest.json --annotations-dir publication/annotations
 
 Exit code 0 on success, 1 on any validation failure.
 """
 
 import argparse
 import csv
+import hashlib
 import json
 import os
 import re
@@ -228,6 +231,95 @@ def check_objects(document, kind):
     return errors
 
 
+ANNOTATION_HASH_FIELDS = ("sample_id", "boxes", "ocr", "label_config_version")
+
+
+def annotation_core_hash(annotation):
+    """Return ``sha256:<hex>`` over the contract's canonical annotation fields.
+
+    The digest covers exactly sample_id, boxes, ocr and label_config_version,
+    serialized as UTF-8 JSON with sorted keys and compact separators. This is
+    the same rule used by A's publication tooling; annotation_id, timestamps
+    and provenance fields are intentionally excluded.
+    """
+    missing = [field for field in ANNOTATION_HASH_FIELDS if field not in annotation]
+    if missing:
+        raise ValueError("annotation is missing " + ", ".join(missing))
+    payload = {field: annotation[field] for field in ANNOTATION_HASH_FIELDS}
+    raw = json.dumps(
+        payload,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+        allow_nan=False,
+    ).encode("utf-8")
+    return "sha256:" + hashlib.sha256(raw).hexdigest()
+
+
+def check_annotation_hashes(document, directory):
+    """Verify annotation files exist and match the manifest core-field hash."""
+    errors = []
+    directory = Path(directory)
+    if not directory.is_dir():
+        return ["annotations directory not found: {}".format(directory)]
+    seen = set()
+    for index, row in enumerate(document.get("rows") or []):
+        if not isinstance(row, dict):
+            continue
+        annotation_id = row.get("annotation_id")
+        expected = row.get("annotation_sha256")
+        if not annotation_id or not expected:
+            continue
+        if annotation_id in seen:
+            errors.append("duplicate annotation_id {}".format(annotation_id))
+            continue
+        seen.add(annotation_id)
+        path = directory / (annotation_id + ".json")
+        if not path.is_file():
+            errors.append(
+                "rows[{}]: annotation file not found: {}".format(index, path)
+            )
+            continue
+        try:
+            annotation = json.loads(path.read_text(encoding="utf-8"))
+        except Exception as exc:
+            errors.append(
+                "rows[{}]: cannot read annotation {} ({})".format(
+                    index, annotation_id, str(exc)[:120]
+                )
+            )
+            continue
+        if annotation.get("annotation_id") != annotation_id:
+            errors.append(
+                "rows[{}]: annotation_id mismatch between manifest and file".format(index)
+            )
+        if annotation.get("sample_id") != row.get("sample_id"):
+            errors.append(
+                "rows[{}]: sample_id mismatch between manifest and annotation".format(index)
+            )
+        try:
+            actual = annotation_core_hash(annotation)
+        except Exception as exc:
+            errors.append(
+                "rows[{}]: cannot hash annotation {} ({})".format(
+                    index, annotation_id, str(exc)[:120]
+                )
+            )
+            continue
+        if actual != expected:
+            errors.append(
+                "rows[{}]: annotation_sha256 mismatch for {} (manifest {}, computed {})".format(
+                    index, annotation_id, expected, actual
+                )
+            )
+        declared = annotation.get("annotation_sha256")
+        if declared is not None and declared != expected:
+            errors.append(
+                "rows[{}]: annotation file declares a different annotation_sha256".format(index)
+            )
+    return errors
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("manifest", help="path to manifest JSON")
@@ -251,6 +343,11 @@ def main(argv=None):
         "--locked-test-strict",
         action="store_true",
         help="formal freeze mode: require group_id and both sha256 hashes in every locked-test list row",
+    )
+    parser.add_argument(
+        "--annotations-dir",
+        type=Path,
+        help="verify <annotation_id>.json files and their core-field annotation_sha256",
     )
     args = parser.parse_args(argv)
 
@@ -287,6 +384,9 @@ def main(argv=None):
             errors.append("locked-test list not found: {}".format(args.locked_test_list))
         else:
             errors.extend(check_locked_test_list(document, args.locked_test_list, strict=args.locked_test_strict))
+
+    if args.annotations_dir:
+        errors.extend(check_annotation_hashes(document, args.annotations_dir))
 
     if args.check_objects:
         try:

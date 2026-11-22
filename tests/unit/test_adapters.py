@@ -1,5 +1,7 @@
 """Fail-closed behaviour of the inference adapter boundary."""
 
+import json
+
 import pytest
 from PIL import Image
 
@@ -10,6 +12,7 @@ from services.inference.adapters import (
     NativeAdapter,
     create_adapter,
 )
+from services.inference.adapters.native import map_raw_output, parse_dates
 
 ZERO_HASH = "sha256:" + "0" * 64
 
@@ -17,6 +20,7 @@ ZERO_HASH = "sha256:" + "0" * 64
 def model_payload():
     return {
         "model_id": "mdl_test",
+        "pipeline_version": "b-pipeline-v1",
         "components": [
             {
                 "role": "detector",
@@ -26,6 +30,8 @@ def model_payload():
                 "framework": "ultralytics",
                 "artifact_format": "pt",
                 "input_shape": [3, 640, 640],
+                "preprocess": {"version": "b-det-pp-v1"},
+                "postprocess": {"version": "b-det-post-v1"},
             },
             {
                 "role": "recognizer",
@@ -35,6 +41,29 @@ def model_payload():
                 "framework": "paddleocr",
                 "artifact_format": "pdparams",
                 "input_shape": [3, 48, 320],
+                "preprocess": {"version": "b-rec-pp-v1"},
+                "postprocess": {"version": "b-rec-post-v1"},
+            },
+        ],
+    }
+
+
+def manifest_payload():
+    return {
+        "model_id": "mdl_test",
+        "pipeline_version": "b-pipeline-v1",
+        "components": [
+            {
+                "role": "detector",
+                "weights_sha256": ZERO_HASH,
+                "preprocess_version": "b-det-pp-v1",
+                "postprocess_version": "b-det-post-v1",
+            },
+            {
+                "role": "recognizer",
+                "weights_sha256": ZERO_HASH,
+                "preprocess_version": "b-rec-pp-v1",
+                "postprocess_version": "b-rec-post-v1",
             },
         ],
     }
@@ -116,3 +145,157 @@ def test_native_predict_refuses_to_fabricate(tmp_path):
 
     with pytest.raises(AdapterUnavailable, match="refusing to fabricate output"):
         adapter.predict(Image.new("RGB", (320, 160)))
+
+
+def write_manifest(tmp_path, payload=None, name="artifact_manifest.json"):
+    path = tmp_path / name
+    path.write_text(json.dumps(payload or manifest_payload()), encoding="utf-8")
+    return path
+
+
+def test_native_accepts_matching_artifact_manifest(tmp_path):
+    manifest = write_manifest(tmp_path)
+    adapter = NativeAdapter(
+        model_payload(),
+        artifact_files(tmp_path),
+        artifact_manifest_path=manifest,
+    )
+
+    assert adapter.artifact_manifest["pipeline_version"] == "b-pipeline-v1"
+    with pytest.raises(AdapterUnavailable):
+        adapter.load()
+
+
+def test_native_rejects_manifest_hash_mismatch(tmp_path):
+    manifest = write_manifest(tmp_path)
+
+    with pytest.raises(AdapterNotConfigured, match="SHA-256 mismatch"):
+        NativeAdapter(
+            model_payload(),
+            artifact_files(tmp_path),
+            artifact_manifest_path=manifest,
+            artifact_manifest_sha256="sha256:" + "0" * 64,
+        )
+
+
+def test_native_rejects_manifest_pipeline_mismatch(tmp_path):
+    payload = manifest_payload()
+    payload["pipeline_version"] = "other-pipeline"
+    manifest = write_manifest(tmp_path, payload)
+
+    with pytest.raises(AdapterNotConfigured, match="pipeline_version mismatch"):
+        NativeAdapter(
+            model_payload(), artifact_files(tmp_path), artifact_manifest_path=manifest
+        )
+
+
+def test_native_rejects_manifest_component_mismatch(tmp_path):
+    payload = manifest_payload()
+    payload["components"][0]["preprocess_version"] = "wrong-version"
+    manifest = write_manifest(tmp_path, payload)
+
+    with pytest.raises(AdapterNotConfigured, match="preprocess version mismatch"):
+        NativeAdapter(
+            model_payload(), artifact_files(tmp_path), artifact_manifest_path=manifest
+        )
+
+
+def test_native_rejects_missing_pipeline_path(tmp_path):
+    with pytest.raises(AdapterNotConfigured, match="pipeline path not found"):
+        NativeAdapter(
+            model_payload(),
+            artifact_files(tmp_path),
+            pipeline_path=tmp_path / "missing-pipeline",
+        )
+
+
+def test_native_rejects_invalid_device(tmp_path):
+    with pytest.raises(AdapterNotConfigured, match="device must be"):
+        NativeAdapter(model_payload(), artifact_files(tmp_path), device="tpu")
+
+
+def test_native_cuda_load_fails_closed(tmp_path):
+    adapter = NativeAdapter(model_payload(), artifact_files(tmp_path), device="cuda")
+
+    with pytest.raises(AdapterUnavailable):
+        adapter.load()
+
+
+def raw_output(text):
+    return {
+        "detections": [
+            {
+                "box_index": 0,
+                "class_id": 0,
+                "label": "date_region",
+                "xyxy": [10.0, 20.0, 110.0, 60.0],
+                "confidence": 0.9,
+                "crop_xyxy": [10, 20, 110, 60],
+            }
+        ],
+        "ocr": [{"box_index": 0, "raw_text": text, "confidence": 0.88}],
+        "pipeline_version": "b-raw-date-pipeline-v0.1",
+        "preprocess_version": "b-original-xyxy-floorceil-pad-v0.1",
+        "postprocess_version": "b-raw-ocr-no-normalize-v0.1",
+    }
+
+
+def test_parse_dates_normalizes_primary_date():
+    ocr = [{"text": "生产日期 2026.11.04", "box_index": 0}]
+
+    normalized, fmt, status, warnings = parse_dates(ocr)
+
+    assert normalized == "2026-11-04"
+    assert fmt == "YYYY-MM-DD"
+    assert status == "success"
+    assert warnings == []
+
+
+def test_parse_dates_flags_multiple_dates():
+    ocr = [
+        {"text": "生产 2026.11.04", "box_index": 0},
+        {"text": "到期 2027-11-04", "box_index": 1},
+    ]
+
+    normalized, _, status, warnings = parse_dates(ocr)
+
+    assert normalized == "2026-11-04"
+    assert status == "success"
+    assert "multiple_dates" in warnings
+
+
+def test_parse_dates_marks_unparsed_ocr_partial():
+    normalized, fmt, status, warnings = parse_dates([{"text": "LOT 12345"}])
+
+    assert normalized is None
+    assert fmt is None
+    assert status == "partial"
+    assert "no_date_parsed" in warnings
+
+
+def test_map_raw_output_uses_real_pipeline_shape():
+    result = map_raw_output(raw_output("2026.11.04"))
+
+    assert result.simulated is False
+    assert result.normalized_date == "2026-11-04"
+    assert result.detections[0]["box"]["x1"] == 10.0
+    assert result.detections[0]["score"] == 0.9
+    assert result.ocr[0]["text"] == "2026.11.04"
+    assert result.preprocess_version.startswith("b-")
+    assert result.to_parsed_output()["parse_status"] == "success"
+
+
+def test_native_load_requires_paddleocr_source(tmp_path):
+    pipeline = tmp_path / "pipeline"
+    pipeline.mkdir()
+    (pipeline / "real_backends.py").write_text("", encoding="utf-8")
+    manifest = write_manifest(tmp_path)
+    adapter = NativeAdapter(
+        model_payload(),
+        artifact_files(tmp_path),
+        artifact_manifest_path=manifest,
+        pipeline_path=pipeline,
+    )
+
+    with pytest.raises(AdapterUnavailable, match="PaddleOCR source"):
+        adapter.load()

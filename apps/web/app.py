@@ -87,6 +87,12 @@ def predict(image):
             )
             for item in parsed.get("ocr", [])
         ]
+        simulated = data.get("simulated")
+        simulated_note = (
+            "当前为 Mock 推理，结果不代表模型性能。"
+            if simulated
+            else "当前为真实 native 模型结果。"
+        )
         info = "\n".join(
             [
                 "### 识别结果",
@@ -99,9 +105,7 @@ def predict(image):
                 "- **OCR**：",
                 *(ocr_lines or ["- （无）"]),
                 "",
-                "> **simulated={}**：当前为 Mock 推理，正式演示前会切到 B 的真实模型。".format(
-                    data.get("simulated")
-                ),
+                "> **simulated={}**：{}".format(simulated, simulated_note),
             ]
         )
         return annotated, info, data.get("snapshot_id")
@@ -326,7 +330,8 @@ def rollback_deployment():
 with gr.Blocks(title="DateLoop") as demo:
     gr.Markdown(
         "# DateLoop · 日期喷码识别与反馈闭环\n"
-        "上传图片 → 检测/OCR → 人工反馈 → Label Studio 回流；当前推理为 **Mock**（`simulated=true`）。"
+        "上传图片 → 检测/OCR → 人工反馈 → Label Studio 回流；推理后端由 API 配置决定，"
+        "`simulated=true` 表示 Mock，`simulated=false` 表示真实 native 模型。"
     )
     with gr.Tab("识别与反馈"):
         with gr.Row():

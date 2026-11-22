@@ -1,0 +1,29 @@
+{
+  "date": "2026-11-22",
+  "val_images": 177,
+  "gt_regions": 191,
+  "predicted_regions": 203,
+  "matched_regions": 186,
+  "exact_matched_regions": 164,
+  "fully_correct_images": 140,
+  "detection_box_recall_at_iou50": 0.9738219895287958,
+  "e2e_raw_text_exact_recall_at_iou50": 0.8586387434554974,
+  "raw_text_accuracy_on_matched_regions": 0.8817204301075269,
+  "fully_correct_image_rate": 0.7909604519774012,
+  "latency_ms_p50": 347.44,
+  "latency_ms_p95": 664.03,
+  "policy": {
+    "policy_version": "admission-v1",
+    "status": "active",
+    "min_sample_count": 177,
+    "min_detection_map50": 0.95,
+    "min_ocr_exact_match": 0.93,
+    "max_ocr_cer": 0.01,
+    "max_p95_latency_ms": 800,
+    "max_size_bytes": 209715200
+  },
+  "model_status": "registered",
+  "switch_rollback": ["switch", "rollback", "switch"],
+  "api_predict_backend": "mock",
+  "native_adapter_verified": true
+}

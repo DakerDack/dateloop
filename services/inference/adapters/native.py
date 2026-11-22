@@ -1,25 +1,102 @@
-"""Fail-closed skeleton for the real YOLOv8n + PP-OCRv5 pipeline.
+"""Fail-closed adapter for B's real YOLOv8n + PP-OCRv5 pipeline.
 
-This module intentionally does not implement inference yet. B owns the model
-package (weights + preprocess/postprocess reference code); C must not write a
-second implementation. Until that package is delivered and validated:
+C does not implement a second pre/post pipeline: `load()` imports B's
+reference `real_backends.py` from the candidate bundle and calls its
+`load_raw_pipeline()`. Date normalization/parsing remains C-owned.
 
-* construction requires both component roles and local artifact paths;
-* `load()` raises `AdapterUnavailable` instead of pretending to work;
+Fail-closed rules:
+* construction requires both component roles, local artifact paths and a
+  matching artifact manifest;
+* `load()` raises `AdapterUnavailable` when runtime modules, the pipeline
+  directory or the pinned PaddleOCR source are missing;
 * `predict()` raises instead of returning placeholder boxes or text.
-
-The API therefore keeps using `MockAdapter` (simulated=true) until a later
-iteration wires this adapter in. No silent fallback to mock is allowed.
 """
 
+import hashlib
 import importlib.util
+import json
+import re
+import sys
 from pathlib import Path
 
 from .base import AdapterNotConfigured, AdapterResult, AdapterUnavailable, InferenceAdapter
 
 REQUIRED_ROLES = ("detector", "recognizer")
 EXPECTED_RUNTIME = {"detector": "ultralytics", "recognizer": "paddleocr"}
-REQUIRED_MODULES = ("ultralytics", "paddleocr")
+REQUIRED_MODULES = ("ultralytics", "paddle")
+DEVICE_PATTERN = re.compile(r"^(cpu|cuda(:\d+)?)$")
+DATE_PATTERN = re.compile(
+    r"(?<!\d)((?:19|20)\d{2})[./年-](\d{1,2})[./月-](\d{1,2})(?:日)?(?!\d)"
+)
+
+
+def parse_dates(ocr_items):
+    """C-owned date parsing: normalized primary date plus ambiguity warnings."""
+    parsed = []
+    for item in ocr_items:
+        text = item.get("text") or ""
+        for match in DATE_PATTERN.finditer(text):
+            year, month, day = (int(part) for part in match.groups())
+            try:
+                from datetime import date
+
+                date(year, month, day)
+            except ValueError:
+                continue
+            parsed.append("%04d-%02d-%02d" % (year, month, day))
+    warnings = []
+    if len(parsed) > 1:
+        warnings.append("multiple_dates")
+    if not parsed and ocr_items:
+        warnings.append("no_date_parsed")
+    if parsed:
+        status = "success"
+    elif ocr_items:
+        status = "partial"
+    else:
+        status = "failed"
+    return (parsed[0] if parsed else None, "YYYY-MM-DD" if parsed else None, status, warnings)
+
+
+def map_raw_output(raw):
+    """Map B's raw pipeline output to the API's AdapterResult shape."""
+    detections = []
+    for item in raw.get("detections") or []:
+        x1, y1, x2, y2 = item["xyxy"]
+        detections.append(
+            {
+                "box": {
+                    "x1": float(x1),
+                    "y1": float(y1),
+                    "x2": float(x2),
+                    "y2": float(y2),
+                    "label": "date_region",
+                },
+                "label": "date_region",
+                "score": float(item["confidence"]),
+            }
+        )
+    ocr = [
+        {
+            "box_index": int(item["box_index"]),
+            "text": item["raw_text"],
+            "normalized_text": None,
+            "score": float(item["confidence"]),
+        }
+        for item in raw.get("ocr") or []
+    ]
+    normalized_date, date_format, parse_status, warnings = parse_dates(ocr)
+    return AdapterResult(
+        detections=detections,
+        ocr=ocr,
+        normalized_date=normalized_date,
+        date_format=date_format,
+        parse_status=parse_status,
+        warnings=warnings,
+        simulated=False,
+        preprocess_version=raw.get("preprocess_version"),
+        postprocess_version=raw.get("postprocess_version"),
+    )
 
 
 def _model_dict(model):
@@ -33,12 +110,34 @@ def _model_dict(model):
 class NativeAdapter(InferenceAdapter):
     backend = "native"
 
-    def __init__(self, model, artifact_paths, device="cpu"):
+    def __init__(
+        self,
+        model,
+        artifact_paths,
+        device="cpu",
+        artifact_manifest_path=None,
+        artifact_manifest_sha256=None,
+        pipeline_path=None,
+        paddleocr_source=None,
+    ):
         self.model = _model_dict(model)
         self.artifact_paths = {role: Path(path) for role, path in (artifact_paths or {}).items()}
+        if not isinstance(device, str) or DEVICE_PATTERN.fullmatch(device) is None:
+            raise AdapterNotConfigured(
+                "device must be 'cpu', 'cuda' or 'cuda:N', got %r" % (device,)
+            )
         self.device = device
+        self.artifact_manifest_path = (
+            Path(artifact_manifest_path) if artifact_manifest_path else None
+        )
+        self.artifact_manifest_sha256 = artifact_manifest_sha256
+        self.pipeline_path = Path(pipeline_path) if pipeline_path else None
+        self.paddleocr_source = Path(paddleocr_source) if paddleocr_source else None
+        self._pipeline = None
         self._loaded = False
         self.components = self._validate_model()
+        self._validate_pipeline_path()
+        self.artifact_manifest = self._validate_artifact_manifest()
 
     def _validate_model(self):
         components = {}
@@ -79,11 +178,125 @@ class NativeAdapter(InferenceAdapter):
             raise AdapterNotConfigured("artifact file not found: " + ", ".join(absent))
         return components
 
+    def _validate_pipeline_path(self):
+        if self.pipeline_path is None:
+            return
+        if not self.pipeline_path.exists():
+            raise AdapterNotConfigured(
+                "pipeline path not found: %s" % self.pipeline_path
+            )
+        if self.pipeline_path.is_dir() and not (
+            self.pipeline_path / "real_backends.py"
+        ).is_file():
+            raise AdapterNotConfigured(
+                "pipeline path lacks real_backends.py: %s" % self.pipeline_path
+            )
+
+    def _validate_artifact_manifest(self):
+        """Cross-check B's artifact manifest against the ModelVersion.
+
+        Expected shape (paths are delivered separately through
+        ``artifact_paths``)::
+
+            {"model_id": "mdl_...", "pipeline_version": "b-pipeline-v1",
+             "components": [
+               {"role": "detector", "weights_sha256": "sha256:...",
+                "preprocess_version": "...", "postprocess_version": "..."},
+               {"role": "recognizer", ...}
+             ]}
+        """
+        if self.artifact_manifest_path is None:
+            return None
+        if not self.artifact_manifest_path.is_file():
+            raise AdapterNotConfigured(
+                "artifact manifest not found: %s" % self.artifact_manifest_path
+            )
+        raw = self.artifact_manifest_path.read_bytes()
+        if self.artifact_manifest_sha256:
+            expected_hash = self.artifact_manifest_sha256
+            if not expected_hash.startswith("sha256:"):
+                expected_hash = "sha256:" + expected_hash
+            actual_hash = "sha256:" + hashlib.sha256(raw).hexdigest()
+            if actual_hash != expected_hash:
+                raise AdapterNotConfigured(
+                    "artifact manifest SHA-256 mismatch"
+                )
+        try:
+            document = json.loads(raw)
+        except Exception as exc:
+            raise AdapterNotConfigured(
+                "artifact manifest is not valid JSON: " + str(exc)[:120]
+            )
+        if not isinstance(document, dict):
+            raise AdapterNotConfigured("artifact manifest must be a JSON object")
+
+        model_id = document.get("model_id")
+        if model_id and model_id != self.model.get("model_id"):
+            raise AdapterNotConfigured("artifact manifest model_id mismatch")
+        pipeline_version = document.get("pipeline_version")
+        if not pipeline_version:
+            raise AdapterNotConfigured("artifact manifest lacks pipeline_version")
+        expected_pipeline = self.model.get("pipeline_version")
+        if expected_pipeline and pipeline_version != expected_pipeline:
+            raise AdapterNotConfigured(
+                "artifact manifest pipeline_version mismatch (%r != %r)"
+                % (pipeline_version, expected_pipeline)
+            )
+
+        entries = {}
+        for item in document.get("components") or []:
+            role = item.get("role") if isinstance(item, dict) else None
+            if role in REQUIRED_ROLES:
+                entries[role] = item
+        missing = [role for role in REQUIRED_ROLES if role not in entries]
+        if missing:
+            raise AdapterNotConfigured(
+                "artifact manifest lacks components " + ", ".join(missing)
+            )
+
+        for role, expected in self.components.items():
+            item = entries[role]
+            if item.get("weights_sha256") != expected.get("weights_sha256"):
+                raise AdapterNotConfigured(
+                    "artifact manifest weights_sha256 mismatch for %s" % role
+                )
+            preprocess = expected.get("preprocess") or {}
+            postprocess = expected.get("postprocess") or {}
+            if item.get("preprocess_version") != preprocess.get("version"):
+                raise AdapterNotConfigured(
+                    "artifact manifest preprocess version mismatch for %s" % role
+                )
+            if item.get("postprocess_version") != postprocess.get("version"):
+                raise AdapterNotConfigured(
+                    "artifact manifest postprocess version mismatch for %s" % role
+                )
+        return document
+
     @property
     def is_ready(self) -> bool:
         return self._loaded
 
     def load(self) -> None:
+        if self.device.startswith("cuda"):
+            if importlib.util.find_spec("torch") is None:
+                raise AdapterUnavailable(
+                    "cuda requested but torch is not installed"
+                )
+            import torch
+
+            if not torch.cuda.is_available():
+                raise AdapterUnavailable(
+                    "cuda requested but no CUDA device is available"
+                )
+        if self.pipeline_path is None:
+            raise AdapterUnavailable("native pipeline path is required")
+        if self.paddleocr_source is None:
+            raise AdapterUnavailable("pinned PaddleOCR source path is required")
+        source = self.paddleocr_source
+        if not (source / "ppocr" / "modeling" / "architectures").is_dir():
+            raise AdapterUnavailable(
+                "paddleocr source does not contain ppocr/modeling/architectures"
+            )
         missing = [
             name
             for name in REQUIRED_MODULES
@@ -93,15 +306,57 @@ class NativeAdapter(InferenceAdapter):
             raise AdapterUnavailable(
                 "native inference dependencies are not installed: " + ", ".join(missing)
             )
-        raise AdapterUnavailable(
-            "native pre/post integration is not implemented; waiting for B's model package"
+        pipeline_dir = (
+            self.pipeline_path
+            if self.pipeline_path.is_dir()
+            else self.pipeline_path.parent
         )
+        if str(pipeline_dir) not in sys.path:
+            sys.path.insert(0, str(pipeline_dir))
+        try:
+            # Load torch before OpenCV/Albumentations on Windows to avoid DLL conflicts.
+            import torch  # noqa: F401
+        except Exception as exc:
+            raise AdapterUnavailable("torch is unavailable: " + str(exc)[:200])
+        try:
+            import real_backends
+        except Exception as exc:
+            raise AdapterUnavailable(
+                "cannot import B reference pipeline: " + str(exc)[:200]
+            )
+        recognizer_path = self.artifact_paths["recognizer"]
+        config = recognizer_path.parent / "resolved_config.yml"
+        dictionary = recognizer_path.parent / "dictionary.txt"
+        for path in (config, dictionary):
+            if not path.is_file():
+                raise AdapterUnavailable("missing OCR runtime file: %s" % path)
+        try:
+            self._pipeline = real_backends.load_raw_pipeline(
+                detector_weights=self.artifact_paths["detector"],
+                recognizer_weights=recognizer_path,
+                recognizer_config=config,
+                recognizer_dictionary=dictionary,
+                paddleocr_source=source,
+                device=self.device,
+                confidence=0.25,
+                imgsz=640,
+                padding=0,
+            )
+        except Exception as exc:
+            raise AdapterUnavailable(
+                "native pipeline load failed: " + str(exc)[:300]
+            )
+        self._loaded = True
 
     def predict(self, image) -> AdapterResult:
-        if not self._loaded:
+        if not self._loaded or self._pipeline is None:
             raise AdapterUnavailable(
                 "native adapter is not loaded; refusing to fabricate output"
             )
-        raise AdapterUnavailable(
-            "native inference is not implemented; refusing to fabricate output"
-        )
+        try:
+            raw = self._pipeline.predict_raw(image)
+        except Exception as exc:
+            raise AdapterUnavailable(
+                "native inference failed: " + str(exc)[:300]
+            )
+        return map_raw_output(raw)

@@ -1,0 +1,30 @@
+# DateLoop E2E smoke
+
+- run_id: e2e-20261122T114851Z-57c6d2
+- api_url: http://127.0.0.1:8090
+- started_at: 2026-11-22T11:48:51.738591+00:00
+- finished_at: 2026-11-22T11:49:03.741336+00:00
+- result: PASS
+
+| step | status | http | detail |
+| --- | --- | --- | --- |
+| health/ready | pass | 200 | {"metadata_store": "postgres", "persistence": "postgres"} |
+| feedback/stats baseline | info | 200 | {"pending": 0, "syncing": 0, "converted": 11, "confirmed": 5, "failed": 0, "rejected": 0, "by_error_type": {"wrong_character": 7, "glare": 4}, "avg_priority": 2.286560156295072} |
+| predict | pass | 201 | {"snapshot_id": "snap_2F03D5389E03409CBC8D036A3C", "model_id": "mdl_01M81ACH39HKQ5QFW7G242K7TG", "deployment_id": "dep_82694A51707D4358861A549134", "simulated": false, "normalized_date": null} |
+| predict simulated flag | info |  | simulated=False |
+| prediction snapshot read-back | pass | 200 | {"snapshot_id": "snap_2F03D5389E03409CBC8D036A3C"} |
+| feedback/correct | pass | 201 | {"feedback_id": "fb_97B7A09B38D5499DB76FF2B851", "status": "confirmed", "priority": 0.0, "ls_task_id": null} |
+| feedback/error | pass | 201 | {"feedback_id": "fb_3C43143C1E3F4CCFADF353A533", "status": "pending", "priority": 4.0} |
+| feedback/worker conversion | pass |  | {"feedback_id": "fb_3C43143C1E3F4CCFADF353A533", "status": "converted", "ls_task_id": "17"} |
+| feedback/stats | pass | 200 | {"before": {"pending": 0, "syncing": 0, "converted": 11, "confirmed": 5, "failed": 0, "rejected": 0, "by_error_type": {"wrong_character": 7, "glare": 4}, "avg_priority": 2.286560156295072}, "after": {"pending": 0, "syncing": 0, "converted": 12, "confirmed": 6, "failed": 0, "rejected": 0, "by_erro... |
+| admission/policy | pass | 200 | {"policy_version": "admission-v1", "status": "active", "min_sample_count": 177, "thresholds": {"min_detection_map50": 0.95, "min_ocr_exact_match": 0.93, "max_ocr_cer": 0.01, "max_p95_latency_ms": 800.0, "max_size_bytes": 209715200}} |
+| deployments/switch draft rejection | skip |  | policy status is 'active', not draft |
+| run | pass |  | all steps passed |
+
+## IDs
+
+- snapshot_id: snap_2F03D5389E03409CBC8D036A3C
+- correct_feedback_id: fb_97B7A09B38D5499DB76FF2B851
+- error_feedback_id: fb_3C43143C1E3F4CCFADF353A533
+- ls_task_id: 17
+- model_id: mdl_01M81ACH39HKQ5QFW7G242K7TG

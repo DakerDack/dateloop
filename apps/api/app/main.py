@@ -26,6 +26,20 @@ app = FastAPI(
 app.include_router(router)
 
 
+@app.on_event("startup")
+def _warm_native_inference():
+    """Load the native pipeline before serving traffic to avoid a cold first request."""
+    if settings.inference_backend != "native":
+        return
+    try:
+        from .api import _get_native_adapter
+
+        _get_native_adapter()
+        logger.info("native inference pipeline loaded")
+    except Exception:
+        logger.exception("native inference pipeline failed to load")
+
+
 @app.middleware("http")
 async def request_id_middleware(request: Request, call_next):
     request.state.request_id = request.headers.get("X-Request-ID") or new_id("req_")
@@ -126,6 +140,16 @@ def readiness():
     checks["persistence"] = (
         "postgres" if settings.store_backend == "postgres" else "none (metadata in memory)"
     )
+    checks["inference"] = settings.inference_backend
+    if settings.inference_backend == "native":
+        try:
+            from .api import _get_native_adapter
+
+            _get_native_adapter()
+            checks["inference"] = "native:ok"
+        except Exception as exc:  # pragma: no cover - integration path
+            checks["inference"] = "error: " + str(exc)[:200]
+            required_ok = False
 
     payload = {"status": "ok" if required_ok else "degraded", "checks": checks}
     return JSONResponse(payload, status_code=200 if required_ok else 503)

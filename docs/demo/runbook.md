@@ -1,8 +1,8 @@
 # DateLoop 现场演示 Runbook（C 侧）
 
-> 状态：v0.3（2026-11-06）
-> 当前限制：推理仍是 Mock（`simulated=true`）；“正确”反馈已持久化为 `confirmed`；准入策略默认 `draft`，切换会被拒绝；轻量化未做；正式模型/指标待 B；A 的 manifest/split 未最终冻结。
-> 演示原则：**明确标注 Mock/待完成，不把 Mock 当真实模型，不把 dummy 准入当真实模型指标。**
+> 状态：v0.4（2026-11-22）
+> 当前状态：Docker API 默认仍为 Mock（`simulated=true`）；真实 V0 已注册、准入并可通过本机 conda native API（8090）提供 `simulated=false` 结果；准入策略已激活 `admission-v1`；轻量化未做。
+> 演示原则：**明确区分 Docker 默认 Mock 与 native API；不把 Mock 当真实模型，不把 dummy 准入当真实模型指标。**
 
 ## 0. 启动与健康检查
 
@@ -35,7 +35,53 @@ cd ..
 # 证据写入 docs/evidence/IT-17/e2e_smoke.txt
 ```
 
-该脚本会真实上传图片、提交一次正确反馈与一次有误反馈、等待 worker 转为 `converted`、校验统计增量，并在 draft 策略下确认切换返回 409。注意它会写入演示数据库的反馈表，演示前请使用干净数据卷或把新增记录当作正常演示数据。
+该脚本会真实上传图片、提交一次正确反馈与一次有误反馈、等待 worker 转为 `converted`、校验统计增量。准入策略为 active 时，draft 切换拒绝步骤会自动跳过。注意它会写入演示数据库的反馈表，演示前请使用干净数据卷或把新增记录当作正常演示数据。
+
+## 0.1 真实模型演示（本机 conda native API）
+
+Docker `api` 容器默认仍是 Mock；真实 V0 通过本机 conda 的 native API 演示。
+
+```bash
+# 1) 确认本地 Docker 的 PG/MinIO 已启动（见上一节）
+# 2) 设置 native API 环境（路径由 C 本地保存，不提交仓库）
+set -a; . deploy/.env; set +a
+export DATABASE_URL="postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@127.0.0.1:5432/${POSTGRES_DB}"
+export MINIO_ENDPOINT=127.0.0.1:9000
+export MINIO_ACCESS_KEY="$MINIO_ROOT_USER"
+export MINIO_SECRET_KEY="$MINIO_ROOT_PASSWORD"
+export MINIO_SECURE=false
+export STORE_BACKEND=postgres
+export ADMISSION_POLICY_PATH=configs/admission_policy.json
+export INFERENCE_BACKEND=native
+export NATIVE_DEVICE=cpu
+export NATIVE_DETECTOR_PATH="<candidate>/detector/best.pt"
+export NATIVE_RECOGNIZER_PATH="<candidate>/recognizer/best_accuracy.pdparams"
+export NATIVE_PIPELINE_PATH="<candidate>/pipeline"
+export NATIVE_PADDLEOCR_SOURCE="<pinned PaddleOCR source>"
+export NATIVE_ARTIFACT_MANIFEST="<candidate>/artifact_manifest.json"
+export NATIVE_ARTIFACT_MANIFEST_SHA256="<artifact_manifest sha256>"
+export PYTHONPATH="D:/人工智能大作业/dateloop;D:/人工智能大作业/dateloop/apps/api"
+
+E:/anaconda/envs/dateloop-native/python.exe -m uvicorn app.main:app \
+  --app-dir apps/api --host 127.0.0.1 --port 8090
+```
+
+另起终端启动指向 native API 的 Gradio：
+
+```bash
+docker rm -f dateloop-web-native 2>/dev/null || true
+docker run -d --name dateloop-web-native --env-file deploy/.env \
+  -e API_BASE_URL=http://host.docker.internal:8090 \
+  -e LABEL_STUDIO_URL=http://host.docker.internal:8081 \
+  -p 127.0.0.1:7861:7860 dateloop-web
+```
+
+浏览器打开 `http://localhost:7861`，上传图片 → 识别，期望：
+
+- `/health/ready` 显示 `inference=native:ok`；
+- 结果区 `simulated=false`，显示真实模型 ID；
+- 暖请求约 0.5 s；启动后首次推理约 5 s，演示前先跑一次预热；
+- Docker `http://localhost:7860` 仍是 Mock，不要混用。
 
 ## 1. 演示流程（建议 6–8 分钟）
 
