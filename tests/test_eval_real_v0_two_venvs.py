@@ -69,6 +69,7 @@ def make_fixture(tmp_path):
     dictionary = private / "dictionary.txt"
     for path in (weights_yolo, weights_ocr, config_ocr, dictionary):
         path.write_text("fake fixture")
+    config_ocr.write_text("Global:\n  character_dict_path: " + str(dictionary) + "\n")
     yolo_meta = write_json(private / "yolo_meta.json", {
         "status": "completed", "dataset_version": DS,
         "dataset_manifest_sha256": digest(snap / "manifest.json"),
@@ -161,6 +162,7 @@ def test_real_two_stage_orchestration_with_synthetic_backends(tmp_path, monkeypa
     monkeypatch.setattr(e2e.subprocess, "check_output",
                         lambda *args, **kwargs: e2e.SOURCE_COMMIT)
     e2e.stage_detect(f)
+    f.dictionary = None  # autodetect from the exact hash-verified resolved YAML
     assert (f.out / "predicted_crops/crop_0000_000.png").is_file()
     assert not (f.snapshot / "yolo/images/locked_test/forbidden.png").exists()
     e2e.stage_recognize(f)
