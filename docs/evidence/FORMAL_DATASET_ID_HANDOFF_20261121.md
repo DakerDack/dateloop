@@ -1,15 +1,9 @@
-# Formal dataset ID handoff
+# Formal V0 dataset handoff
 
-The A-side reviewed freeze keeps the human-readable alias `dateloop-v0-formal-20261121` as an audit label. C confirmed the immutable contract ID below for the first formal publication.
+Use the final immutable dataset ID from A's approved private handoff. C withdrew its earlier candidate ID before publication. A generated the ID for the published dataset and retained the reviewed freeze for audit history. [ID ownership decision](https://github.com/DakerDack/dateloop/issues/5#issuecomment-7064135802)
 
-- `dataset_id`: `ds_C4E550DD3ED74A0299B303D98E`
-- `dataset_alias`: `dateloop-v0-formal-20261121`
-- object prefix: `s3://dateloop-data/datasets/ds_C4E550DD3ED74A0299B303D98E/`
-- reviewed rows: 1,767
-- split counts: train 1,413, val 177, locked_test 177
-- OCR crops: 1,977
-- group collisions: 0
+B receives the original `formal-upload-inventory.v2` file, final dataset ID, and independent SHA-256 values for the inventory and manifest through the private channel. B has confirmed the inventory hash and resolved OCR crop layout compatibility. Gate 1 still requires B to verify the remote train and validation data. Locked test remains reserved for final evaluation. [B handoff acknowledgment](https://github.com/DakerDack/dateloop/pull/18#issuecomment-7076124230)
 
-A generated deterministic `smp_` and `ann_` platform IDs from the reviewed `review_id` registry. The local publication package contains the contract manifest, annotation objects, locked-test list, platform ID registry, YOLO files and OCR files. The old package is retained unchanged as the pre-contract audit record.
+C passed the independent Gate 2 data checks for the manifest, locked test, and all 7,289 remote objects. Dataset acceptance leaves model admission, deployment, and rollback checks pending until B delivers trained artifacts and metrics. [C acceptance](https://github.com/DakerDack/dateloop/issues/5#issuecomment-7076167301)
 
-The upload workflow is smoke first, followed by the bounded `put_object` upload and a strict per-object GET/SHA verification. No credentials or original images belong in Git history.
+Keep live dataset details, object identifiers, hashes, and credentials in the approved private channels.
