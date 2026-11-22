@@ -114,6 +114,24 @@ def test_budget_overflow(sample):
         select_pair(*sample, budget=6)
 
 
+def test_smoke_only_source_rejected_even_if_status_frozen(sample):
+    candidates, blocked, metadata, manifest, model = sample
+    source = json.loads(metadata.read_text(encoding="utf-8"))
+    source["smoke_only"] = True
+    metadata.write_text(json.dumps(source), encoding="utf-8")
+    with pytest.raises(ValueError, match="smoke"):
+        select_pair(*sample, budget=2)
+
+
+def test_smoke_completed_source_rejected(sample):
+    candidates, blocked, metadata, manifest, model = sample
+    source = json.loads(metadata.read_text(encoding="utf-8"))
+    source["status"] = "smoke_completed"
+    metadata.write_text(json.dumps(source), encoding="utf-8")
+    with pytest.raises(ValueError, match="冻结"):
+        select_pair(*sample, budget=2)
+
+
 def test_modified_pool_rejected(sample):
     candidates = sample[0]
     candidates.write_text(
