@@ -2,11 +2,13 @@
 
 两位标注员独立完成同一批图片，每张图在一人手中从空白开始，在另一人手中显示来源预标注。每位标注员只看每张图一次。两人各做一半纯人工和一半预标注修正，顺序相反。按一框、多框各抽 12 张作为试跑规模，记录参数和实际参与人。如替换预标注模型，固定权重、版本和预测快照后另开一轮。
 
+原工作划分试跑名单中的 6 张照片随后进入正式锁定测试集。表中的旧任务仅供审计，勿开始旧会话。已按冻结训练集重抽 24 张照片，每张来自不同组，排除旧试跑及已登记看过的样本和关联组。待两位未看过新样本的标注员及一位独立审核人就位后，确认回避清单再导入新任务包。
+
 ```text
-python scripts/prepare_annotation_efficiency_trial.py --tasks data/label_studio/tasks.json --working-manifest data/review/dateloop_v0_auto_candidate/handoff_manifest_local.json --groups data/review/image_groups.csv --exclude-ids PATH_TO_ALREADY_SEEN_IDS --output data/review/g2_annotation_trial
+python scripts/prepare_annotation_efficiency_trial.py --tasks data/label_studio/tasks.json --working-manifest PATH_TO_FROZEN_LOCAL_MANIFEST_WITH_REVIEW_IDS --groups data/review/image_groups.csv --exclude-ids PATH_TO_ALREADY_SEEN_IDS --output data/review/g2_annotation_trial
 ```
 
-`--exclude-ids` 使用每行一个本地 review_id 的文件，纳入参与者已经看过的样本。选图限原 train 且处于当前工作 train，避开已知与工作 val/test 关联的组。正式分组冻结前复查本次试跑图片及其关联组，全部排除在正式验证集和锁定测试集之外。
+`--exclude-ids` 使用每行一个本地 review_id 的文件，纳入旧试跑样本和所有参与者已经看过的样本，再按分组一并排除。使用已冻结划分、仍以本地 `review_id` 作为 `sample_id` 的 manifest。选图限原 train 且处于正式 train。导入前根据正式发布 manifest 复查试跑图片及其组的划分。
 
 1. 在 Label Studio 建独立的空项目，所有组使用同一 `date_region` 配置与说明。为每人分开导入 `rN_manual.json` 和 `rN_assisted.json`，按 `trial.json` 顺序完成。手工组的项目配置关闭预填。辅助组仅加载 predictions。检查任务图片可读取，手工任务初始无框，辅助任务有待修正的框。标注员看不到对方的提交和参考答案。
 2. 每张图从可编辑开始计时，到首次有效提交结束。保留 Label Studio 导出的 `lead_time`、任务 ID 和首份有效结果。发生中断时单独记录原因，汇报各组排除数。两组均要求画出所有符合范围的日期框并按同一规则处理。
