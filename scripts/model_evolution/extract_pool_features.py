@@ -269,7 +269,7 @@ def main():
 
     metadata = {
         "schema_version": "0.1",
-        "status": "frozen",
+        "status": "smoke_completed" if args.smoke else "frozen",
         "round_id": "V1",
         "split": "pool",
         "smoke_only": args.smoke,
