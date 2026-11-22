@@ -189,6 +189,9 @@ def parse_manifest(raw: bytes, dataset_id: str, expected_sha: str) -> tuple[dict
 
 def selected_keys(by_split: dict, by_object: dict) -> set[str]:
     selected = {"manifest.json", "yolo/data.yaml", "ocr/train.txt", "ocr/val.txt"}
+    # OCR training crops are listed in A\'s inventory. Include only train/val.
+    selected |= {key for key in by_object if key.startswith(
+        ("ocr/images/train/", "ocr/images/val/"))}
     image_keys = set()
     label_keys = set()
     annotation_keys = set()
