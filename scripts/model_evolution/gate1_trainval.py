@@ -187,11 +187,72 @@ def parse_manifest(raw: bytes, dataset_id: str, expected_sha: str) -> tuple[dict
     return document, by_split
 
 
+def assign_ocr_crops(by_split: dict, by_object: dict) -> dict[str, set[str]]:
+    """Assign every OCR crop, including locked_test, using FROZEN image stems.
+
+    A's real formal release uses a flat ocr/images/ namespace, whereas earlier
+    synthetic fixtures used ocr/images/<split>/. Never infer a crop's split from
+    a misleading directory name or name prefix alone: require one unambiguous
+    source-image stem in the canonical manifest and prohibit cross-split crops.
+    """
+    owners = {}
+    for split in SPLITS:
+        for _, image_obj, _ in by_split[split]:
+            stem = PurePosixPath(image_obj).stem
+            if stem in owners:
+                raise Gate1Error("duplicate source-image stem across frozen splits")
+            owners[stem] = split
+    result = {split: set() for split in SPLITS}
+    for obj in by_object:
+        if not obj.startswith("ocr/images/"):
+            continue
+        crop_name = PurePosixPath(obj).name
+        stems = [stem for stem in owners if crop_name.startswith(stem + "_")]
+        if len(stems) != 1:
+            raise Gate1Error("OCR crop does not map to exactly one frozen source image")
+        split = owners[stems[0]]
+        subpath = obj[len("ocr/images/"):]
+        if "/" in subpath and not subpath.startswith(split + "/"):
+            raise Gate1Error("OCR crop directory contradicts frozen split membership")
+        result[split].add(obj)
+    if not result["train"] or not result["val"]:
+        raise Gate1Error("formal inventory contains no train/val OCR crops")
+    return result
+
+
+def parse_ocr_list(raw: bytes, split: str, expected: set[str]) -> set[str]:
+    if split not in ("train", "val"):
+        raise Gate1Error("OCR list may only be validated for train/val")
+    if len(raw) > MAX_METADATA:
+        raise Gate1Error("OCR label list is too large")
+    entries = set()
+    try:
+        content = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise Gate1Error("OCR list is not UTF-8") from None
+    for line in content.splitlines():
+        fields = line.split("\t")
+        if len(fields) != 2 or not fields[1].strip():
+            raise Gate1Error("OCR label list has invalid path/text columns")
+        crop = relative(fields[0])
+        if not crop.startswith("images/"):
+            raise Gate1Error("OCR label list image path must be images/")
+        key = "ocr/" + crop
+        if key not in expected:
+            raise Gate1Error("OCR crop not owned by this frozen split")
+        if key in entries:
+            raise Gate1Error("duplicate crop in OCR label list")
+        entries.add(key)
+    if entries != expected:
+        raise Gate1Error("OCR list does not match frozen train/val crop inventory")
+    return entries
+
+
 def selected_keys(by_split: dict, by_object: dict) -> set[str]:
     selected = {"manifest.json", "yolo/data.yaml", "ocr/train.txt", "ocr/val.txt"}
-    # OCR training crops are listed in A\'s inventory. Include only train/val.
-    selected |= {key for key in by_object if key.startswith(
-        ("ocr/images/train/", "ocr/images/val/"))}
+    crops = assign_ocr_crops(by_split, by_object)
+    selected.update(crops["train"])
+    selected.update(crops["val"])
     image_keys = set()
     label_keys = set()
     annotation_keys = set()
@@ -209,14 +270,14 @@ def selected_keys(by_split: dict, by_object: dict) -> set[str]:
     missing = selected - set(by_object)
     if missing:
         raise Gate1Error("inventory lacks required train/val files")
-    # Forbid bundled training extras that are not represented by A's reviewed
-    # manifest (detect unreviewed images/labels in the published snapshot).
     for split in ("train", "val"):
         for kind, wanted in (("images", image_keys), ("labels", label_keys)):
             prefix = f"yolo/{kind}/{split}/"
             actual = {x for x in by_object if x.startswith(prefix)}
             if actual != {x for x in wanted if x.startswith(prefix)}:
                 raise Gate1Error("inventory has unreviewed train/val " + kind)
+    if selected & crops["locked_test"]:
+        raise Gate1Error("locked_test OCR crop must never be downloaded")
     if any("locked_test" in key.split("/") or key.startswith("ocr/test")
            for key in selected):
         raise Gate1Error("locked_test data must never be downloaded for Gate 1")
@@ -358,22 +419,15 @@ def verify_training_files(dest: Path, by_split: dict, manifest: dict, by_object:
                                    allow_nan=False).encode("utf-8")
             if "sha256:" + sha256(canonical) != item["annotation_sha256"]:
                 raise Gate1Error("annotation canonical SHA does not match reviewed record")
-        for line in (dest / f"ocr/{split}.txt").read_text(encoding="utf-8").splitlines():
-            fields = line.split("\t")
-            if len(fields) != 2 or not fields[1].strip():
-                raise Gate1Error("OCR label list has an invalid row")
-            crop = relative(fields[0])
-            if not crop.startswith(f"images/{split}/"):
-                raise Gate1Error("OCR crop crossed train/val")
-            name = f"ocr/{crop}"
-            if name not in by_object or name in seen or not (dest / name).is_file():
-                raise Gate1Error("OCR crop missing, duplicated, or unreviewed")
-            seen.add(name)
+        expected_crops = assign_ocr_crops(by_split, by_object)[split]
+        listed = parse_ocr_list(
+            (dest / f"ocr/{split}.txt").read_bytes(), split, expected_crops
+        )
+        for name in listed:
+            if not (dest / name).is_file():
+                raise Gate1Error("OCR crop is not downloaded")
             with Image.open(dest / name) as img:
                 img.verify()
-        actual = {k for k in by_object if k.startswith(f"ocr/images/{split}/")}
-        if seen != actual or not seen:
-            raise Gate1Error("OCR train/val list does not cover the frozen inventory")
 
 
 def run_gate1(
@@ -390,6 +444,16 @@ def run_gate1(
         raise Gate1Error("published manifest differs from frozen inventory")
     manifest, by_split = parse_manifest(raw, dataset_id, manifest_sha)
     selected = selected_keys(by_split, objects)
+    # Prefetch ONLY reviewed train/val OCR label lists before downloading
+    # hundreds of MB. These are not locked_test labels or annotations.
+    crop_owners = assign_ocr_crops(by_split, objects)
+    for split in ("train", "val"):
+        list_key = f"ocr/{split}.txt"
+        content = get_bytes(client, prefix + list_key)
+        expected = objects[list_key]
+        if len(content) != expected["bytes"] or sha256(content) != expected["sha256"]:
+            raise Gate1Error("remote OCR list fails formal inventory size/SHA")
+        parse_ocr_list(content, split, crop_owners[split])
     report = {
         "schema_version": "b-gate1-readonly-v1",
         "status": "metadata_verified" if metadata_only else "pending",
