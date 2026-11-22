@@ -1,5 +1,6 @@
 import io
 import json
+import threading
 import time
 from typing import List, Optional
 
@@ -47,6 +48,77 @@ store = (
 object_store = make_minio_store(settings)
 
 router = APIRouter(prefix="/api/v1")
+
+_native_adapter = None
+_native_lock = threading.Lock()
+
+
+def _get_native_adapter():
+    """Load B's native pipeline once; fail closed instead of falling back to mock."""
+    global _native_adapter
+    if _native_adapter is not None:
+        return _native_adapter
+    with _native_lock:
+        if _native_adapter is not None:
+            return _native_adapter
+        from services.inference.adapters import (
+            AdapterNotConfigured,
+            NativeAdapter,
+        )
+
+        required = {
+            "DATALOOP_NATIVE_DETECTOR_PATH": settings.native_detector_path,
+            "DATALOOP_NATIVE_RECOGNIZER_PATH": settings.native_recognizer_path,
+            "DATALOOP_NATIVE_PIPELINE_PATH": settings.native_pipeline_path,
+            "DATALOOP_NATIVE_PADDLEOCR_SOURCE": settings.native_paddleocr_source,
+            "DATALOOP_NATIVE_ARTIFACT_MANIFEST": settings.native_artifact_manifest,
+        }
+        missing = [name for name, value in required.items() if not value]
+        if missing:
+            raise AdapterNotConfigured(
+                "native inference is missing: " + ", ".join(missing)
+            )
+        adapter = NativeAdapter(
+            store.active_model(),
+            {
+                "detector": settings.native_detector_path,
+                "recognizer": settings.native_recognizer_path,
+            },
+            device=settings.native_device,
+            artifact_manifest_path=settings.native_artifact_manifest,
+            artifact_manifest_sha256=settings.native_artifact_manifest_sha256 or None,
+            pipeline_path=settings.native_pipeline_path,
+            paddleocr_source=settings.native_paddleocr_source,
+        )
+        adapter.load()
+        _native_adapter = adapter
+        return _native_adapter
+
+
+def _parsed_from_adapter(result):
+    return ParsedOutput(
+        detections=[
+            Detection(
+                box=Box(**item["box"]),
+                label=item["label"],
+                score=item["score"],
+            )
+            for item in result.detections
+        ],
+        ocr=[
+            OcrResult(
+                box_index=item["box_index"],
+                text=item["text"],
+                normalized_text=item.get("normalized_text"),
+                score=item.get("score"),
+            )
+            for item in result.ocr
+        ],
+        normalized_date=result.normalized_date,
+        date_format=result.date_format,
+        parse_status=result.parse_status,
+        warnings=list(result.warnings),
+    )
 
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 ALLOWED_MIME = {"image/jpeg", "image/png", "image/webp"}
@@ -163,29 +235,50 @@ async def predict(
     _store_call(lambda: store.active_model())
 
     started = time.perf_counter()
-    # Mock pipeline: replace with B's ONNX inference adapter at G1/G2.
-    box = Box(
-        x1=width * 0.1,
-        y1=height * 0.1,
-        x2=width * 0.9,
-        y2=height * 0.3,
-        label="date_region",
-    )
-    parsed = ParsedOutput(
-        detections=[Detection(box=box, label="date_region", score=0.90)],
-        ocr=[
-            OcrResult(
-                box_index=0,
-                text="2026.11.04",
-                normalized_text="2026-11-04",
-                score=0.90,
+    if settings.inference_backend == "native":
+        try:
+            adapter = _get_native_adapter()
+            image = Image.open(io.BytesIO(image_data)).convert("RGB")
+            result = adapter.predict(image)
+        except Exception as exc:
+            raise HTTPException(
+                status_code=503,
+                detail={
+                    "code": "INFERENCE_UNAVAILABLE",
+                    "message": str(exc)[:300],
+                },
             )
-        ],
-        normalized_date="2026-11-04",
-        date_format="YYYY.MM.DD",
-        parse_status="success",
-        warnings=[],
-    )
+        parsed = _parsed_from_adapter(result)
+        simulated = bool(result.simulated)
+        preprocess_version = result.preprocess_version or "native"
+        postprocess_version = result.postprocess_version or "native"
+    else:
+        # Mock pipeline: default until native runtime is configured.
+        box = Box(
+            x1=width * 0.1,
+            y1=height * 0.1,
+            x2=width * 0.9,
+            y2=height * 0.3,
+            label="date_region",
+        )
+        parsed = ParsedOutput(
+            detections=[Detection(box=box, label="date_region", score=0.90)],
+            ocr=[
+                OcrResult(
+                    box_index=0,
+                    text="2026.11.04",
+                    normalized_text="2026-11-04",
+                    score=0.90,
+                )
+            ],
+            normalized_date="2026-11-04",
+            date_format="YYYY.MM.DD",
+            parse_status="success",
+            warnings=[],
+        )
+        simulated = True
+        preprocess_version = "mock-v1"
+        postprocess_version = "mock-v1"
     latency_ms = (time.perf_counter() - started) * 1000.0
     snapshot_id = new_id("snap_")
     try:
@@ -209,9 +302,9 @@ async def predict(
         raw_output_uri=raw_output_uri,
         parsed_output=parsed,
         latency_ms=latency_ms,
-        preprocess_version="mock-v1",
-        postprocess_version="mock-v1",
-        simulated=True,
+        preprocess_version=preprocess_version,
+        postprocess_version=postprocess_version,
+        simulated=simulated,
         created_at=utcnow(),
     )
     return _store_call(lambda: store.add_snapshot(snapshot))
