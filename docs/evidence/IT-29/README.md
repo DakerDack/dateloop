@@ -20,6 +20,7 @@
 
 - 启动第二个 web 容器（7861），`API_BASE_URL=http://host.docker.internal:8090`，指向 native API。
 - 浏览器上传正式 val 图像 → 识别：界面显示真实模型 ID、`simulated=false`、真实日期与 OCR；截图 `ui-native-real.png`。
+- 为不把真实商品图带入仓库，截图中的商品图区域已做强模糊；UI 文本与结果保留。完整未打码截图只保留在仓库外本地演示目录。
 - UI 文案已改为按 `simulated` 动态显示，不再固定写“当前为 Mock”。
 
 ## 实现

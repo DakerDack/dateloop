@@ -21,6 +21,14 @@
 
 原始输出见 `e2e_smoke.txt` / `e2e_smoke.json`。
 
+## 完整 UI 演示（7861，真实商品图）
+
+- 先用 API warmup：`POST /predict` 201，0.58 s。
+- Gradio 7861 上传正式 val 商品图 → 识别：页面耗时 1.36 s，`simulated=false`，真实模型 ID 与日期/OCR 正常显示。
+- 完成正确反馈（`confirmed`）、有误反馈（`pending`）、刷新统计、部署页（active model + active policy）全流程。
+- 该次演示的截图包含真实商品图，保存在仓库外本地目录，**不提交仓库**；仓库内仅保留已脱敏的 IT-29 识别截图。
+- 该 UI 演示使用 native API（8090），不是 Docker 默认 Mock API。
+
 ## 说明
 
 - 随机生成的测试图不是真实商品图，`normalized_date=null` 不代表模型在真实数据上的表现。
