@@ -61,21 +61,46 @@ def sample(tmp_path):
 
 
 def test_equal_budget(sample):
-    result = select_pair(*sample, budget=3)
+    result = select_pair(*sample, budget=2)
 
-    assert len(result["random"]) == 3
-    assert len(result["feedback_uncertainty_diversity"]) == 3
+    assert len(result["random"]) == 2
+    assert len(result["feedback_uncertainty_diversity"]) == 2
+
+
+def test_group_disjoint_across_arms(sample):
+    # Five eligible groups, two per arm: one distinct group remains unused.
+    result = select_pair(*sample, budget=2, seed=42)
+    active = {row["group_id"] for row in result["feedback_uncertainty_diversity"]}
+    random_arm = {row["group_id"] for row in result["random"]}
+    assert len(active) == 2
+    assert len(random_arm) == 2
+    assert active.isdisjoint(random_arm)
+    assert result["arm_disjoint_policy"] == "active_first_random_on_remaining_groups"
+
+
+def test_rejects_insufficient_groups_for_two_arms(sample):
+    # Five eligible groups are enough for one budget=3 arm but not two.
+    with pytest.raises(ValueError, match="互斥双臂"):
+        select_pair(*sample, budget=3)
+
+
+def test_selected_groups_do_not_reappear_in_random(sample):
+    for seed in range(10):
+        result = select_pair(*sample, budget=2, seed=seed)
+        active = {r["group_id"] for r in result["feedback_uncertainty_diversity"]}
+        random_arm = {r["group_id"] for r in result["random"]}
+        assert active.isdisjoint(random_arm)
 
 
 def test_deterministic(sample):
-    a = select_pair(*sample, budget=3, seed=42)
-    b = select_pair(*sample, budget=3, seed=42)
+    a = select_pair(*sample, budget=2, seed=42)
+    b = select_pair(*sample, budget=2, seed=42)
 
     assert a == b
 
 
 def test_blocked_groups_excluded(sample):
-    result = select_pair(*sample, budget=3)
+    result = select_pair(*sample, budget=2)
 
     for arm in ("random", "feedback_uncertainty_diversity"):
         groups = [x["group_id"] for x in result[arm]]
