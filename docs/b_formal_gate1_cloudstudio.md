@@ -95,3 +95,22 @@ Keep the Git worktrees and original GPU environments unchanged. Never copy
 private data into Git or expose passwords/secret keys in screenshots.
 Report to the team only PASS/FAIL, train_images, val_images, selected_objects,
 and that locked_test object reads remained zero.
+
+## Real formal A inventory compatibility (2026-11-22)
+
+B locally verified A's privately provided *final* inventory has 7,289
+objects and includes OCR crops under the **flat** `ocr/images/<name>.png`
+namespace, not the earlier synthetic `ocr/images/<split>/` layout.
+B's `gate1_trainval.py` now assigns OCR crop ownership by matching each
+crop filename to exactly one canonical frozen source-image stem across all
+three manifest splits. It prohibits ambiguous mapping and cross-split
+references; only train+val crops can be selected for GET. Before any large
+transfer, metadata-only mode also reads and size/SHA-checks **only** the
+`ocr/train.txt` and `ocr/val.txt` label lists and requires exact ownership
+and crop coverage. It NEVER requests locked_test text, crops or annotations.
+The actual remote manifest and lists are **not** accepted until B Cloud
+Studio reports metadata_verified. The full dataset is **not** admitted until
+B returns Gate 1 PASS after byte-by-byte GET/SHA of all selected objects.
+
+CI includes a flat-layout synthetic regression and crossed-split negative
+case. Latest synthetic result: 91 passed; this is not remote verification.
