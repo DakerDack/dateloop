@@ -2,8 +2,9 @@
 
 - 日期：2026-11-22
 - 环境：本机 conda native runtime（CPU）+ 本地 Docker Compose（PostgreSQL/MinIO/API/worker）
-- 结论：C-side 全量 val 复现 B 的指标；policy 已激活；真实 ModelVersion 已注册并完成 switch/rollback
-- 重要边界：API `/predict` 仍使用内联 Mock；native 推理已通过 NativeAdapter 独立验证，尚未接入 API 请求路径
+- 结论：C-side 全量 val 复现 B 的指标；本地测试 policy 已激活；真实 ModelVersion 已注册并完成 switch/rollback
+- **治理边界**：这些是 C 本地测试结果；B 只确认 draft 阈值，尚未正式批准 active/registered/生产部署。仓库默认 policy 保持 draft，本地 active 配置为 `configs/admission_policy.v0-local.json`。
+- 重要边界：本机 native API 已接入真实推理；Docker API 默认仍为 Mock
 
 ## 1. C-side 全量 val（177 张）
 
@@ -25,7 +26,7 @@ C 侧独立复算与 B 的逐项计数、比率完全一致；locked_test 未参
 
 ## 2. 准入策略（B 已确认阈值）
 
-`configs/admission_policy.json` 已从 draft 改为 active：
+本机验证使用 `configs/admission_policy.v0-local.json`（active，**LOCAL TEST ONLY**，待 B 正式批准）；仓库默认 `configs/admission_policy.json` 已回退为 draft。以下为本地测试阈值：
 
 | 字段 | 值 |
 | --- | --- |
