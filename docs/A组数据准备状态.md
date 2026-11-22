@@ -5,7 +5,7 @@
 - 正式 V0 已冻结并上传。用户通过审核表确认了检测框、OCR 和分组，Label Studio 的来源预测血缘仍保留。训练、验证和锁定测试集分别有 1,413、177 和 177 张图，组与图像哈希均无跨划分重复。
 - C 已独立完成正式数据验收，严格校验锁定名单并逐对象核对 7,289 个远端对象，错误数为 0。[C 验收记录](https://github.com/DakerDack/dateloop/issues/5#issuecomment-7076167301)
 - B 已收到正式私密交接材料并修复 OCR 裁剪路径兼容性。V0 仍待 B 完成正式训练数据远端核验，并确认 YOLO、PaddleOCR 两个入口均能加载数据并启动训练。[B 交接记录](https://github.com/DakerDack/dateloop/pull/18#issuecomment-7076124230)
-- V1 排除组清单已准备，候选池仍待授权的真实未标注包装照片。正式 V0 模型就绪后，由 B 验证特征提取和选样。
+- V1 排除组清单已准备。本地试点有 8 张许可明确的真实照片，已通过 B 的候选清单读取检查。A、B 待确认正式来源和每轮预算，B、C 待确认反馈信号。正式 V0 模型就绪后，由 B 验证特征提取和选样。[V1 来源讨论](https://github.com/DakerDack/dateloop/issues/5#issuecomment-7076361798)
 
 以下保留数据准备过程和各次检查记录。正式版本的获取和验收见 [V0 数据交接](evidence/FORMAL_DATASET_ID_HANDOFF_20261121.md)。
 
