@@ -270,9 +270,20 @@ def stage_recognize(args):
                                      text=True).strip()
     if commit != SOURCE_COMMIT:
         raise E2EError("PaddleOCR source checkout changed")
+    dictionary = args.dictionary
+    if dictionary is None:
+        # Training resolved_config.yml pins the exact character dictionary.
+        import yaml
+        config = yaml.safe_load(args.ocr_config.read_text(encoding="utf-8"))
+        dictionary_path = config.get("Global", {}).get("character_dict_path")
+        if not isinstance(dictionary_path, str) or not dictionary_path:
+            raise E2EError("resolved OCR config has no character dictionary")
+        dictionary = Path(dictionary_path)
+    if not dictionary.is_file():
+        raise E2EError("OCR character dictionary unavailable")
     model = PaddleOcrCheckpointRecognizer(
         args.ocr_weights, config=args.ocr_config,
-        dictionary=args.dictionary, paddleocr_source=source, device=args.device
+        dictionary=dictionary, paddleocr_source=source, device=args.device
     )
     matched = correct = total_predictions = image_exact = 0
     detailed = []
@@ -357,8 +368,8 @@ def main():
         stage_detect(a)
     else:
         if any(x is None for x in (a.ocr_weights, a.ocr_config, a.ocr_metadata,
-                                   a.dictionary, a.paddleocr_source)):
-            p.error("recognize requires OCR weights/config/metadata/dictionary/source")
+                                   a.paddleocr_source)):
+            p.error("recognize requires OCR weights/config/metadata/source")
         stage_recognize(a)
 
 
