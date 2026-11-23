@@ -155,7 +155,8 @@ def prepare(args):
             tasks.append({'data': {'trial_id': task_id, 'image': url}})
             mapping.append((task_id, assignments[sample], sample, group, digest))
         write_json(stage / 'tasks.json', tasks)
-        with (stage / 'assignments_private.csv').open('w', encoding='utf-8', newline='') as stream:
+        assignment_path = stage / 'assignments_private.csv'
+        with assignment_path.open('w', encoding='utf-8', newline='') as stream:
             writer = csv.writer(stream)
             writer.writerow(('trial_id', 'arm', 'sample_id', 'group_id', 'image_sha256'))
             writer.writerows(mapping)
@@ -163,6 +164,7 @@ def prepare(args):
             'status': 'prepared_pending_real_annotation', 'images_per_arm': count, 'selection_seed': seed,
             'selection_sha256': selection_hash, 'protocol_sha256': protocol_hash,
             'freeze_record_sha256': sha256_file(args.freeze_record),
+            'assignments_sha256': sha256_file(assignment_path),
             'task_file_sha256': sha256_file(stage / 'tasks.json'), 'tasks': len(tasks), 'group_overlap': 0,
         })
         stage.rename(output)

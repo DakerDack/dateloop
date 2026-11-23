@@ -1,0 +1,237 @@
+"""Turn a V1 Label Studio export into review worksheets and two training additions."""
+
+import argparse
+import csv
+import json
+import math
+import re
+import tempfile
+from collections import Counter, defaultdict
+from pathlib import Path, PurePosixPath
+from statistics import median
+from urllib.parse import unquote, urlsplit
+
+from PIL import Image
+
+from build_reviewed_dataset import OCR_FIELDS, package_image, sha256
+from check_review_readiness import DETECTION_FIELDS, has_review_provenance, read_csv
+from prepare_v1_annotation_intake import IMAGE_SUFFIXES, read_json, require, sha256_file, verify_freeze, write_json
+from refresh_ocr_review import active_detection, crop_bounds, unique_index
+from score_annotation_efficiency_trial import task_index, timestamp
+
+
+ASSIGNMENT_FIELDS = {'trial_id', 'arm', 'sample_id', 'group_id', 'image_sha256'}
+TIME_FIELDS = ('initial_box_sec', 'initial_ocr_sec', 'qa_sec', 'rework_sec')
+EFFORT_FIELDS = ('review_id', *TIME_FIELDS, 'timing_source', 'timing_note')
+OCR_REVIEW_FIELDS = (*sorted(OCR_FIELDS), 'reviewer', 'reviewed_at')
+ATTRIBUTION_FIELDS = ('sample_id', 'group_id', 'title', 'author', 'license', 'license_url', 'source_url',
+                      'preview_url', 'preview_width', 'preview_height', 'asset_sha256')
+
+
+def write_csv(path, fields, rows):
+    with path.open('w', encoding='utf-8-sig', newline='') as stream:
+        writer = csv.DictWriter(stream, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def box_identity(annotation):
+    result = json.dumps(annotation['result'], sort_keys=True, separators=(',', ':'), ensure_ascii=False, allow_nan=False)
+    return str(annotation['id']), sha256(result.encode('utf-8'))
+
+
+def load_submissions(args, freeze):
+    count, seed = verify_freeze(freeze)
+    intake = args.intake
+    receipt = read_json(intake / 'intake_receipt.json')
+    require(receipt['status'] == 'prepared_pending_real_annotation' and receipt['images_per_arm'] == count
+            and receipt['selection_seed'] == seed and receipt['group_overlap'] == 0,
+            'Intake receipt differs from the frozen protocol.')
+    for path, key in ((args.freeze_record, 'freeze_record_sha256'), (intake / 'tasks.json', 'task_file_sha256'),
+                      (intake / 'assignments_private.csv', 'assignments_sha256')):
+        require(sha256_file(path) == receipt[key], f'Intake binding changed: {path.name}')
+    assignments = unique_index(read_csv(intake / 'assignments_private.csv', ASSIGNMENT_FIELDS), lambda r: r['trial_id'])
+    require(Counter(r['arm'] for r in assignments.values()) == {'active': count, 'random': count}
+            and len(assignments) == receipt['tasks'], 'Assignments differ from the frozen budget.')
+    for key in ('sample_id', 'group_id', 'image_sha256'):
+        values = {row[key] for row in assignments.values()}
+        require('' not in values and len(values) == len(assignments), f'Incomplete or duplicate assignment {key}.')
+
+    tasks = task_index(read_json(intake / 'tasks.json'))
+    submissions = task_index(read_json(args.label_studio_export))
+    require(submissions.keys() == tasks.keys() == assignments.keys(), 'Export must cover all assigned tasks exactly once.')
+    examples = {}
+    task_ids, annotation_ids = set(), set()
+    for rid, assignment in assignments.items():
+        require(re.fullmatch(r'v1-[0-9]{3,}', rid), f'Unexpected task identifier: {rid}')
+        task = submissions[rid]
+        expected_url = tasks[rid]['data']['image']
+        require(task['data']['image'] == expected_url and not task.get('predictions'), f'Unexpected image or predictions: {rid}')
+        filename = PurePosixPath(unquote(urlsplit(expected_url).query.removeprefix('d='))).name
+        image_name = PurePosixPath(filename)
+        require(image_name.stem == rid and image_name.suffix in IMAGE_SUFFIXES, f'Unexpected image name: {rid}')
+        path = intake / 'images' / filename
+        require(sha256_file(path) == assignment['image_sha256'], f'Intake image bytes changed: {rid}')
+
+        annotation = active_detection(task, rid)
+        operator = annotation['completed_by']
+        if isinstance(operator, dict):
+            operator = operator.get('id')
+        require(type(operator) is int and operator == args.labeler_id and args.labeler_id > 0
+                and type(task['id']) is int and task['id'] > 0 and task['id'] not in task_ids
+                and annotation['id'] not in annotation_ids,
+                f'Unexpected annotator or duplicate task/annotation ID: {rid}')
+        timestamp(annotation)
+        task_ids.add(task['id'])
+        annotation_ids.add(annotation['id'])
+        result = annotation['result']
+        require(result and all(r['type'] == 'rectanglelabels' and r['id'] for r in result), f'No reviewed date regions: {rid}')
+        regions = unique_index(result, lambda region: region['id'])
+        examples[rid] = (assignment, path, task['id'], annotation, regions)
+    return examples, receipt
+
+
+def prepare_review(stage, examples):
+    boxes, ocr, effort = [], [], []
+    (stage / 'ocr_crops').mkdir(parents=True)
+    for rid, (_, path, _, annotation, regions) in examples.items():
+        annotation_id, result_sha = box_identity(annotation)
+        boxes.append({'review_id': rid, 'annotation_id': annotation_id, 'result_sha256': result_sha})
+        effort.append({'review_id': rid})
+        with Image.open(path) as source:
+            require(source.getexif().get(274, 1) == 1, f'Image has unresolved EXIF rotation: {rid}')
+            image = source.convert('RGB')
+            for region_id, region in regions.items():
+                bounds = crop_bounds(region, image.size)
+                relative = f'ocr_crops/{rid}_{sha256(region_id.encode("utf-8"))[:24]}.png'
+                crop_path = stage / relative
+                image.crop(bounds).save(crop_path)
+                ocr.append({'review_id': rid, 'annotation_id': annotation_id, 'annotation_region_id': region_id,
+                            'crop_path': relative, 'crop_bounds': json.dumps(bounds), 'crop_sha256': sha256_file(crop_path)})
+    write_csv(stage / 'box_review.csv', DETECTION_FIELDS, boxes)
+    write_csv(stage / 'ocr_review.csv', OCR_REVIEW_FIELDS, ocr)
+    write_csv(stage / 'effort.csv', EFFORT_FIELDS, effort)
+    return {'images': len(boxes), 'crops': len(ocr)}
+
+
+def approved(row, label, reviewer, annotated_at):
+    require(row['review_status'] == 'accepted' and has_review_provenance(row)
+            and row['reviewer'].strip().casefold() == reviewer
+            and timestamp({'created_at': row['reviewed_at']}) >= annotated_at,
+            f'Missing or invalid independent review: {label}')
+
+
+def read_effort(path):
+    entries = unique_index(read_csv(path, set(EFFORT_FIELDS)), lambda r: r['review_id'])
+    for rid, row in entries.items():
+        for key in TIME_FIELDS:
+            value = row[key].strip()
+            if value:
+                seconds = float(value)
+                require(math.isfinite(seconds) and seconds >= 0 and row['timing_source'].strip(),
+                        f'Invalid or unsourced time: {rid}/{key}')
+                row[key] = seconds
+            else:
+                require(row['timing_note'].strip(), f'Missing time requires a reason: {rid}/{key}')
+                row[key] = None
+    return entries
+
+
+def arm_package(path, rows):
+    labels = [f"{crop['path'].removeprefix('ocr/')}\t{crop['text']}" for row in rows for crop in row['ocr_paths']]
+    (path / 'ocr/train.txt').write_text('\n'.join(labels) + '\n', encoding='utf-8')
+    totals = {}
+    for key in TIME_FIELDS:
+        values = [r['effort'][key] for r in rows if r['effort'][key] is not None]
+        totals[key] = {'valid': len(values), 'sum': sum(values) if values else None,
+                       'median': median(values) if values else None}
+    counts = {'images': len(rows), 'groups': len(rows), 'regions': len(labels)}
+    write_json(path / 'manifest.json', {'split': 'train', 'counts': counts, 'effort_totals': totals, 'rows': rows})
+    return counts
+
+
+def build_additions(stage, args, freeze, examples, receipt):
+    review = args.review_dir
+    reviewer = freeze['A_independent_reviewer'].strip().casefold()
+    boxes = unique_index(read_csv(review / 'box_review.csv', set(DETECTION_FIELDS)), lambda r: r['review_id'])
+    indexed_ocr = unique_index(read_csv(review / 'ocr_review.csv', set(OCR_REVIEW_FIELDS)),
+                               lambda r: (r['review_id'], r['annotation_region_id']))
+    effort = read_effort(review / 'effort.csv')
+    expected_regions = {(rid, region) for rid, (_, _, _, _, regions) in examples.items() for region in regions}
+    require(boxes.keys() == effort.keys() == examples.keys()
+            and indexed_ocr.keys() == expected_regions,
+            'Review and effort must cover the exact assignments and date regions.')
+
+    require(sha256_file(args.source_audit) == freeze['source_and_v0_exclusion_audit_sha256'], 'Source audit differs from the freeze.')
+    sources = unique_index(read_json(args.source_audit)['records'], lambda row: row['sample_id'])
+    arms = defaultdict(list)
+    for arm in ('active', 'random'):
+        for directory in ('yolo/images/train', 'yolo/labels/train', 'ocr/images', 'annotations'):
+            (stage / arm / directory).mkdir(parents=True)
+    for rid, (assignment, path, task_id, annotation, regions) in examples.items():
+        annotated_at = timestamp(annotation)
+        box = boxes[rid]
+        approved(box, rid, reviewer, annotated_at)
+        require((box['annotation_id'], box['result_sha256']) == box_identity(annotation), f'Detection changed after review: {rid}')
+        ocr = {region: indexed_ocr[rid, region] for region in regions}
+        for region, row in ocr.items():
+            approved(row, f'{rid}/{region}', reviewer, annotated_at)
+        arm = assignment['arm']
+        source = sources[assignment['sample_id']]
+        require((source['group_id'], source['asset_sha256']) == (assignment['group_id'], assignment['image_sha256']),
+                f'Source attribution differs from the assignment: {rid}')
+        row = package_image(stage / arm, {**assignment, 'review_id': rid, 'split': 'train'}, annotation,
+                            args.intake, ocr, review, image_name=path.name)
+        ocr_reviews = [{key: review_row[key] for key in ('annotation_region_id', 'reviewer', 'reviewed_at')}
+                       for review_row in ocr.values()]
+        arms[arm].append({**row, 'sample_id': assignment['sample_id'], 'label_studio_task_id': task_id,
+                          'label_studio_annotation_id': annotation['id'], 'annotator': freeze['A_labeler'],
+                          'box_review': box, 'ocr_reviews': ocr_reviews, 'effort': effort[rid],
+                          'attribution': {field: source[field] for field in ATTRIBUTION_FIELDS}})
+    counts = {arm: arm_package(stage / arm, rows) for arm, rows in arms.items()}
+    write_json(stage / 'handoff_receipt.json', {
+        'status': 'independently_reviewed_training_additions', 'counts': counts, 'group_overlap': 0,
+        'v0_manifest_sha256': freeze['v0_manifest_sha256'], 'selection_sha256': receipt['selection_sha256'],
+        'intake_receipt_sha256': sha256_file(args.intake / 'intake_receipt.json'),
+        'label_studio_export_sha256': sha256_file(args.label_studio_export),
+        'arm_manifest_sha256': {arm: sha256_file(stage / arm / 'manifest.json') for arm in arms},
+    })
+    return counts
+
+
+def run(args):
+    require(not args.output.exists(), 'Choose a new output directory.')
+    freeze = read_json(args.freeze_record)
+    examples, receipt = load_submissions(args, freeze)
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=args.output.parent, prefix='.v1-review-') as temp:
+        stage = Path(temp) / 'result'
+        stage.mkdir()
+        if args.mode == 'prepare-review':
+            result = prepare_review(stage, examples)
+        else:
+            result = build_additions(stage, args, freeze, examples, receipt)
+        stage.rename(args.output)
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    modes = parser.add_subparsers(dest='mode', required=True)
+    for mode in ('prepare-review', 'package'):
+        command = modes.add_parser(mode)
+        for name in ('intake', 'freeze-record', 'label-studio-export', 'output'):
+            command.add_argument('--' + name, type=Path, required=True)
+        command.add_argument('--labeler-id', type=int, required=True, help='Label Studio account ID of the frozen annotator.')
+        if mode == 'package':
+            command.add_argument('--review-dir', type=Path, required=True)
+            command.add_argument('--source-audit', type=Path, required=True)
+    try:
+        result = run(parser.parse_args())
+    except (OSError, ValueError, KeyError, TypeError, csv.Error) as exc:
+        parser.exit(1, f'V1 annotation return failed: {exc}\n')
+    print(json.dumps(result, indent=2))
+
+
+if __name__ == '__main__':
+    main()

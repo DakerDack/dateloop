@@ -86,12 +86,13 @@ def approved_crop(row, current_id, image, bounds, ocr_root):
     return text, data, digest
 
 
-def package_image(stage, row, annotation, studio, ocr_rows, ocr_root):
+def package_image(stage, row, annotation, studio, ocr_rows, ocr_root, *, image_name=None):
     rid, split = row["review_id"], row["split"]
-    image_path = f"yolo/images/{split}/{rid}.jpg"
+    image_name = image_name or f"{rid}.jpg"
+    image_path = f"yolo/images/{split}/{image_name}"
     label_path = f"yolo/labels/{split}/{rid}.txt"
     annotation_path = f"annotations/{rid}.json"
-    image_bytes = (studio / "images" / f"{rid}.jpg").read_bytes()
+    image_bytes = (studio / "images" / image_name).read_bytes()
     if sha256(image_bytes) != row["image_sha256"]:
         raise ValueError(f"image bytes changed: {rid}")
     regions = unique_index(
@@ -102,8 +103,9 @@ def package_image(stage, row, annotation, studio, ocr_rows, ocr_root):
         raise ValueError(f"OCR review coverage differs from date regions: {rid}")
     labels, crops = [], []
     with Image.open(io.BytesIO(image_bytes)) as source:
-        if source.format != "JPEG":
-            raise ValueError(f"expected an oriented JPEG: {rid}")
+        expected_format = {".jpg": "JPEG", ".jpeg": "JPEG", ".png": "PNG"}[Path(image_name).suffix]
+        if source.format != expected_format:
+            raise ValueError(f"expected an oriented {expected_format}: {rid}")
         image = source.convert("RGB")
         for region_id, region in sorted(regions.items()):
             try:

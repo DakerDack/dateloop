@@ -6,8 +6,12 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
+from PIL import Image
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts'))
 
+from package_v1_reviewed_annotations import EFFORT_FIELDS, OCR_REVIEW_FIELDS, TIME_FIELDS, run, write_csv
+from check_review_readiness import DETECTION_FIELDS
 from prepare_v1_annotation_intake import OFFLINE_POLICY, prepare, sha256_file, write_json
 
 
@@ -21,11 +25,15 @@ class V1AnnotationIntakeTest(unittest.TestCase):
         audit = []
         with pool.open('a', encoding='utf-8') as stream:
             for index in range(3):
-                image = root / f'photo-{index}.jpg'
-                image.write_bytes(f'fixture image bytes {index}'.encode())
+                suffix = '.png' if index == 1 else '.jpg'
+                image = root / f'photo-{index}{suffix}'
+                Image.new('RGB', (100, 60), (60 * index, 20, 45)).save(image)
                 row = {'sample_id': f'sample-{index}', 'group_id': f'group-{index}', 'image_path': image.name, 'split': 'pool'}
                 stream.write(json.dumps(row) + '\n')
-                audit.append({**row, 'asset_sha256': sha256_file(image)})
+                audit.append({**row, 'asset_sha256': sha256_file(image), 'title': image.name,
+                              'author': 'Synthetic Fixture', 'license': 'CC0', 'license_url': 'https://example.com/license',
+                              'source_url': 'https://example.com/image', 'preview_url': 'https://example.com/preview',
+                              'preview_width': 100, 'preview_height': 60})
         write_json(root / 'blocked_groups.json', ['excluded'])
         write_json(root / 'feedback_scores.json', {row['sample_id']: 0 for row in audit})
         self.args = SimpleNamespace(dataset_dir=root, freeze_record=root / 'freeze.json', selection=root / 'selection.json',
@@ -67,7 +75,7 @@ class V1AnnotationIntakeTest(unittest.TestCase):
         self.assertEqual({row['arm'] for row in rows}, {'active', 'random'})
         self.assertEqual({row['group_id'] for row in rows}, {'group-0', 'group-1'})
         for row in rows:
-            output = self.args.output / 'images' / (row['trial_id'] + '.jpg')
+            output = next((self.args.output / 'images').glob(row['trial_id'] + '.*'))
             self.assertEqual(sha256_file(output), row['image_sha256'])
 
     def test_unfrozen_or_same_reviewer_is_rejected(self):
@@ -103,6 +111,66 @@ class V1AnnotationIntakeTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'image bytes or mappings'):
             prepare(self.args)
         self.assertFalse(self.args.output.exists())
+
+    def review_fixture(self):
+        prepare(self.args)
+        tasks = json.loads((self.args.output / 'tasks.json').read_bytes())
+        for index, task in enumerate(tasks, 1):
+            task['id'] = index
+            task['annotations'] = [{'id': index + 100, 'completed_by': {'id': 42}, 'was_cancelled': False,
+                                    'created_at': '2026-11-23T08:00:00Z', 'result': [
+                                        {'id': 'r1', 'type': 'rectanglelabels', 'original_width': 100, 'original_height': 60,
+                                         'value': {'x': 10, 'y': 20, 'width': 30, 'height': 25, 'rectanglelabels': ['date_region']}}
+                                    ]}]
+        root = self.args.dataset_dir
+        export = root / 'export.json'
+        write_json(export, tasks)
+        review = root / 'review'
+        options = SimpleNamespace(mode='prepare-review', intake=self.args.output, freeze_record=self.args.freeze_record,
+                                  label_studio_export=export, output=review, labeler_id=42)
+        self.assertEqual(run(options), {'images': 2, 'crops': 2})
+        options.mode, options.output, options.review_dir = 'package', root / 'handoff', review
+        options.source_audit = self.args.source_audit
+        return options, tasks
+
+    def approve_fixture(self, review):
+        approval = {'review_status': 'accepted', 'reviewer': 'reviewer-two', 'reviewed_at': '2026-11-23T08:10:00Z'}
+        for name, fields, updates in (
+            ('box_review.csv', DETECTION_FIELDS, approval),
+            ('ocr_review.csv', OCR_REVIEW_FIELDS, {**approval, 'confirmed_transcription': '2026.11.23'}),
+            ('effort.csv', EFFORT_FIELDS, {**dict.fromkeys(TIME_FIELDS, 4), 'timing_source': 'Fixture'}),
+        ):
+            path = review / name
+            with path.open(encoding='utf-8-sig', newline='') as stream:
+                rows = list(csv.DictReader(stream))
+            write_csv(path, fields, ({**row, **updates} for row in rows))
+
+    def test_review_and_package_keep_both_arms_and_original_images(self):
+        opts, _ = self.review_fixture()
+        self.approve_fixture(opts.review_dir)
+        self.assertEqual(run(opts), dict.fromkeys(('active', 'random'), {'images': 1, 'groups': 1, 'regions': 1}))
+        for arm, suffix, sample in (('active', '.jpg', 'sample-0'), ('random', '.png', 'sample-1')):
+            root = opts.output / arm
+            manifest = json.loads((root / 'manifest.json').read_bytes())
+            self.assertEqual(manifest['effort_totals']['qa_sec'], {'valid': 1, 'sum': 4, 'median': 4})
+            row = manifest['rows'][0]
+            self.assertEqual(row['sample_id'], sample)
+            self.assertEqual(Path(row['image_path']).suffix, suffix)
+            self.assertEqual(sha256_file(root / row['image_path']), row['image_sha256'])
+            crop, text = (root / 'ocr/train.txt').read_text(encoding='utf-8').strip().split('\t')
+            self.assertEqual(text, '2026.11.23')
+            self.assertTrue((root / 'ocr' / crop).is_file())
+            self.assertTrue((root / row['yolo_label_path']).read_text().startswith('0 '))
+            self.assertFalse((root / 'yolo/images/locked_test').exists())
+
+    def test_editing_a_reviewed_box_cannot_reuse_approval(self):
+        opts, tasks = self.review_fixture()
+        self.approve_fixture(opts.review_dir)
+        tasks[0]['annotations'][0]['result'][0]['value']['width'] += 1
+        write_json(opts.label_studio_export, tasks)
+        with self.assertRaisesRegex(ValueError, 'Detection changed after review'):
+            run(opts)
+        self.assertFalse(opts.output.exists())
 
 
 if __name__ == '__main__':
