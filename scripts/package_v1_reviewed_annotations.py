@@ -18,8 +18,9 @@ from PIL import Image
 from build_reviewed_dataset import OCR_FIELDS, package_image, sha256
 from check_review_readiness import DETECTION_FIELDS, has_review_provenance, read_csv
 from prepare_v1_annotation_intake import IMAGE_SUFFIXES, read_json, require, sha256_file, verify_freeze, write_json
-from refresh_ocr_review import active_detection, crop_bounds, unique_index
+from refresh_ocr_review import active_detection, unique_index
 from score_annotation_efficiency_trial import task_index, timestamp
+from v1_region_geometry import V1Region
 
 
 ASSIGNMENT_FIELDS = {'trial_id', 'arm', 'sample_id', 'group_id', 'image_sha256'}
@@ -109,12 +110,13 @@ def prepare_review(stage, examples):
             require(source.getexif().get(274, 1) == 1, f'Image has unresolved EXIF rotation: {rid}')
             image = source.convert('RGB')
             for region_id, region in regions.items():
-                bounds = crop_bounds(region, image.size)
+                geometry = V1Region(region, image.size)
                 relative = f'ocr_crops/{rid}_{sha256(region_id.encode("utf-8"))[:24]}.png'
                 crop_path = stage / relative
-                image.crop(bounds).save(crop_path)
+                geometry.crop(image).save(crop_path)
                 ocr.append({'review_id': rid, 'annotation_id': annotation_id, 'annotation_region_id': region_id,
-                            'crop_path': relative, 'crop_bounds': json.dumps(bounds), 'crop_sha256': sha256_file(crop_path)})
+                            'crop_path': relative, 'crop_bounds': json.dumps(geometry.crop_geometry),
+                            'crop_sha256': sha256_file(crop_path)})
     write_csv(stage / 'box_review.csv', DETECTION_FIELDS, boxes)
     write_csv(stage / 'ocr_review.csv', OCR_REVIEW_FIELDS, ocr)
     write_csv(stage / 'effort.csv', EFFORT_FIELDS, effort)
@@ -171,7 +173,7 @@ def review_handoff(stage, args, freeze, examples, receipt):
                 row = ocr[rid, region_id]
                 relative = f'ocr_crops/{rid}_{sha256(region_id.encode("utf-8"))[:24]}.png'
                 require(row['crop_path'] == relative and row['annotation_id'] == box['annotation_id']
-                        and json.loads(row['crop_bounds']) == list(crop_bounds(region, source.size)),
+                        and json.loads(row['crop_bounds']) == V1Region(region, source.size).crop_geometry,
                         f'OCR worksheet refers to a different region: {rid}/{region_id}')
                 crop_bytes = (args.review_dir / relative).read_bytes()
                 require(sha256(crop_bytes) == row['crop_sha256'], f'OCR crop bytes changed: {rid}/{region_id}')
@@ -248,7 +250,7 @@ def build_additions(stage, args, freeze, examples, receipt):
         require((source['group_id'], source['asset_sha256']) == (assignment['group_id'], assignment['image_sha256']),
                 f'Source attribution differs from the assignment: {rid}')
         row = package_image(stage / arm, {**assignment, 'review_id': rid, 'split': 'train'}, annotation,
-                            args.intake, ocr, review, image_name=path.name)
+                            args.intake, ocr, review, image_name=path.name, region_geometry=V1Region)
         ocr_reviews = [{key: review_row[key] for key in ('annotation_region_id', 'reviewer', 'reviewed_at')}
                        for review_row in ocr.values()]
         arms[arm].append({**row, 'sample_id': assignment['sample_id'], 'label_studio_task_id': task_id,

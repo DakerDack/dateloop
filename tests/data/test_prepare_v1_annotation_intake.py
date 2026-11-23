@@ -175,6 +175,35 @@ class V1AnnotationIntakeTest(unittest.TestCase):
             run(opts)
         self.assertFalse(opts.output.exists())
 
+    def test_rotated_annotation_runs_through_blind_handoff_and_training_pack(self):
+        opts, tasks = self.review_fixture()
+        target = tasks[0]
+        result = target['annotations'][0]['result'][0]
+        result['value'].update(x=30, y=20, width=30, height=25, rotation=90)
+        write_json(opts.label_studio_export, tasks)
+        original = opts.label_studio_export.read_bytes()
+        opts.mode, opts.output = 'prepare-review', self.args.dataset_dir / 'rotated-review'
+        self.assertEqual(run(opts), {'images': 2, 'crops': 2})
+        opts.review_dir = opts.output
+        opts.first_label_studio_export.write_bytes(original)
+        opts.mode, opts.output = 'review-handoff', self.args.dataset_dir / 'rotated-handoff'
+        with ZipFile(opts.output / run(opts)['bundle']) as bundle:
+            exported = json.loads(bundle.read('review_annotations.json'))
+            observed = next(x['annotations'][0]['result'][0] for x in exported if x['id'] == target['id'])
+            self.assertEqual(observed['value']['rotation'], 90)
+        self.approve_fixture(opts.review_dir)
+        opts.mode, opts.output = 'package', self.args.dataset_dir / 'rotated-packages'
+        run(opts)
+        rid = target['data']['trial_id']
+        label = next(opts.output.glob(f'*/yolo/labels/train/{rid}.txt'))
+        coords = label.read_text(encoding='utf-8').split()
+        self.assertEqual(coords[0], '0')
+        self.assertEqual(tuple(map(float, coords[1:])), (0.225, 0.45, 0.15, 0.5))
+        crop = next(opts.output.glob(f'*/ocr/images/{rid}_*.png'))
+        with Image.open(crop) as rectified:
+            self.assertEqual(rectified.size, (30, 15))
+        self.assertEqual(opts.label_studio_export.read_bytes(), original)
+
     def test_blind_handoff_contains_exact_current_material_without_arm_mapping(self):
         opts, tasks = self.review_fixture()
         opts.mode = 'review-handoff'

@@ -66,11 +66,11 @@ def reviewed_plan(path, reviewed, exclusions=None):
     return rows, plan
 
 
-def approved_crop(row, current_id, image, bounds, ocr_root):
+def approved_crop(row, current_id, expected, geometry, ocr_root):
     text = row["confirmed_transcription"]
     if row["review_status"] != "accepted" or not text.strip() or any(c in text for c in "\r\n\t"):
         raise ValueError("OCR transcription is unreviewed or invalid")
-    if row["annotation_id"] != str(current_id) or json.loads(row["crop_bounds"]) != list(bounds):
+    if row["annotation_id"] != str(current_id) or json.loads(row["crop_bounds"]) != geometry:
         raise ValueError("OCR review refers to different annotation coordinates")
     relative = Path(row["crop_path"])
     if len(relative.parts) != 2 or relative.parts[0] != "ocr_crops" or relative.suffix != ".png":
@@ -79,14 +79,13 @@ def approved_crop(row, current_id, image, bounds, ocr_root):
     digest = sha256(data)
     if digest != row["crop_sha256"]:
         raise ValueError("OCR crop bytes changed")
-    expected = image.crop(bounds)
     with Image.open(io.BytesIO(data)) as actual:
         if actual.format != "PNG" or actual.size != expected.size or actual.convert("RGB").tobytes() != expected.tobytes():
             raise ValueError("OCR crop pixels do not match the reviewed detection region")
     return text, data, digest
 
 
-def package_image(stage, row, annotation, studio, ocr_rows, ocr_root, *, image_name=None):
+def package_image(stage, row, annotation, studio, ocr_rows, ocr_root, *, image_name=None, region_geometry=None):
     rid, split = row["review_id"], row["split"]
     image_name = image_name or f"{rid}.jpg"
     image_path = f"yolo/images/{split}/{image_name}"
@@ -109,19 +108,25 @@ def package_image(stage, row, annotation, studio, ocr_rows, ocr_root, *, image_n
         image = source.convert("RGB")
         for region_id, region in sorted(regions.items()):
             try:
-                bounds = crop_bounds(region, image.size)
-                text, data, digest = approved_crop(ocr_rows[region_id], annotation["id"], image, bounds, ocr_root)
+                if region_geometry is None:
+                    bounds = crop_bounds(region, image.size)
+                    crop = image.crop(bounds)
+                    x, y, w, h = (region["value"][key] / 100 for key in ("x", "y", "width", "height"))
+                    box = [x + w / 2, y + h / 2, w, h]
+                    geometry = list(bounds)
+                else:
+                    projected = region_geometry(region, image.size)
+                    crop, geometry, box = projected.crop(image), projected.crop_geometry, projected.yolo_box
+                text, data, digest = approved_crop(ocr_rows[region_id], annotation["id"], crop, geometry, ocr_root)
             except (OSError, KeyError, TypeError, ValueError) as exc:
                 raise ValueError(f"{rid}/{region_id}: {exc}") from exc
-            x, y, w, h = (region["value"][key] / 100 for key in ("x", "y", "width", "height"))
-            box = [x + w / 2, y + h / 2, w, h]
             labels.append("0 " + " ".join(format(coord, ".12g") for coord in box))
             name = f"{rid}_{sha256(region_id.encode('utf-8'))[:24]}.png"
             relative = f"ocr/images/{name}"
             with (stage / relative).open("xb") as stream:
                 stream.write(data)
             crops.append({
-                "region_id": region_id, "box_yolo": box, "crop_bounds": bounds,
+                "region_id": region_id, "box_yolo": box, "crop_bounds": geometry,
                 "path": relative, "sha256": digest, "text": text,
             })
     (stage / image_path).write_bytes(image_bytes)

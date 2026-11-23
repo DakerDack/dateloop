@@ -14,6 +14,8 @@ python scripts/prepare_v1_annotation_intake.py --selection PATH_TO_SELECTION --s
 
 ## 复核与两臂交付
 
+保留 Label Studio 提交的旋转框。YOLO 标签取旋转框四个角点的最小水平外接矩形。OCR 沿原旋转框重采样并转正。水平框保留原有裁剪和边距。`ocr_review.csv` 的 `crop_bounds` 对水平框仍记录像素边界数组，对旋转框记录原框坐标、角度、输出尺寸和重采样方式。复核时按原框和对应的转正裁剪检查日期范围与原文。
+
 标注员完成画框后，从 Label Studio 导出完整 JSON，保留原始首次有效提交记录和经复核修正后的导出。用冻结标注员的 Label Studio 数字账号 ID 生成复核工作表和 OCR 裁剪。若画框发生改变，重新生成复核目录，只在核对新框及裁剪后重新签收。
 
 ```text
