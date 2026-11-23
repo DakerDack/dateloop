@@ -7,9 +7,11 @@ import math
 import re
 import tempfile
 from collections import Counter, defaultdict
+from io import BytesIO, StringIO
 from pathlib import Path, PurePosixPath
 from statistics import median
 from urllib.parse import unquote, urlsplit
+from zipfile import ZIP_DEFLATED, ZipFile
 
 from PIL import Image
 
@@ -28,11 +30,16 @@ ATTRIBUTION_FIELDS = ('sample_id', 'group_id', 'title', 'author', 'license', 'li
                       'preview_url', 'preview_width', 'preview_height', 'asset_sha256')
 
 
+def csv_bytes(fields, rows):
+    stream = StringIO(newline='')
+    writer = csv.DictWriter(stream, fieldnames=fields)
+    writer.writeheader()
+    writer.writerows(rows)
+    return stream.getvalue().encode('utf-8-sig')
+
+
 def write_csv(path, fields, rows):
-    with path.open('w', encoding='utf-8-sig', newline='') as stream:
-        writer = csv.DictWriter(stream, fieldnames=fields)
-        writer.writeheader()
-        writer.writerows(rows)
+    path.write_bytes(csv_bytes(fields, rows))
 
 
 def box_identity(annotation):
@@ -121,8 +128,62 @@ def approved(row, label, reviewer, annotated_at):
             f'Missing or invalid independent review: {label}')
 
 
-def read_effort(path):
-    entries = unique_index(read_csv(path, set(EFFORT_FIELDS)), lambda r: r['review_id'])
+def review_tables(review, examples):
+    boxes = unique_index(read_csv(review / 'box_review.csv', set(DETECTION_FIELDS)), lambda r: r['review_id'])
+    ocr = unique_index(read_csv(review / 'ocr_review.csv', set(OCR_REVIEW_FIELDS)),
+                       lambda r: (r['review_id'], r['annotation_region_id']))
+    effort = unique_index(read_csv(review / 'effort.csv', set(EFFORT_FIELDS)), lambda r: r['review_id'])
+    expected_regions = {(rid, region) for rid, (_, _, _, _, regions) in examples.items() for region in regions}
+    require(boxes.keys() == effort.keys() == examples.keys() and ocr.keys() == expected_regions,
+            'Review and effort must cover the exact assignments and date regions.')
+    return boxes, ocr, effort
+
+
+def review_handoff(stage, args, examples, receipt):
+    boxes, ocr, effort = review_tables(args.review_dir, examples)
+    task_rows, submissions, files = [], [], {}
+    for rid, (assignment, path, task_id, annotation, regions) in examples.items():
+        box = boxes[rid]
+        require((box['annotation_id'], box['result_sha256']) == box_identity(annotation),
+                f'Detection changed after review worksheet generation: {rid}')
+        image_path = f'images/{path.name}'
+        image_bytes = path.read_bytes()
+        require(sha256(image_bytes) == assignment['image_sha256'], f'Intake image bytes changed: {rid}')
+        files[image_path] = image_bytes
+        data = {'trial_id': rid, 'image': image_path}
+        task_rows.append({'data': data, 'id': task_id})
+        result = {key: annotation[key] for key in ('id', 'created_at', 'was_cancelled', 'result')}
+        if annotation.get('updated_at'):
+            result['updated_at'] = annotation['updated_at']
+        submissions.append({'data': data, 'id': task_id, 'annotations': [result]})
+        with Image.open(BytesIO(image_bytes)) as source:
+            for region_id, region in regions.items():
+                row = ocr[rid, region_id]
+                relative = f'ocr_crops/{rid}_{sha256(region_id.encode("utf-8"))[:24]}.png'
+                require(row['crop_path'] == relative and row['annotation_id'] == box['annotation_id']
+                        and json.loads(row['crop_bounds']) == list(crop_bounds(region, source.size)),
+                        f'OCR worksheet refers to a different region: {rid}/{region_id}')
+                crop_bytes = (args.review_dir / relative).read_bytes()
+                require(sha256(crop_bytes) == row['crop_sha256'], f'OCR crop bytes changed: {rid}/{region_id}')
+                files[relative] = crop_bytes
+
+    for name, payload in (('tasks.json', task_rows), ('review_annotations.json', submissions), ('intake_receipt.json', receipt)):
+        files[name] = (json.dumps(payload, ensure_ascii=False, indent=2) + '\n').encode('utf-8')
+    for name, columns, rows in (('box_review.csv', DETECTION_FIELDS, boxes), ('ocr_review.csv', OCR_REVIEW_FIELDS, ocr),
+                                ('effort.csv', EFFORT_FIELDS, effort)):
+        files[name] = csv_bytes(columns, ({key: row[key] for key in columns} for row in rows.values()))
+    summary = {'status': 'prepared_for_independent_review', 'images': len(task_rows), 'crops': len(ocr),
+               'files_sha256': {name: sha256(data) for name, data in files.items()},
+               'freeze_record_sha256': receipt['freeze_record_sha256']}
+    archive = stage / 'reviewer_handoff.zip'
+    with ZipFile(archive, 'w', compression=ZIP_DEFLATED) as bundle:
+        for name, data in files.items():
+            bundle.writestr(name, data)
+        bundle.writestr('review_handoff_receipt.json', json.dumps(summary, indent=2) + '\n')
+    return {'images': len(task_rows), 'crops': len(ocr), 'bundle': archive.name, 'sha256': sha256_file(archive)}
+
+
+def validate_effort(entries):
     for rid, row in entries.items():
         for key in TIME_FIELDS:
             value = row[key].strip()
@@ -134,7 +195,6 @@ def read_effort(path):
             else:
                 require(row['timing_note'].strip(), f'Missing time requires a reason: {rid}/{key}')
                 row[key] = None
-    return entries
 
 
 def arm_package(path, rows):
@@ -153,14 +213,8 @@ def arm_package(path, rows):
 def build_additions(stage, args, freeze, examples, receipt):
     review = args.review_dir
     reviewer = freeze['A_independent_reviewer'].strip().casefold()
-    boxes = unique_index(read_csv(review / 'box_review.csv', set(DETECTION_FIELDS)), lambda r: r['review_id'])
-    indexed_ocr = unique_index(read_csv(review / 'ocr_review.csv', set(OCR_REVIEW_FIELDS)),
-                               lambda r: (r['review_id'], r['annotation_region_id']))
-    effort = read_effort(review / 'effort.csv')
-    expected_regions = {(rid, region) for rid, (_, _, _, _, regions) in examples.items() for region in regions}
-    require(boxes.keys() == effort.keys() == examples.keys()
-            and indexed_ocr.keys() == expected_regions,
-            'Review and effort must cover the exact assignments and date regions.')
+    boxes, indexed_ocr, effort = review_tables(review, examples)
+    validate_effort(effort)
 
     require(sha256_file(args.source_audit) == freeze['source_and_v0_exclusion_audit_sha256'], 'Source audit differs from the freeze.')
     sources = unique_index(read_json(args.source_audit)['records'], lambda row: row['sample_id'])
@@ -209,6 +263,8 @@ def run(args):
         stage.mkdir()
         if args.mode == 'prepare-review':
             result = prepare_review(stage, examples)
+        elif args.mode == 'review-handoff':
+            result = review_handoff(stage, args, examples, receipt)
         else:
             result = build_additions(stage, args, freeze, examples, receipt)
         stage.rename(args.output)
@@ -218,13 +274,14 @@ def run(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_subparsers(dest='mode', required=True)
-    for mode in ('prepare-review', 'package'):
+    for mode in ('prepare-review', 'review-handoff', 'package'):
         command = modes.add_parser(mode)
         for name in ('intake', 'freeze-record', 'label-studio-export', 'output'):
             command.add_argument('--' + name, type=Path, required=True)
         command.add_argument('--labeler-id', type=int, required=True, help='Label Studio account ID of the frozen annotator.')
-        if mode == 'package':
+        if mode != 'prepare-review':
             command.add_argument('--review-dir', type=Path, required=True)
+        if mode == 'package':
             command.add_argument('--source-audit', type=Path, required=True)
     try:
         result = run(parser.parse_args())

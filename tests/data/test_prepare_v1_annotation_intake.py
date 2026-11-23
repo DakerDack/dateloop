@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from zipfile import ZipFile
 
 from PIL import Image
 
@@ -169,6 +170,41 @@ class V1AnnotationIntakeTest(unittest.TestCase):
         tasks[0]['annotations'][0]['result'][0]['value']['width'] += 1
         write_json(opts.label_studio_export, tasks)
         with self.assertRaisesRegex(ValueError, 'Detection changed after review'):
+            run(opts)
+        self.assertFalse(opts.output.exists())
+
+    def test_blind_handoff_contains_exact_current_material_without_arm_mapping(self):
+        opts, tasks = self.review_fixture()
+        opts.mode = 'review-handoff'
+        for task in tasks:
+            task['data']['selection_arm'] = 'hidden-arm'
+            task['annotations'][0]['completed_by']['email'] = 'private@example.com'
+        write_json(opts.label_studio_export, tasks)
+        summary = run(opts)
+        artifact = opts.output / summary['bundle']
+        self.assertEqual(sha256_file(artifact), summary['sha256'])
+        with ZipFile(artifact) as bundle:
+            files = set(bundle.namelist())
+            receipt = json.loads(bundle.read('review_handoff_receipt.json'))
+            self.assertEqual(files - {'review_handoff_receipt.json'}, set(receipt['files_sha256']))
+            self.assertEqual(files - {name for name in files if name.startswith(('images/', 'ocr_crops/'))}, {
+                'tasks.json', 'review_annotations.json', 'intake_receipt.json', 'review_handoff_receipt.json',
+                'box_review.csv', 'ocr_review.csv', 'effort.csv'})
+            results = json.loads(bundle.read('review_annotations.json'))
+            for task in results:
+                self.assertEqual(set(task['data']), {'trial_id', 'image'})
+                self.assertIn(task['data']['image'], files)
+                self.assertNotIn('completed_by', task['annotations'][0])
+                self.assertEqual(task['annotations'][0]['result'], tasks[task['id'] - 1]['annotations'][0]['result'])
+            self.assertEqual(summary['images'], 2)
+            self.assertEqual(summary['crops'], 2)
+
+    def test_blind_handoff_rejects_changed_crop(self):
+        opts, _ = self.review_fixture()
+        opts.mode = 'review-handoff'
+        crop = next((opts.review_dir / 'ocr_crops').glob('*.png'))
+        crop.write_bytes(b'changed')
+        with self.assertRaisesRegex(ValueError, 'OCR crop bytes changed'):
             run(opts)
         self.assertFalse(opts.output.exists())
 
