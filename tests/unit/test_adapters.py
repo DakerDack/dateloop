@@ -1,5 +1,6 @@
 """Fail-closed behaviour of the inference adapter boundary."""
 
+import hashlib
 import json
 
 import pytest
@@ -299,3 +300,28 @@ def test_native_load_requires_paddleocr_source(tmp_path):
 
     with pytest.raises(AdapterUnavailable, match="PaddleOCR source"):
         adapter.load()
+
+
+def sha256_of(data):
+    return "sha256:" + hashlib.sha256(data).hexdigest()
+
+
+def test_native_verifies_actual_weight_hashes(tmp_path):
+    files = artifact_files(tmp_path)
+    payload = model_payload()
+    payload["components"][0]["weights_sha256"] = sha256_of(b"detector")
+    payload["components"][1]["weights_sha256"] = sha256_of(b"recognizer")
+    adapter = NativeAdapter(payload, files)
+
+    adapter._verify_artifact_hashes()
+
+
+def test_native_rejects_weight_sha_mismatch(tmp_path):
+    files = artifact_files(tmp_path)
+    payload = model_payload()
+    payload["components"][0]["weights_sha256"] = sha256_of(b"wrong")
+    payload["components"][1]["weights_sha256"] = sha256_of(b"recognizer")
+    adapter = NativeAdapter(payload, files)
+
+    with pytest.raises(AdapterNotConfigured, match="weights SHA-256 mismatch"):
+        adapter._verify_artifact_hashes()

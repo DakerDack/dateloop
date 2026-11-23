@@ -272,6 +272,23 @@ class NativeAdapter(InferenceAdapter):
                 )
         return document
 
+    def _verify_artifact_hashes(self):
+        """Verify actual local weight bytes against ModelVersion component hashes."""
+        for role, path in self.artifact_paths.items():
+            expected = (self.components.get(role) or {}).get("weights_sha256")
+            if not expected:
+                raise AdapterNotConfigured("component %s lacks weights_sha256" % role)
+            digest = hashlib.sha256()
+            with path.open("rb") as handle:
+                for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                    digest.update(chunk)
+            actual = "sha256:" + digest.hexdigest()
+            if actual != expected:
+                raise AdapterNotConfigured(
+                    "weights SHA-256 mismatch for %s (%s != %s)"
+                    % (role, actual, expected)
+                )
+
     @property
     def is_ready(self) -> bool:
         return self._loaded
@@ -306,6 +323,7 @@ class NativeAdapter(InferenceAdapter):
             raise AdapterUnavailable(
                 "native inference dependencies are not installed: " + ", ".join(missing)
             )
+        self._verify_artifact_hashes()
         pipeline_dir = (
             self.pipeline_path
             if self.pipeline_path.is_dir()

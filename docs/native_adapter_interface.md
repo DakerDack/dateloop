@@ -88,9 +88,16 @@ C 在 `NativeAdapter` 构造时读取并交叉校验：
 
 ## 5. 失败语义
 
-- `AdapterNotConfigured`：配置/产物/清单/版本不满足，构造阶段失败；
+- `AdapterNotConfigured`：配置/产物/清单/版本不满足，构造阶段或权重 SHA 校验失败；
 - `AdapterUnavailable`：运行依赖或实现未就绪（含 CUDA 不可用），`load()`/`predict()` 失败；
 - 任何情况下都不返回占位框、占位文本或 Mock 结果。
+
+### 5.1 部署绑定（2026-11-23 修复）
+
+- adapter 按 `model_id` 缓存，不再使用单一进程级实例；`predict` 只接受与 active `deployment.model_id` 一致的 adapter；
+- `load()` 会逐个计算本地权重文件的 SHA-256，与 ModelVersion 的 `weights_sha256` 比对，不一致拒绝加载；
+- native 模式下 `switch` 会先预检目标 model 能否加载；`rollback` 会预检目标 deployment 的 model。预检失败返回 503 `MODEL_RUNTIME_UNAVAILABLE`，部署指针不变；
+- 因此指针成功但推理仍旧权重的情况被 fail-closed 阻断。
 
 ## 6. 当前测试
 
