@@ -307,7 +307,8 @@ Preprocess 关键语义：
 | ocr | OcrItem[] | 是 | `box_index` 合法 | OCR 转录 |
 | annotator_id | string | 是 | 伪匿名 | 标注员/预标注来源 |
 | origin | string | 是 | `manual` / `preannotated` | |
-| preannotation_snapshot_id | string/null | 否 | `snap_` | `origin=preannotated` 时必填 |
+| preannotation_snapshot_id | string/null | 否 | `snap_` | DateLoop 模型预标注快照 |
+| preannotation_source | object/null | 否 | 见下方 | 公开数据集原始标注来源 |
 | review_status | string | 是 | 见枚举 | |
 | label_config_version | string | 是 | 如 `ls-date-v1` | 标签语义版本 |
 | duration_sec | number/null | 否 | `>=0` | 标注/校正耗时 |
@@ -347,7 +348,9 @@ Preprocess 关键语义：
 
 - 所有框满足 `0 <= x1 < x2 <= width`、`0 <= y1 < y2 <= height`；
 - `ocr[].box_index` 必须指向 `boxes` 的合法下标；
-- `origin=preannotated` 时必须带 `preannotation_snapshot_id`，且快照的 `sample_id` 一致；
+- `origin=preannotated` 时，`preannotation_snapshot_id` 和 `preannotation_source` 必须恰好有一个非空。使用 DateLoop 模型预标注时，快照的 `sample_id` 必须一致。使用公开数据集原始标签初始化预标注时，填写 `preannotation_source`。
+- `preannotation_source` 保存原始压缩包字节的 `archive_sha256`、包内标注文件路径 `annotation_path`、原标注文件字节的 `annotation_sha256` 及其中的原始记录键 `record_key`。两个哈希都使用 `sha256:<hex>`。例如 Products-Real 的记录键是其原始标注 JSON 的图片文件名。
+- 来源追溯只记录初始化标注从何而来。审核人仍需在 Label Studio 中确认或修正日期框与原文，再按正式发布要求验证审核记录。在线反馈链路继续使用实际快照 ID。
 - `annotation_sha256` 由 canonical JSON（boxes + ocr + label_config_version + sample_id）计算；
 - 数据集 manifest 每个样本引用一条被接受的 annotation（`review_status=accepted`）。
 
