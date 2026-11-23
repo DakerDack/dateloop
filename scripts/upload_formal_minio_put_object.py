@@ -14,7 +14,6 @@ import json
 import os
 import sys
 from pathlib import Path
-from urllib.parse import urlparse
 
 
 # Label Studio's vendored packages contain a cffi Python module that can be
@@ -24,7 +23,10 @@ from urllib.parse import urlparse
 _label_studio_packages = (Path(__file__).resolve().parents[1] / "data" / "label_studio" / "python_packages").resolve()
 sys.path[:] = [entry for entry in sys.path if Path(entry or ".").resolve() != _label_studio_packages]
 
-from minio import Minio
+if __package__:
+    from .verify_published_dataset import https_endpoint
+else:
+    from verify_published_dataset import https_endpoint
 
 
 def sha256_file(path: Path) -> str:
@@ -36,13 +38,14 @@ def sha256_file(path: Path) -> str:
 
 
 def endpoint_parts(value: str) -> tuple[str, bool]:
-    parsed = urlparse(value if "://" in value else f"https://{value}")
-    if not parsed.hostname:
-        raise ValueError("MINIO_ENDPOINT must contain a host")
-    return parsed.netloc, parsed.scheme == "https"
+    return https_endpoint(value, os.environ.get("MINIO_SECURE")), True
 
 
-def client_from_env(endpoint: str, secure: bool) -> Minio:
+def client_from_env(endpoint: str, secure: bool):
+    if secure is not True:
+        raise ValueError("formal upload requires HTTPS")
+    from minio import Minio
+
     access_key = os.environ.get("MINIO_ACCESS_KEY") or os.environ.get("AWS_ACCESS_KEY_ID")
     secret_key = os.environ.get("MINIO_SECRET_KEY") or os.environ.get("AWS_SECRET_ACCESS_KEY")
     if not access_key or not secret_key:
@@ -92,7 +95,7 @@ def upload_one(package: Path, bucket: str, prefix: str, item: dict, endpoint: st
     }
 
 
-def main() -> int:
+def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--package", type=Path, default=Path("data/review/dateloop_v0_formal_20261121"))
     parser.add_argument("--inventory", type=Path)
@@ -101,25 +104,36 @@ def main() -> int:
     parser.add_argument("--prefix", default=os.environ.get("MINIO_PREFIX"))
     parser.add_argument("--max-workers", type=int, default=2)
     parser.add_argument("--part-size-mib", type=int, default=10)
-    parser.add_argument("--smoke-count", type=int, default=1, help="upload only the first N inventory rows, 0 means all")
+    parser.add_argument("--smoke-count", type=int, default=0, help="explicit partial smoke: first N inventory rows; default 0 uploads all")
     parser.add_argument("--receipt", type=Path)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if not args.endpoint or not args.bucket:
         raise SystemExit("provide --endpoint/--bucket or MINIO_ENDPOINT/MINIO_BUCKET")
+    if args.smoke_count < 0:
+        parser.error("--smoke-count must be zero (all) or a positive smoke limit")
+    try:
+        endpoint, secure = endpoint_parts(args.endpoint)
+    except ValueError as exc:
+        parser.error(str(exc))
     inventory_path = args.inventory or args.package / "upload_inventory.json"
     inventory = json.loads(inventory_path.read_text(encoding="utf-8"))
     prefix = args.prefix or inventory["object_prefix"].split("/", 3)[-1].rstrip("/")
-    endpoint, inferred_secure = endpoint_parts(args.endpoint)
-    secure = inferred_secure
+    if not isinstance(inventory.get("files"), list) or not inventory["files"]:
+        parser.error("formal upload inventory must contain at least one file")
+    smoke_only = args.smoke_count > 0
     items = inventory["files"] if args.smoke_count == 0 else inventory["files"][: args.smoke_count]
     max_workers = max(1, min(args.max_workers, 2))
     part_size = max(5, args.part_size_mib) * 1024 * 1024
     receipt = {
         "schema_version": "formal-minio-upload.v3",
         "status": "running",
+        "scope": "smoke_only" if smoke_only else "full_inventory",
+        "smoke_only": smoke_only,
+        "inventory_objects": len(inventory["files"]),
+        "full_upload_completed": False,
         "dataset_id": inventory["dataset_id"],
         "bucket": args.bucket,
-        "endpoint": f"{'https' if secure else 'http'}://{endpoint}",
+        "transport": "https",
         "object_prefix": f"{prefix}/",
         "method": "minio.put_object",
         "max_workers": max_workers,
@@ -142,7 +156,13 @@ def main() -> int:
             receipt["uploaded_count"] = len(receipt["uploaded_objects"])
             receipt["failed_count"] = len(receipt["failures"])
             write_receipt(output, receipt)
-    receipt["status"] = "passed" if not receipt["failures"] else "failed"
+    if receipt["failures"]:
+        receipt["status"] = "failed"
+    elif smoke_only:
+        receipt["status"] = "smoke_passed"
+    else:
+        receipt["status"] = "passed"
+        receipt["full_upload_completed"] = True
     write_receipt(output, receipt)
     print(json.dumps({"status": receipt["status"], "uploaded": receipt["uploaded_count"], "failed": receipt["failed_count"], "receipt": str(output)}, ensure_ascii=False, indent=2))
     return 0 if not receipt["failures"] else 1

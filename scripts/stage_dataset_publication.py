@@ -170,7 +170,8 @@ def stage_publication(stage, local, tasks, args):
     validate(validators["dataset_version"], dataset_version, "dataset version")
     (out / "manifest.json").write_bytes(manifest_bytes)
     (out / "locked_test_list.json").write_bytes(lock_bytes)
-    (out / "locked_test_list.json.sha256").write_text(digest(lock_bytes).removeprefix("sha256:") + "  locked_test_list.json\n",
-                                                       encoding="ascii", newline="\n")
+    (out / "locked_test_list.json.sha256").write_bytes(
+        (digest(lock_bytes).removeprefix("sha256:") + "  locked_test_list.json\n").encode("ascii")
+    )
     (out / "dataset_version_draft.json").write_bytes(canonical_json(dataset_version))
     write_inventory(stage, dataset_version)

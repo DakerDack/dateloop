@@ -214,6 +214,31 @@ class V1AnnotationIntakeTest(unittest.TestCase):
             run(opts)
         self.assertFalse(opts.output.exists())
 
+    def test_blind_handoff_keeps_distinct_first_and_reworked_boxes(self):
+        opts, tasks = self.review_fixture()
+        edited = tasks[0]['annotations'][0]
+        edited['result'][0]['value']['width'] = 48
+        edited['updated_at'] = '2026-11-23T08:22:00Z'
+        write_json(opts.label_studio_export, tasks)
+        opts.mode = 'prepare-review'
+        opts.review_dir = self.args.dataset_dir / 'review-v2'
+        opts.output = opts.review_dir
+        run(opts)
+        opts.mode = 'review-handoff'
+        opts.output = self.args.dataset_dir / 'reviewer-handoff-v2'
+        summary = run(opts)
+        with ZipFile(opts.output / summary['bundle']) as bundle:
+            first = json.loads(bundle.read('first_annotations.json'))
+            current = json.loads(bundle.read('review_annotations.json'))
+            original = next(task['annotations'][0] for task in first if task['id'] == tasks[0]['id'])
+            reworked = next(task['annotations'][0] for task in current if task['id'] == tasks[0]['id'])
+            self.assertEqual(original['id'], reworked['id'])
+            self.assertEqual(original['result'][0]['value']['width'], 30)
+            self.assertEqual(reworked['result'][0]['value']['width'], 48)
+            self.assertEqual(reworked['updated_at'], edited['updated_at'])
+            receipt = json.loads(bundle.read('review_handoff_receipt.json'))
+            self.assertNotEqual(receipt['first_export_sha256'], receipt['current_export_sha256'])
+
     def test_blind_handoff_rejects_export_marked_first_after_current_annotation(self):
         opts, tasks = self.review_fixture()
         opts.mode = 'review-handoff'

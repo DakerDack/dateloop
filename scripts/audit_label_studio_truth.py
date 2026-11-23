@@ -10,7 +10,7 @@ from pathlib import Path
 
 
 def audit(database: Path) -> dict:
-    connection = sqlite3.connect(database)
+    connection = sqlite3.connect(database.resolve().as_uri() + "?mode=ro", uri=True)
     try:
         scalar = lambda query, args=(): connection.execute(query, args).fetchone()[0]
         project = {
@@ -34,7 +34,7 @@ def audit(database: Path) -> dict:
         connection.close()
     return {
         "schema_version": "label-studio-truth-audit.v1",
-        "database": str(database),
+        "database": database.name,
         "source_predictions_are_not_human_truth": True,
         "project_1": project,
         "g2_projects": g2,

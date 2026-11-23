@@ -29,6 +29,7 @@ class AuditLabelStudioTruthTest(unittest.TestCase):
             database = Path(tmp) / "label_studio.sqlite3"
             self.make_db(database)
             report = audit(database)
+            self.assertEqual(report["database"], database.name)
             self.assertEqual(report["project_1"]["tasks"], 2)
             self.assertEqual(report["project_1"]["completions_with_prediction"], 1)
             self.assertEqual(report["project_1"]["human_annotation_rows"], 1)

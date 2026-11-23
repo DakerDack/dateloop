@@ -78,7 +78,7 @@ def main() -> int:
     ocr.joinpath("test.txt").write_bytes((ocr / "locked_test.txt").read_bytes())
 
     manifest["materialized"] = True
-    manifest["source_package"] = str(source_root).replace("\\", "/")
+    manifest["source_package"] = source_root.name
     manifest["counts"]["boxes_total"] = sum(box_counts.values())
     manifest["counts"]["ocr_crops_total"] = sum(ocr_counts.values())
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

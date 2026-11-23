@@ -7,12 +7,35 @@ import os
 import re
 from collections import Counter
 from pathlib import Path
+from urllib.parse import urlparse
 
 
 CHUNK_SIZE = 1024 * 1024
 INVENTORY_NAME = "upload_inventory.json"
 INVENTORY_SCHEMA = "dateloop-upload-inventory-v1"
 SHA256_PATTERN = r"sha256:[0-9a-f]{64}"
+
+
+def https_endpoint(value, secure_setting=None):
+    """Validate an explicit remote endpoint without inspecting credentials.
+
+    Bare host[:port] values retain their existing meaning, using HTTPS. S3
+    bucket names and localhost are never supplied as endpoint defaults.
+    Local inventory helpers do not need a remote endpoint.
+    """
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("provide --endpoint or MINIO_ENDPOINT for HTTPS object verification")
+    value = value.strip()
+    parsed = urlparse(value if "://" in value else "https://" + value)
+    if (parsed.scheme != "https" or not parsed.hostname or parsed.username is not None
+            or parsed.password is not None or parsed.path not in ("", "/")
+            or parsed.query or parsed.fragment or any(char.isspace() for char in value)):
+        raise ValueError("MinIO endpoint must be an HTTPS host[:port], without credentials or a path")
+    # Accessing port also rejects malformed or out-of-range values.
+    parsed.port
+    if secure_setting is not None and str(secure_setting).strip().lower() != "true":
+        raise ValueError("formal object access requires TLS; MINIO_SECURE must be true or unset")
+    return parsed.netloc
 
 
 def sha256_chunks(chunks):
@@ -105,20 +128,22 @@ def verify_inventory(client, path):
     }
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("inventory", type=Path)
     parser.add_argument("--report", type=Path, help="Write the result to a new JSON file")
-    args = parser.parse_args()
+    parser.add_argument("--endpoint", default=os.environ.get("MINIO_ENDPOINT"), help="HTTPS URL or host[:port]; required for remote verification")
+    args = parser.parse_args(argv)
 
     try:
+        endpoint = https_endpoint(args.endpoint, os.environ.get("MINIO_SECURE"))
         from minio import Minio
 
         client = Minio(
-            os.environ.get("MINIO_ENDPOINT", "localhost:9000"),
+            endpoint,
             access_key=os.environ.get("MINIO_ACCESS_KEY") or None,
             secret_key=os.environ.get("MINIO_SECRET_KEY") or None,
-            secure=os.environ.get("MINIO_SECURE", "false").lower() == "true",
+            secure=True,
         )
         report = verify_inventory(client, args.inventory)
         encoded = json.dumps(report, indent=2, sort_keys=True) + "\n"

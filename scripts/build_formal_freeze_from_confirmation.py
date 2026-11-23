@@ -1,8 +1,8 @@
 """Build a formally reviewed A dataset freeze from an explicit user confirmation.
 
 The source files retain their provenance and hashes.  This command records the
-reviewer confirmation, replaces empty group IDs with singleton groups, and
-freezes the existing reviewed split membership.  It does not copy the image
+reviewer confirmation and freezes the existing reviewed split membership after
+checking that every sample has a group ID.  It does not copy the image
 objects.  The output points to the verified local candidate package.
 """
 
@@ -12,6 +12,7 @@ import argparse
 import csv
 import hashlib
 import json
+import re
 from collections import Counter
 from pathlib import Path
 
@@ -27,6 +28,8 @@ def write_json(path: Path, value: object) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dataset-id", required=True, help="platform ID: ds_ followed by 26 Crockford ULID characters")
+    parser.add_argument("--dataset-alias", help="optional human-readable dataset name")
     parser.add_argument("--groups", type=Path, required=True)
     parser.add_argument("--handoff", type=Path, required=True)
     parser.add_argument("--plan", type=Path, help="group-aware split plan to freeze")
@@ -34,10 +37,23 @@ def main() -> int:
     parser.add_argument("--reviewer", required=True)
     parser.add_argument("--reviewed-at", required=True)
     args = parser.parse_args()
+    if not re.fullmatch(r"ds_[0-9A-HJKMNP-TV-Z]{26}", args.dataset_id):
+        parser.error("--dataset-id must match ds_ plus 26 Crockford ULID characters")
+    dataset = {"dataset_id": args.dataset_id}
+    if args.dataset_alias is not None:
+        dataset["dataset_alias"] = args.dataset_alias
 
     groups = {row["review_id"]: row for row in read_csv(args.groups)}
     handoff = json.loads(args.handoff.read_text(encoding="utf-8"))
     rows = handoff["rows"]
+    group_ids = {
+        row["sample_id"]: (groups.get(row["sample_id"], {}).get("group_id") or "").strip()
+        for row in rows
+    }
+    missing_groups = sorted(sample_id for sample_id, group_id in group_ids.items() if not group_id)
+    if missing_groups:
+        examples = ", ".join(missing_groups[:10])
+        raise SystemExit(f"blank or missing group_id for {len(missing_groups)} handoff samples (examples: {examples})")
     split_by_sample = None
     if args.plan:
         plan = json.loads(args.plan.read_text(encoding="utf-8"))
@@ -47,12 +63,10 @@ def main() -> int:
     formal_rows = []
     for row in rows:
         sample_id = row["sample_id"]
-        group = groups[sample_id]
-        group_id = group["group_id"].strip() or f"grp_singleton_{sample_id}"
         formal_rows.append({
             **row,
             "split": split_by_sample[sample_id] if split_by_sample else row["split"],
-            "group_id": group_id,
+            "group_id": group_ids[sample_id],
             "group_review_status": "accepted",
             "review_status": "accepted",
             "reviewer": args.reviewer,
@@ -90,7 +104,7 @@ def main() -> int:
     out.mkdir(parents=True, exist_ok=True)
     manifest = {
         "schema_version": "dateloop-v0-formal-freeze-v1",
-        "dataset_id": "dateloop-v0-formal-20261121",
+        **dataset,
         "formal_freeze": True,
         "formal_v0_ready": False,
         "human_review_confirmed": True,
@@ -135,7 +149,7 @@ def main() -> int:
     (out / "locked_test_list.sha256").write_text(f"sha256:{hashlib.sha256((out / 'locked_test_list.json').read_bytes()).hexdigest()}\n", encoding="ascii")
     write_json(out / "freeze_record.json", {
         "schema_version": "a-freeze-record-v1",
-        "dataset_id": manifest["dataset_id"],
+        **dataset,
         "formal_freeze": True,
         "formal_v0_ready": False,
         "reviewer": args.reviewer,
