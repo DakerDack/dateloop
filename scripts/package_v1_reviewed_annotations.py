@@ -47,7 +47,7 @@ def box_identity(annotation):
     return str(annotation['id']), sha256(result.encode('utf-8'))
 
 
-def load_submissions(args, freeze):
+def load_submissions(args, freeze, *, export_path=None):
     count, seed = verify_freeze(freeze)
     intake = args.intake
     receipt = read_json(intake / 'intake_receipt.json')
@@ -65,7 +65,7 @@ def load_submissions(args, freeze):
         require('' not in values and len(values) == len(assignments), f'Incomplete or duplicate assignment {key}.')
 
     tasks = task_index(read_json(intake / 'tasks.json'))
-    submissions = task_index(read_json(args.label_studio_export))
+    submissions = task_index(read_json(export_path or args.label_studio_export))
     require(submissions.keys() == tasks.keys() == assignments.keys(), 'Export must cover all assigned tasks exactly once.')
     examples = {}
     task_ids, annotation_ids = set(), set()
@@ -139,10 +139,22 @@ def review_tables(review, examples):
     return boxes, ocr, effort
 
 
-def review_handoff(stage, args, examples, receipt):
+def reviewer_submission(data, task_id, annotation, operator_id):
+    projected = {key: annotation[key] for key in ('id', 'created_at', 'was_cancelled', 'result')}
+    projected['completed_by'] = operator_id
+    if annotation.get('updated_at'):
+        projected['updated_at'] = annotation['updated_at']
+    return {'data': data, 'id': task_id, 'annotations': [projected]}
+
+
+def review_handoff(stage, args, freeze, examples, receipt):
     boxes, ocr, effort = review_tables(args.review_dir, examples)
-    task_rows, submissions, files = [], [], {}
+    first_examples, _ = load_submissions(args, freeze, export_path=args.first_label_studio_export)
+    task_rows, first_submissions, submissions, files = [], [], [], {}
     for rid, (assignment, path, task_id, annotation, regions) in examples.items():
+        _, _, first_task_id, first_annotation, _ = first_examples[rid]
+        require(first_task_id == task_id and timestamp(first_annotation) <= timestamp(annotation),
+                f'First annotation does not match task or precede current annotation: {rid}')
         box = boxes[rid]
         require((box['annotation_id'], box['result_sha256']) == box_identity(annotation),
                 f'Detection changed after review worksheet generation: {rid}')
@@ -152,10 +164,8 @@ def review_handoff(stage, args, examples, receipt):
         files[image_path] = image_bytes
         data = {'trial_id': rid, 'image': image_path}
         task_rows.append({'data': data, 'id': task_id})
-        result = {key: annotation[key] for key in ('id', 'created_at', 'was_cancelled', 'result')}
-        if annotation.get('updated_at'):
-            result['updated_at'] = annotation['updated_at']
-        submissions.append({'data': data, 'id': task_id, 'annotations': [result]})
+        first_submissions.append(reviewer_submission(data, task_id, first_annotation, args.labeler_id))
+        submissions.append(reviewer_submission(data, task_id, annotation, args.labeler_id))
         with Image.open(BytesIO(image_bytes)) as source:
             for region_id, region in regions.items():
                 row = ocr[rid, region_id]
@@ -167,13 +177,16 @@ def review_handoff(stage, args, examples, receipt):
                 require(sha256(crop_bytes) == row['crop_sha256'], f'OCR crop bytes changed: {rid}/{region_id}')
                 files[relative] = crop_bytes
 
-    for name, payload in (('tasks.json', task_rows), ('review_annotations.json', submissions), ('intake_receipt.json', receipt)):
+    for name, payload in (('tasks.json', task_rows), ('first_annotations.json', first_submissions),
+                          ('review_annotations.json', submissions), ('intake_receipt.json', receipt)):
         files[name] = (json.dumps(payload, ensure_ascii=False, indent=2) + '\n').encode('utf-8')
     for name, columns, rows in (('box_review.csv', DETECTION_FIELDS, boxes), ('ocr_review.csv', OCR_REVIEW_FIELDS, ocr),
                                 ('effort.csv', EFFORT_FIELDS, effort)):
         files[name] = csv_bytes(columns, ({key: row[key] for key in columns} for row in rows.values()))
     summary = {'status': 'prepared_for_independent_review', 'images': len(task_rows), 'crops': len(ocr),
                'files_sha256': {name: sha256(data) for name, data in files.items()},
+               'first_export_sha256': sha256_file(args.first_label_studio_export),
+               'current_export_sha256': sha256_file(args.label_studio_export),
                'freeze_record_sha256': receipt['freeze_record_sha256']}
     archive = stage / 'reviewer_handoff.zip'
     with ZipFile(archive, 'w', compression=ZIP_DEFLATED) as bundle:
@@ -264,7 +277,7 @@ def run(args):
         if args.mode == 'prepare-review':
             result = prepare_review(stage, examples)
         elif args.mode == 'review-handoff':
-            result = review_handoff(stage, args, examples, receipt)
+            result = review_handoff(stage, args, freeze, examples, receipt)
         else:
             result = build_additions(stage, args, freeze, examples, receipt)
         stage.rename(args.output)
@@ -281,6 +294,9 @@ def main():
         command.add_argument('--labeler-id', type=int, required=True, help='Label Studio account ID of the frozen annotator.')
         if mode != 'prepare-review':
             command.add_argument('--review-dir', type=Path, required=True)
+        if mode == 'review-handoff':
+            command.add_argument('--first-label-studio-export', type=Path, required=True,
+                                 help='Original Label Studio export saved immediately after initial annotation.')
         if mode == 'package':
             command.add_argument('--source-audit', type=Path, required=True)
     try:

@@ -132,6 +132,8 @@ class V1AnnotationIntakeTest(unittest.TestCase):
         self.assertEqual(run(options), {'images': 2, 'crops': 2})
         options.mode, options.output, options.review_dir = 'package', root / 'handoff', review
         options.source_audit = self.args.source_audit
+        options.first_label_studio_export = root / 'first_export.json'
+        write_json(options.first_label_studio_export, tasks)
         return options, tasks
 
     def approve_fixture(self, review):
@@ -188,14 +190,18 @@ class V1AnnotationIntakeTest(unittest.TestCase):
             receipt = json.loads(bundle.read('review_handoff_receipt.json'))
             self.assertEqual(files - {'review_handoff_receipt.json'}, set(receipt['files_sha256']))
             self.assertEqual(files - {name for name in files if name.startswith(('images/', 'ocr_crops/'))}, {
-                'tasks.json', 'review_annotations.json', 'intake_receipt.json', 'review_handoff_receipt.json',
+                'tasks.json', 'first_annotations.json', 'review_annotations.json', 'intake_receipt.json', 'review_handoff_receipt.json',
                 'box_review.csv', 'ocr_review.csv', 'effort.csv'})
             results = json.loads(bundle.read('review_annotations.json'))
             for task in results:
                 self.assertEqual(set(task['data']), {'trial_id', 'image'})
                 self.assertIn(task['data']['image'], files)
-                self.assertNotIn('completed_by', task['annotations'][0])
+                self.assertEqual(task['annotations'][0]['completed_by'], 42)
                 self.assertEqual(task['annotations'][0]['result'], tasks[task['id'] - 1]['annotations'][0]['result'])
+            first = json.loads(bundle.read('first_annotations.json'))
+            self.assertEqual(first, results)
+            self.assertEqual(receipt['first_export_sha256'], sha256_file(opts.first_label_studio_export))
+            self.assertEqual(receipt['current_export_sha256'], sha256_file(opts.label_studio_export))
             self.assertEqual(summary['images'], 2)
             self.assertEqual(summary['crops'], 2)
 
@@ -205,6 +211,15 @@ class V1AnnotationIntakeTest(unittest.TestCase):
         crop = next((opts.review_dir / 'ocr_crops').glob('*.png'))
         crop.write_bytes(b'changed')
         with self.assertRaisesRegex(ValueError, 'OCR crop bytes changed'):
+            run(opts)
+        self.assertFalse(opts.output.exists())
+
+    def test_blind_handoff_rejects_export_marked_first_after_current_annotation(self):
+        opts, tasks = self.review_fixture()
+        opts.mode = 'review-handoff'
+        tasks[0]['annotations'][0]['created_at'] = '2026-11-24T08:00:00Z'
+        write_json(opts.first_label_studio_export, tasks)
+        with self.assertRaisesRegex(ValueError, 'First annotation does not match task or precede'):
             run(opts)
         self.assertFalse(opts.output.exists())
 

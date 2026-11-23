@@ -22,10 +22,10 @@ python scripts/package_v1_reviewed_annotations.py prepare-review --intake PATH_T
 
 标注员对 `ocr_crops/` 逐框录入原文。A 私下交 C 匿名任务及原图、Label Studio 导出、OCR 裁剪和三份工作表，并附 `intake_receipt.json` 和冻结记录的 SHA-256。C 按匿名编号查看每处日期框和原文，验收后在 `box_review.csv` 和 `ocr_review.csv` 填写 `accepted`、冻结记录中的复核人名称和带时区的复核时间。
 
-A 可用以下命令打包上述材料。`reviewer_handoff.zip` 带全部匿名图、当前日期框及追溯 ID、三份工作表和逐文件校验回执。A 保留原生 Label Studio 导出，C 收到的复核版保留完整的框结果和时间字段。
+A 可用以下命令打包上述材料。`reviewer_handoff.zip` 带全部匿名图、首版和当前的日期框及追溯 ID、三份工作表和逐文件校验回执。C 的私密复核版保留日期框、时间字段和用于核验的 Label Studio 数字账号 ID。A 留存两份原生导出。首次复核前若尚未返工，两个导出参数可指向同一份首次提交后保存的文件。
 
 ```text
-python scripts/package_v1_reviewed_annotations.py review-handoff --intake PATH_TO_INTAKE --freeze-record PATH_TO_SIGNED_POOL_FREEZE --label-studio-export PATH_TO_EXPORT --labeler-id LS_ACCOUNT_ID --review-dir PATH_TO_NEW_REVIEW --output PATH_TO_REVIEWER_HANDOFF
+python scripts/package_v1_reviewed_annotations.py review-handoff --intake PATH_TO_INTAKE --freeze-record PATH_TO_SIGNED_POOL_FREEZE --first-label-studio-export PATH_TO_FIRST_EXPORT --label-studio-export PATH_TO_CURRENT_EXPORT --labeler-id LS_ACCOUNT_ID --review-dir PATH_TO_NEW_REVIEW --output PATH_TO_REVIEWER_HANDOFF
 ```
 
 误框包含前缀、批次或时刻时，A 按复核意见修正。确认属于标注范围以外的区域从最终 Label Studio 框结果移除。确属日期但看不清或仍有争议的区域登记在返工清单，待 A、C 裁决后再验收。整张图仍无可验收区域时，由 A 和 B 对账并保留原分配及工时。
