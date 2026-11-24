@@ -97,11 +97,10 @@ def read_inventory(path):
     return inventory, bucket, prefix, sha256_chunks((raw,))
 
 
-def verify_inventory(client, path):
-    inventory, bucket, prefix, inventory_sha256 = read_inventory(path)
+def verify_object_hashes(client, bucket, prefix, objects):
     checked = Counter()
     errors = []
-    for name, expected in sorted(inventory["objects"].items()):
+    for name, expected in sorted(objects.items()):
         try:
             response = client.get_object(bucket, f"{prefix}/{name}")
             try:
@@ -116,6 +115,12 @@ def verify_inventory(client, path):
             errors.append({"path": name, "reason": "sha256_mismatch"})
         else:
             checked[name.split("/", 1)[0]] += 1
+    return checked, errors
+
+
+def verify_inventory(client, path):
+    inventory, bucket, prefix, inventory_sha256 = read_inventory(path)
+    checked, errors = verify_object_hashes(client, bucket, prefix, inventory["objects"])
     return {
         "status": "failed" if errors else "pass",
         "dataset_id": inventory["dataset_id"],

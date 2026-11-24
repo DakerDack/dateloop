@@ -42,7 +42,15 @@ python scripts/stage_v1_active_release.py --parent-manifest PATH_TO_PARENT_MANIF
 
 ## 正式发布与 C 验收
 
-A 在受限存储的新版本前缀发布新增对象和版本元数据，保留父前缀不动。核对新增对象 GET/SHA、完整 manifest 与 inventory、父子行等价和 locked-test strict 成员字段；只有验收证据齐全后才生成真实签收的正式冻结记录。C Gate 2 必须独立复算子 manifest 及新增对象，记录继承父对象的已验收证据和本轮核验范围。会遍历读取 locked_test 对象的通用 `--check-objects` 不能在本轮直接运行；须先取得兼容封存范围的验收方式，或另行获得相应授权，不能把未执行的全量对象验证写成 PASS。
+A 在受限存储的新版本前缀发布新增对象和版本元数据，保留父对象的原始引用。C Gate 2 独立复算子 manifest 和新增对象，记录父版本已通过的验收证据和本轮核验范围。正式冻结记录以实测的新增对象 GET/SHA、父子行等价和 locked-test strict 校验为依据。使用下面的增量命令保护锁定样本。
+
+对本地草稿和授权后的上传使用同一个增量验收入口。C 从私密签收记录取得增量清单哈希和父哈希。
+
+```text
+python scripts/verify_v1_active_increment.py --draft PATH_TO_PRIVATE_DRAFT --parent-manifest PATH_TO_PARENT_MANIFEST --parent-version PATH_TO_PARENT_DATASET_VERSION --parent-lock-list PATH_TO_PARENT_LOCK_LIST --expected-parent-manifest-sha256 TRUSTED_PARENT_MANIFEST_SHA256 --expected-parent-lock-sha256 TRUSTED_PARENT_LOCK_SHA256 --expected-inventory-sha256 ACCEPTED_INCREMENT_INVENTORY_SHA256 --contracts-dir PATH_TO_SCHEMAS --report PATH_TO_NEW_PRIVATE_REPORT
+```
+
+默认检查本地 36 个增量对象、8 份新增标注的核心哈希、父行与锁定成员。上传后由 C 使用自己的只读凭据加 `--check-remote`，对唯一子版本前缀的 36 个白名单对象逐个 GET 并复算字节 SHA。父版本对象沿用原 Gate 2 验收回执。本地通过、远端增量通过和正式冻结分别记录。
 
 当前 C 契约要求 ModelVersion 引用合法非空 `ds_`，且 `status=registered` 需通过的 admission；因此 `dataset_id=null`、`registration_permitted=false` 的 staging 包原样不能注册。DatasetVersion schema 允许 `frozen=false`，现有注册存储层对数据集存在性的检查也不等于冻结、Gate 2 或授权检查。不得仅创建一个草稿数据集条目或改写 staging 字段来绕过这些门禁。
 
