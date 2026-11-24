@@ -48,7 +48,9 @@ python scripts/validate_manifest.py PATH_TO_OUTPUT/publication/manifest.json --l
 
 用同一组内 MinIO 连接设置运行下列命令，实际读取上传的 `manifest.json`、平台标注、YOLO 图片与标签，以及 OCR 裁剪与文本列表。命令使用 `minio` Python 包以及与 `validate_manifest.py` 相同的 `MINIO_*` 环境变量。报告记录已核验对象数和清单、manifest 的 SHA-256。对象不可读或字节哈希不符时返回非零。标注文件在这里对比完整文件字节，manifest 中的 `annotation_sha256` 仍按标注核心字段计算。
 
-正式上传和读回使用显式配置的 `MINIO_ENDPOINT` 和 HTTPS。`upload_formal_minio_put_object.py` 默认提交清单内的全部对象。用 `--smoke-count N` 显式选择联调子集时，回执标明 smoke 范围。原始回执和对象清单保存在组内私密渠道，公开验收记录使用汇总计数。首次使用确认记录生成冻结材料时，给 `build_formal_freeze_from_confirmation.py` 提供平台 `--dataset-id`，另用 `--dataset-alias` 保存便于阅读的版本名。缺少组 ID 的记录需先完成分组复核。
+正式上传和读回使用显式配置的 `MINIO_ENDPOINT` 和 HTTPS。`upload_formal_minio_put_object.py` 默认提交清单内的全部对象。用 `--smoke-count N` 显式选择联调子集时，回执标明 smoke 范围。原始回执和对象清单保存在组内私密渠道，公开验收记录使用汇总计数。
+
+使用确认记录生成冻结材料时，给 `build_formal_freeze_from_confirmation.py` 提供平台 `--dataset-id`，另用 `--dataset-alias` 保存便于阅读的版本名。交接清单使用平台 `sample_id` 时，通过 `--platform-ids` 传入上面的 CSV。脚本用 `review_id` 匹配分组表与划分计划，冻结清单保留平台 `sample_id`。CSV 必须与交接清单一一对应。使用同一审核 ID 的旧版局部交接清单可以省略此参数。缺少组 ID 的记录需先完成分组复核。
 
 ```text
 python scripts/verify_published_dataset.py PATH_TO_OUTPUT/publication/upload_inventory.json --report PATH_TO_NEW_READBACK_REPORT.json
