@@ -4,17 +4,18 @@ import argparse
 import json
 import re
 from collections import Counter
+from contextlib import contextmanager
 from pathlib import Path, PurePosixPath
 from zipfile import BadZipFile, ZipFile
 
 if __package__:
     from .refresh_ocr_review import unique_index
     from .stage_dataset_publication import LOCK_FIELDS, digest
-    from .verify_published_dataset import sha256_file
+    from .verify_published_dataset import CHUNK_SIZE, sha256_chunks
 else:
     from refresh_ocr_review import unique_index
     from stage_dataset_publication import LOCK_FIELDS, digest
-    from verify_published_dataset import sha256_file
+    from verify_published_dataset import CHUNK_SIZE, sha256_chunks
 
 
 SHA256 = re.compile(r'[0-9a-f]{64}')
@@ -108,11 +109,13 @@ def check_active_files(archive, sums, active):
             'Expected nine reviewed Active OCR regions matching the training text list.')
 
 
-def verify_additions(args, manifest, parent_groups):
+@contextmanager
+def verified_additions(args, manifest, parent_groups):
     receipt = json.loads(args.additions_receipt.read_bytes())
-    require(bare_hash(sha256_file(args.additions_zip)) == bare_hash(receipt['sha256'])
-            and args.additions_zip.stat().st_size == receipt['bytes'], 'A additions ZIP differs from its receipt.')
-    with ZipFile(args.additions_zip) as archive:
+    with args.additions_zip.open('rb') as stream, ZipFile(stream) as archive:
+        stream.seek(0)
+        require(bare_hash(sha256_chunks(iter(lambda: stream.read(CHUNK_SIZE), b''))) == bare_hash(receipt['sha256'])
+                and stream.tell() == receipt['bytes'], 'A additions ZIP differs from its receipt.')
         sums = checked_members(archive)
         handoff = json.loads(archive.read('handoff_receipt.json'))
         require(sums['handoff_receipt.json'] == bare_hash(receipt['training_handoff_receipt_sha256']),
@@ -148,12 +151,13 @@ def verify_additions(args, manifest, parent_groups):
                      or images & {bare_hash(r['image_sha256']) for r in manifest['rows']}),
                 'An Active addition collides with the parent by sample, group or image hash.')
         check_active_files(archive, sums, active)
-    return sums['active/manifest.json']
+        yield archive, sums, active, handoff
 
 
 def preflight(args):
     manifest, parent_groups, counts = verify_parent(args)
-    active_manifest_sha256 = verify_additions(args, manifest, parent_groups)
+    with verified_additions(args, manifest, parent_groups) as (_, sums, _, _):
+        active_manifest_sha256 = sums['active/manifest.json']
     return {
         'status': 'A_release_inputs_verified_pending_B_training_lineage_and_C_gate2',
         'parent_dataset_id': manifest['dataset_id'],
@@ -170,12 +174,16 @@ def preflight(args):
     }
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def add_inputs(parser):
     for flag in ('parent-manifest', 'parent-version', 'parent-lock-list', 'additions-zip', 'additions-receipt', 'selection'):
         parser.add_argument(f'--{flag}', type=Path, required=True)
     parser.add_argument('--expected-parent-manifest-sha256', required=True)
     parser.add_argument('--expected-parent-lock-sha256', required=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    add_inputs(parser)
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     try:

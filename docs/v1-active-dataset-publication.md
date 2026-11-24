@@ -30,9 +30,17 @@ A 已持有 V0 与 Active 新增交付。B 通过私密渠道提供 Active `deri
 
 新的 A 正式 manifest 与 B 派生视图属于不同格式，其文件 SHA 通常不同。B 应提供不可变的关联回执，记录两份实际 SHA、映射规则、按样本/组/图像/检测标签/OCR 字节核对的计数与差异数，及两组件训练 metadata 的绑定。无法从已保留文件证明实际训练内容时，明确缺少哪一项，不改写历史 metadata 来补造证据。原始 V1 训练版本与 `dataset_id=null` 的 staging provenance 继续保留。
 
-## 完整发布和 C 验收仍待执行
+## 构建私密发布草稿
 
-当前尚需构建经过契约校验的完整子 manifest、9 区域的正式 annotation 对象、新增 ID 映射、子锁定名单、来源组合和 DatasetVersion 发布记录，并对新增对象生成完整 inventory。既有父对象继续引用原 URI；不要用会重写所有父行 URI 的通用重打包流程。现有 `stage_dataset_publication.py` 生成的是 `frozen=false` 草稿，不能直接当作本计划的完整增量发布器。
+在前述预检输入上，使用同一 SHA 绑定的 Label Studio 原生导出和正式契约生成草稿。填入原始标注员的 Label Studio 数字账号、对应的组内伪匿名 ID、沿用的日期归一化规则和新的子版本 ID。
+
+```text
+python scripts/stage_v1_active_release.py --parent-manifest PATH_TO_PARENT_MANIFEST --parent-version PATH_TO_PARENT_DATASET_VERSION --parent-lock-list PATH_TO_PARENT_LOCK_LIST --expected-parent-manifest-sha256 TRUSTED_PARENT_MANIFEST_SHA256 --expected-parent-lock-sha256 TRUSTED_PARENT_LOCK_SHA256 --additions-zip PATH_TO_REVIEWED_ADDITIONS_ZIP --additions-receipt PATH_TO_ADDITIONS_RECEIPT --selection PATH_TO_FROZEN_B_SELECTION --label-studio-export PATH_TO_ORIGINAL_EXPORT --contracts-dir PATH_TO_SCHEMAS --dataset-id NEW_CHILD_ID --dataset-alias ACTIVE_ALIAS --created-at UTC_TIME --created-by PUBLISHER_ALIAS --labeler-id ORIGINAL_NUMERIC_ACCOUNT --annotator-id ANNOTATOR_PSEUDONYM --normalize-rule-version PARENT_NORMALIZATION_RULE --output PATH_TO_NEW_PRIVATE_DRAFT
+```
+
+`objects/` 包含完整子 manifest、锁定名单、8 份新增契约标注和 26 份原字节训练文件。`train-additions/` 下的训练文件需与父版本训练集组合。`private_provenance.json` 保存新增平台 ID、C 复核和来源署名的对应关系。`increment_inventory_draft.json` 保存新对象哈希，适用范围为本次增量。`dataset_version_draft.json` 保持 `frozen=false`，待实际发布和验收后再冻结。
+
+## 正式发布与 C 验收
 
 A 在受限存储的新版本前缀发布新增对象和版本元数据，保留父前缀不动。核对新增对象 GET/SHA、完整 manifest 与 inventory、父子行等价和 locked-test strict 成员字段；只有验收证据齐全后才生成真实签收的正式冻结记录。C Gate 2 必须独立复算子 manifest 及新增对象，记录继承父对象的已验收证据和本轮核验范围。会遍历读取 locked_test 对象的通用 `--check-objects` 不能在本轮直接运行；须先取得兼容封存范围的验收方式，或另行获得相应授权，不能把未执行的全量对象验证写成 PASS。
 

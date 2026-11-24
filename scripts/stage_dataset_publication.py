@@ -30,13 +30,13 @@ def digest(data):
     return "sha256:" + hashlib.sha256(data).hexdigest()
 
 
-def schema_validators(directory):
+def schema_validators(directory, *, require_preannotation_source=True):
     from jsonschema import Draft202012Validator, FormatChecker
     from referencing import Registry, Resource
 
     names = ("common", "annotation", "manifest", "dataset_version")
     schemas = {name: json.loads((directory / f"{name}.schema.json").read_bytes()) for name in names}
-    if "preannotation_source" not in schemas["annotation"]["properties"]:
+    if require_preannotation_source and "preannotation_source" not in schemas["annotation"]["properties"]:
         raise ValueError("annotation schema must support preannotation_source from PR #12")
     registry = Registry().with_resources((schema["$id"], Resource.from_contents(schema)) for schema in schemas.values())
     return {name: Draft202012Validator(schemas[name], registry=registry, format_checker=FormatChecker())
