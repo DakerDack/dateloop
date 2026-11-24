@@ -10,7 +10,7 @@ python scripts/prepare_annotation_efficiency_trial.py --tasks data/label_studio/
 
 `--exclude-ids` 使用每行一个本地 review_id 的文件，纳入旧试跑样本和所有参与者已经看过的样本，再按分组一并排除。使用已冻结划分、仍以本地 `review_id` 作为 `sample_id` 的 manifest。选图限原 train 且处于正式 train。导入前根据正式发布 manifest 复查试跑图片及其组的划分。
 
-1. 在同一个专用 Label Studio 实例建立三个独立账号和五个空项目，按角色隔离权限。五个项目统一使用 `date_region`，在 `<RectangleLabels>` 中设置 `canRotate="false"`，采用水平矩形。为两位标注员分开导入 `rN_manual.json` 和 `rN_assisted.json`，按 `trial.json` 顺序完成。手工项目和参考项目关闭预填，辅助项目仅加载 predictions。正式导入前用非试验图片验证权限隔离、图片可读、旋转控件关闭、预标注可见性和导出，并核对三位参与者的 `completed_by` 数字 ID 互不相同。
+1. 在同一个专用 Label Studio 实例建立三个独立账号和五个空项目。Community Edition 按角色分设三个组织，每个账号仅属于对应组织，项目按角色各分配 2、2、1 个。五个项目统一使用 `date_region`，在 `<RectangleLabels>` 中设置 `canRotate="false"`，采用水平矩形。为两位标注员分开导入 `rN_manual.json` 和 `rN_assisted.json`，按 `trial.json` 顺序完成。手工项目和参考项目关闭预填，辅助项目仅加载 predictions。正式导入前用非试验图片验证权限隔离、图片可读、旋转控件关闭、预标注可见性和导出，并核对三位参与者的 `completed_by` 数字 ID 互不相同。
 2. 每张图从可编辑开始计时，到首次有效提交结束。保留 Label Studio 导出的 `lead_time`、任务 ID 和首份有效结果。发生中断时单独记录原因，汇报各组排除数。两组均要求画出所有符合范围的日期框并按同一规则处理。
 3. 独立审核人用 `reference_without_predictions.json` 对原图建立参考框，审核时不看实验输出。参考单独留存审核人、时间和日期范围，不使用来源框当作真值。
 4. 以同一 `trial_id` 配对汇总。两组各报告每图有效时长中位数、每图耗时的配对差和有效配对数。按同类水平框 IoU ≥ 0.5 一对一匹配，报告匹配总数、未匹配参考框数与漏标率，同时记录多框和误框。报告一框与多框的分层结果。试跑样本量有限，保留原始日志和样本选择证据供复核。
