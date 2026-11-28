@@ -274,6 +274,79 @@ def test_parse_dates_marks_unparsed_ocr_partial():
     assert "no_date_parsed" in warnings
 
 
+def test_parse_dates_accepts_day_first_four_digit_year():
+    normalized, _, status, warnings = parse_dates([{"text": "Best before 13/12/2014"}])
+
+    assert normalized == "2014-12-13"
+    assert status == "success"
+    assert warnings == []
+
+
+def test_parse_dates_warns_on_ambiguous_day_month():
+    normalized, _, _, warnings = parse_dates([{"text": "B.04.09.2022"}])
+
+    assert normalized == "2022-09-04"
+    assert "ambiguous_day_month" in warnings
+
+
+def test_parse_dates_accepts_day_first_two_digit_year():
+    normalized, _, _, warnings = parse_dates([{"text": "17/08/22 22194"}])
+
+    assert normalized == "2022-08-17"
+    assert "ambiguous_two_digit_year" in warnings
+    assert "ambiguous_date_order" in warnings
+
+
+def test_parse_dates_accepts_year_first_two_digit_year():
+    normalized, _, _, warnings = parse_dates([{"text": "21.08.21"}])
+
+    assert normalized == "2021-08-21"
+    assert "ambiguous_two_digit_year" in warnings
+    assert "ambiguous_date_order" not in warnings
+
+
+def test_parse_dates_flags_ambiguous_two_digit_order():
+    normalized, _, _, warnings = parse_dates([{"text": "31.01.10"}])
+
+    assert normalized == "2010-01-31"
+    assert "ambiguous_date_order" in warnings
+
+
+def test_parse_dates_accepts_chinese_date_markers():
+    normalized, _, _, warnings = parse_dates([{"text": "生产日期 2026年11月4日"}])
+
+    assert normalized == "2026-11-04"
+    assert warnings == []
+
+
+def test_parse_dates_ignores_version_like_numbers():
+    normalized, _, status, warnings = parse_dates([{"text": "LOT 1.2.3"}])
+
+    assert normalized is None
+    assert status == "partial"
+    assert "no_date_parsed" in warnings
+
+
+def test_parse_dates_rejects_invalid_calendar_date():
+    normalized, _, status, _ = parse_dates([{"text": "31/02/2020"}])
+
+    assert normalized is None
+    assert status == "partial"
+
+
+def test_parse_dates_counts_multiple_formats():
+    ocr = [
+        {"text": "生产 2026.11.04", "box_index": 0},
+        {"text": "到期 13/12/2027", "box_index": 1},
+    ]
+
+    normalized, _, status, warnings = parse_dates(ocr)
+
+    assert normalized == "2026-11-04"
+    assert status == "success"
+    assert "multiple_dates" in warnings
+
+
 def test_map_raw_output_uses_real_pipeline_shape():
     result = map_raw_output(raw_output("2026.11.04"))
 

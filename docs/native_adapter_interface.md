@@ -84,6 +84,12 @@ C 在 `NativeAdapter` 构造时读取并交叉校验：
 - **B**：detector 预测框 → 原图坐标映射 → crop/padding → OCR 原始文本、置信度、`box_index`。B 不解析日期语义。
 - **C**：`normalize_rule_version`、日期归一化/解析、主日期选择、多日期/歧义 warnings。
 - V0 先沿用现有 `parsed_output`：全部 OCR 项 + 主 `normalized_date` + `warnings`。
+- 支持的印刷格式（2026-11-28 扩展）：
+  - 年在前：`YYYY-MM-DD`、`YYYY.MM.DD`、`YYYY/MM/DD`、`YYYY年MM月DD日`；
+  - 日在前：`DD/MM/YYYY`、`DD.MM.YYYY`、`DD-MM-YYYY`；
+  - 两位年份：`DD.MM.YY`、`DD/MM/YY`、`DD-MM-YY`、`YY.MM.DD`、`YY/MM/DD`、`YY-MM-DD`。两位年份仅接受 2010–2039，避免把 `1.2.3` 等版本号误判为日期。
+  - 日/月都 ≤12 时按“日在前”归一化并给出 `ambiguous_day_month`；两位年份给 `ambiguous_two_digit_year`；`DD.MM.YY` 与 `YY.MM.DD` 都合法且结果不同时给 `ambiguous_date_order`；多日期保留 `multiple_dates`。
+  - 未解析或日历非法（如 `31/02/2020`）返回 `partial` / `no_date_parsed`，不猜测。
 - C 将以**向后兼容的可选 `dates[]`** 扩展：`{kind: production|expiry|unknown, raw_text, normalized_date, date_format, box_index}`；不影响现有 v0.3 消费方。
 
 ## 5. 失败语义

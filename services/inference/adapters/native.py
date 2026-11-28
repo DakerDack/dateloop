@@ -17,6 +17,7 @@ import importlib.util
 import json
 import re
 import sys
+from datetime import date
 from pathlib import Path
 
 from .base import AdapterNotConfigured, AdapterResult, AdapterUnavailable, InferenceAdapter
@@ -25,30 +26,98 @@ REQUIRED_ROLES = ("detector", "recognizer")
 EXPECTED_RUNTIME = {"detector": "ultralytics", "recognizer": "paddleocr"}
 REQUIRED_MODULES = ("ultralytics", "paddle")
 DEVICE_PATTERN = re.compile(r"^(cpu|cuda(:\d+)?)$")
-DATE_PATTERN = re.compile(
-    r"(?<!\d)((?:19|20)\d{2})[./年-](\d{1,2})[./月-](\d{1,2})(?:日)?(?!\d)"
+
+# Supported printed date shapes:
+#   YYYY-MM-DD / YYYY.MM.DD / YYYY/MM/DD / YYYY年MM月DD日
+#   DD/MM/YYYY / DD.MM.YYYY / DD-MM-YYYY
+#   DD.MM.YY / DD/MM/YY / DD-MM-YY and YY.MM.DD / YY/MM/DD / YY-MM-DD
+# Two-digit years are accepted only for 2010-2039, which covers packaging
+# dates without turning version strings such as "1.2.3" into dates.
+YEAR_FIRST_PATTERN = re.compile(
+    r"(?<!\d)((?:19|20)\d{2})\s*[./年-]\s*(\d{1,2})\s*[./月-]\s*(\d{1,2})(?:日)?(?!\d)"
 )
+DAY_FIRST_YEAR4_PATTERN = re.compile(
+    r"(?<!\d)(\d{1,2})\s*[./-]\s*(\d{1,2})\s*[./-]\s*((?:19|20)\d{2})(?!\d)"
+)
+TWO_DIGIT_ORDER_PATTERN = re.compile(
+    r"(?<!\d)(\d{2})\s*[./-]\s*(\d{2})\s*[./-]\s*(\d{2})(?!\d)"
+)
+TWO_DIGIT_YEAR_MIN = 10
+TWO_DIGIT_YEAR_MAX = 39
+
+
+def _normalized_date(year, month, day):
+    try:
+        date(year, month, day)
+    except (TypeError, ValueError):
+        return None
+    return "%04d-%02d-%02d" % (year, month, day)
+
+
+def _two_digit_year(value):
+    if TWO_DIGIT_YEAR_MIN <= value <= TWO_DIGIT_YEAR_MAX:
+        return 2000 + value
+    return None
+
+
+def _date_candidates(text):
+    """Return (start, normalized, warnings) for each non-overlapping date."""
+    candidates = []
+    spans = []
+
+    def overlaps(start, end):
+        return any(start < used_end and end > used_start for used_start, used_end in spans)
+
+    def add(match, normalized, warnings):
+        if normalized is None or overlaps(match.start(), match.end()):
+            return
+        candidates.append((match.start(), normalized, warnings))
+        spans.append((match.start(), match.end()))
+
+    for match in YEAR_FIRST_PATTERN.finditer(text):
+        year, month, day = (int(part) for part in match.groups())
+        add(match, _normalized_date(year, month, day), [])
+
+    for match in DAY_FIRST_YEAR4_PATTERN.finditer(text):
+        day, month, year = (int(part) for part in match.groups())
+        warnings = ["ambiguous_day_month"] if day <= 12 and month <= 12 else []
+        add(match, _normalized_date(year, month, day), warnings)
+
+    for match in TWO_DIGIT_ORDER_PATTERN.finditer(text):
+        first, second, third = (int(part) for part in match.groups())
+        day_first = _normalized_date(_two_digit_year(third), second, first)
+        year_first = _normalized_date(_two_digit_year(first), second, third)
+        if day_first is None and year_first is None:
+            continue
+        warnings = ["ambiguous_two_digit_year"]
+        if day_first is not None:
+            normalized = day_first
+            if first <= 12 and second <= 12:
+                warnings.append("ambiguous_day_month")
+            if year_first is not None and year_first != day_first:
+                warnings.append("ambiguous_date_order")
+        else:
+            normalized = year_first
+        add(match, normalized, warnings)
+
+    return sorted(candidates, key=lambda item: item[0])
 
 
 def parse_dates(ocr_items):
     """C-owned date parsing: normalized primary date plus ambiguity warnings."""
     parsed = []
+    warnings = []
     for item in ocr_items:
         text = item.get("text") or ""
-        for match in DATE_PATTERN.finditer(text):
-            year, month, day = (int(part) for part in match.groups())
-            try:
-                from datetime import date
-
-                date(year, month, day)
-            except ValueError:
-                continue
-            parsed.append("%04d-%02d-%02d" % (year, month, day))
-    warnings = []
+        for _, normalized, item_warnings in _date_candidates(text):
+            parsed.append(normalized)
+            warnings.extend(item_warnings)
     if len(parsed) > 1:
         warnings.append("multiple_dates")
     if not parsed and ocr_items:
         warnings.append("no_date_parsed")
+    # Preserve first-seen order while removing duplicates.
+    warnings = list(dict.fromkeys(warnings))
     if parsed:
         status = "success"
     elif ocr_items:
