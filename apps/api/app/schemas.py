@@ -489,6 +489,13 @@ class Sample(DateLoopModel):
     created_at: datetime
 
 
+class PreannotationSource(DateLoopModel):
+    archive_sha256: Sha256
+    annotation_path: str = Field(min_length=1)
+    annotation_sha256: Sha256
+    record_key: str = Field(min_length=1)
+
+
 class Annotation(DateLoopModel):
     schema_version: Literal["v1"] = "v1"
     annotation_id: AnnotationId
@@ -498,6 +505,7 @@ class Annotation(DateLoopModel):
     annotator_id: str = Field(min_length=1)
     origin: Origin
     preannotation_snapshot_id: Optional[SnapshotId] = None
+    preannotation_source: Optional[PreannotationSource] = None
     review_status: ReviewStatus
     label_config_version: str = Field(min_length=1)
     duration_sec: Optional[float] = Field(default=None, ge=0)
@@ -506,8 +514,12 @@ class Annotation(DateLoopModel):
 
     @model_validator(mode="after")
     def _check(self):
-        if self.origin == "preannotated" and self.preannotation_snapshot_id is None:
-            raise ValueError("preannotated annotation requires preannotation_snapshot_id")
+        has_snapshot = self.preannotation_snapshot_id is not None
+        has_source = self.preannotation_source is not None
+        if self.origin == "preannotated" and has_snapshot == has_source:
+            raise ValueError("preannotated annotation requires exactly one snapshot or source")
+        if self.origin == "manual" and has_source:
+            raise ValueError("preannotation_source requires origin=preannotated")
         for item in self.ocr:
             if item.box_index >= len(self.boxes):
                 raise ValueError("ocr.box_index must reference an existing box")

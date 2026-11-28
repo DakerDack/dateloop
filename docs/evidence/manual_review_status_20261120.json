@@ -1,0 +1,37 @@
+{
+  "schema_version": "manual-review-status.v2",
+  "checked_on": "2026-11-20",
+  "source_predictions_are_not_human_truth": true,
+  "detection": {
+    "total": 1767,
+    "accepted": 0,
+    "remaining": 1767,
+    "queue": "data/review/manual_review_batches/boxes_001.csv",
+    "next_action": "逐图确认日期框完整性并填写 reviewer/reviewed_at"
+  },
+  "ocr": {
+    "total": 1977,
+    "accepted": 75,
+    "remaining": 1902,
+    "queue": "data/review/manual_review_batches/ocr_001.csv",
+    "next_action": "逐条核对裁剪原文并填写 confirmed_transcription、reviewer、reviewed_at"
+  },
+  "groups": {
+    "total": 1767,
+    "confirmed": 0,
+    "provisional": 103,
+    "remaining": 1767,
+    "queue": "data/review/manual_review_batches/groups_001.csv",
+    "next_action": "确认同商品 group_id 后冻结 split/locked_test"
+  },
+  "candidate_pool": {
+    "authorized_rows": 0,
+    "next_action": "V0 启动后由 B/C 提供授权真实未标注图片"
+  },
+  "formal_v0_ready": false,
+  "downstream_effects": [
+    "B正式YOLO/OCR训练等待人工冻结数据",
+    "C正式manifest strict对象GET/SHA等待冻结清单",
+    "locked_test尚未正式冻结"
+  ]
+}

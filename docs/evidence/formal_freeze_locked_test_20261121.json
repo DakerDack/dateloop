@@ -1,0 +1,1427 @@
+{
+  "schema_version": "locked-test-list-v1",
+  "status": "frozen_by_user_confirmation",
+  "formal_freeze": true,
+  "reviewer": "RyeYen",
+  "reviewed_at": "2026-11-21T00:39:07+08:00",
+  "dataset_id": "dateloop-v0-formal-20261121",
+  "locked_test_membership_sha256": "95514b548c4245ae03ce4840f3033172a5712aeddf86ec76dff1fdbd7a4b8983",
+  "rows": [
+    {
+      "sample_id": "train_img_00013",
+      "group_id": "grp_singleton_train_img_00013",
+      "image_sha256": "603702aa24a82e124d5c79e2e358f74e3c7a26a562be25a4ac1cd55cf4b08c3f",
+      "annotation_sha256": "252d5343b24ec6dfc36a17f4357766f8e881fb59ac5457a5a1f7f18009c08413",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00028",
+      "group_id": "grp_singleton_train_img_00028",
+      "image_sha256": "63572fb4865a9f5bdfa2509d67951c28ec0346949755a51d6a70a93735650f3a",
+      "annotation_sha256": "97fde2a3738011ecaf12beb58767f39110b6e3b31e360d94298a95a27020573a",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00045",
+      "group_id": "grp_singleton_train_img_00045",
+      "image_sha256": "7a02d4c50c7cb193883cf75d4b88ffb446e50ce1b32868ab2ea6cb0869ede148",
+      "annotation_sha256": "ccbd830c870e42059b5a404a3e9253f6c7130ba868dcf768ddd9f2f2e415a572",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00060",
+      "group_id": "grp_singleton_train_img_00060",
+      "image_sha256": "a2c9a141405e7264fdea31205ff9dfa1d7929bf94a820551885e72f187a86dcb",
+      "annotation_sha256": "3fdec78564f5d9f5908cc78dd814af7060bdda7d8dde5b31355b8cd5ed9be564",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00095",
+      "group_id": "grp_singleton_train_img_00095",
+      "image_sha256": "a7bfbb9f6e9916576482d30283c3b4ce499907122daa82df07a3d336c8c6c1f8",
+      "annotation_sha256": "59521c309899a5ca4a77d35e6a0600c66946324e770c50e48fc34cccd4bce010",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00125",
+      "group_id": "grp_singleton_train_img_00125",
+      "image_sha256": "b9159c0632151c700d8db37141c4046a2151579ba645425842b1067fd9a2c971",
+      "annotation_sha256": "b28a6e962583aced257d591c040491e40bcdd1b626ac5dd8df7e6de710834e14",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00130",
+      "group_id": "grp_singleton_train_img_00130",
+      "image_sha256": "609b5825536e5fb0548cd89fd5309fd5fd9ef521662ad2965fc063c4b4aaf83b",
+      "annotation_sha256": "b0d1436af233b40251e4dc0e99abca7a51de82e5abcd68c23a1c90a54874b93f",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00141",
+      "group_id": "grp_singleton_train_img_00141",
+      "image_sha256": "dae280ffcf02ce99fbf8fb4c5f72a777b339c92ffe6cd09eb4775f51fa7e282e",
+      "annotation_sha256": "271a309dc4f94e4f02a979619d265b8293ad556d5c1010a6dfb30ad5773cb40c",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00142",
+      "group_id": "grp_singleton_train_img_00142",
+      "image_sha256": "46934c6234367bd13c0a0ae28d5797575434c39b0340da60a995898cfdead693",
+      "annotation_sha256": "cdcf3dca11cfe87b4d84b8a45a2b36e9b34e76be5b44a757657067d48f051554",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00154",
+      "group_id": "grp_singleton_train_img_00154",
+      "image_sha256": "ccd271272fb03ec015633f2daf18df47c3123c7f82b6725f9ae95e20061ebe98",
+      "annotation_sha256": "15362bf6c0fb916a7a493b96aada57eac2790f0ab8eccfee229e5942920b71ed",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00184",
+      "group_id": "grp_singleton_train_img_00184",
+      "image_sha256": "83c51c65c01bd87ae93a3bf570978f15796ac1e8c57deb3fd0b23273779a2f22",
+      "annotation_sha256": "3dc650dafb2cf0eedf07fc96d0c411c1b5af1f70b94957d36369490f24200aab",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00187",
+      "group_id": "grp_singleton_train_img_00187",
+      "image_sha256": "d9492c8e39b37b2cdd9163909840946615e9cb7ee1b61d80add917efb524c97e",
+      "annotation_sha256": "ca0bd2c29df130653de598159fb2e6b966eb72f4fc40c73aeaabe7567d275b52",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00202",
+      "group_id": "grp_singleton_train_img_00202",
+      "image_sha256": "95bcf5de6b8cde721b54f66d9b23baf1f5ccdc6e03a46f6f29520db6cb9c5589",
+      "annotation_sha256": "68906fcbefb8dc0b8762435274da9e95a1a22babcc411fd120f496eae4808566",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00210",
+      "group_id": "grp_singleton_train_img_00210",
+      "image_sha256": "05dc79dafe52521e1eccff719d858babb338209541ddfd6ff32ff2555d547c37",
+      "annotation_sha256": "b5c01020d35a8404222172763a8b4aef3d937d43135a4397b953d7d4c742c5d3",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00220",
+      "group_id": "grp_singleton_train_img_00220",
+      "image_sha256": "492c0eb31245bb479c6ec09735b15e127ca28fae24f9a72e13c56e7a389670f7",
+      "annotation_sha256": "e0e42015bccfb7d6580b210d3c855293e363b9121d5ddeef3e7558eaa355f20b",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00224",
+      "group_id": "grp_singleton_train_img_00224",
+      "image_sha256": "41340c9faee3367c47bd344e73aadd61a68b75e79042ea1700318a978c614443",
+      "annotation_sha256": "ce48526b0cf05f8b3dd442175ccd5409a8657f9b3f724bc4996c5ee92302805c",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00226",
+      "group_id": "grp_singleton_train_img_00226",
+      "image_sha256": "1061651da25c64dd8d02f299a3c29efc51a153f84de6b381ff67ed7ff1e98789",
+      "annotation_sha256": "c7fb77394284dd68103f933a02068026565c647220d89f9dcc5d9d9a1f3bf265",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00234",
+      "group_id": "grp_singleton_train_img_00234",
+      "image_sha256": "88cf9d32aee2c7dd097fa134da37b49e12b5f954077d650044bb72fbb6ff5c35",
+      "annotation_sha256": "6be9417d0d29c8afc9852562f4461f5e9c57332ce4e47ba3ae8a323581c73aed",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00237",
+      "group_id": "grp_singleton_train_img_00237",
+      "image_sha256": "b7bc22f3990e131357f6a4fff2e8403e64ca4d762773c66c02513855387619a7",
+      "annotation_sha256": "15a01596db54f45cb11819244a7e7354ad09849a1617120db24f14c625afd578",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00251",
+      "group_id": "grp_singleton_train_img_00251",
+      "image_sha256": "3e08b462a4d4218326cf83ca34fc61928d7495087e8b21782f18fa41b4cecae7",
+      "annotation_sha256": "1f7b9e71ae2d25ee83063485201f43ce2861920e3fc02f270ae3178bbdde8972",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00256",
+      "group_id": "grp_singleton_train_img_00256",
+      "image_sha256": "5f4e408f51570a5a683d7d309f9df4f2b19565f8dcda4e693c2740c655b0347a",
+      "annotation_sha256": "76ab7a2b8c4c05041d8a8c9c50eafd900784daac9713b3a0877b604210d0520d",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00258",
+      "group_id": "grp_singleton_train_img_00258",
+      "image_sha256": "d778f3996fd6952cabb658ce389e5d31705cadd778520aa5a567a876411f34d4",
+      "annotation_sha256": "cae72d892d1ef5f7e1d271ab38068e7526c5afc86a564b25b672e0b0d9c64ede",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00259",
+      "group_id": "grp_singleton_train_img_00259",
+      "image_sha256": "3676b1eed485d31fae42739afe17334476f8973c1a9a697188b2951ffa194248",
+      "annotation_sha256": "19ca2ca5dbf7c10ca5a460d154b33412c9181d61715b51d85572437c6c90d3d3",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00269",
+      "group_id": "grp_singleton_train_img_00269",
+      "image_sha256": "359e02d858ddd066a763b160dcc67095d24470970736af7ee84820448bee1b28",
+      "annotation_sha256": "6059cfe87daa0aedd5e08f0c0b49b973a762693e57ab87d4f87da06a890a3be2",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00273",
+      "group_id": "grp_singleton_train_img_00273",
+      "image_sha256": "214f5797a68a9b732c8ec9829591dfba6ebc5b1be347e0a167dd1313a081a733",
+      "annotation_sha256": "6ba8156043250feca307f071e3b75be4670925d84d0eac79b460e0d444c7461f",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00275",
+      "group_id": "grp_singleton_train_img_00275",
+      "image_sha256": "508673dbb3bca670e8cbd6b6e355ebe6e53e169a6a8d1d61257c232f6962f819",
+      "annotation_sha256": "1587184e10f1eb4be630c78f2c279c433074890a05b9cf27992a181769f5b294",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00290",
+      "group_id": "grp_singleton_train_img_00290",
+      "image_sha256": "548116350f2f9d36e67fe405d7c410abc9c830383a1fa4d75e6e7ae71eb7cff5",
+      "annotation_sha256": "6363494896dc407793186ac75a0c2f05cb16abf433e85f9ac4ffcc8578046e81",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00304",
+      "group_id": "grp_singleton_train_img_00304",
+      "image_sha256": "b1210d347191e21fab1e401be43a0addc3afc45a3f21df67e6cfbb5ed2f1a761",
+      "annotation_sha256": "c70251cf26432f344ba53b855c1158889d84978cd0c25cc3874c7376a6614411",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00305",
+      "group_id": "grp_singleton_train_img_00305",
+      "image_sha256": "cf7c3e837555cb34df9e2c357c8b8628eb94202ae88c9d4345ab87217afa112f",
+      "annotation_sha256": "68b79124c2008a2565856c312c3bd4f9522c1624dcc1ba9b47a6f18290fd9d95",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00322",
+      "group_id": "grp_singleton_train_img_00322",
+      "image_sha256": "77c9b6106e908c16876f236745b83e083e66575088be1a41e7258f16ff43db32",
+      "annotation_sha256": "ce3fef9bd651efe8647bd1443a55e2ddf01ea2c7fa85ff35a28ef3672d6940b4",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00340",
+      "group_id": "grp_singleton_train_img_00340",
+      "image_sha256": "bc5d14d9739c549c4efa115a23d3dce08553fa6de388bd05a1c2f1add6a4a7cb",
+      "annotation_sha256": "d4c616182aed3ae28e24562a1195a54059f53e4168526d328f4df368150a2cfe",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00350",
+      "group_id": "grp_singleton_train_img_00350",
+      "image_sha256": "6e1877ef4bc530e925eaad0f8043302e6aae8ca95cd9c233b8a318e796f56b13",
+      "annotation_sha256": "52af100c74a33c37ce142e5e0c6dde7adc0c1baa244f5e62ffde552969864035",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00352",
+      "group_id": "grp_singleton_train_img_00352",
+      "image_sha256": "e3553f214edca8ce6b32059a2f492c2bd1f4a2429ca6ff7a1942cfb7a1ccb3e3",
+      "annotation_sha256": "1e0bea7a9056765cd084a4010abc56821a4b5d07d185058914ee0657043e6c64",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00357",
+      "group_id": "grp_singleton_train_img_00357",
+      "image_sha256": "d802b54ec12ee386984c05c68bc94dd4ff90d7134149dbab68cfc035793b039a",
+      "annotation_sha256": "97d7367ba533a7a4ba617d1f07ccbaccc6637c06ce3025f3e086c7d2575ec934",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00358",
+      "group_id": "grp_singleton_train_img_00358",
+      "image_sha256": "efce5ef76432f4f4841306f056b90270e7889abadae3a0e6b9b9f50f945af724",
+      "annotation_sha256": "8e13a61b72cc6aeca29fb17a68f196f3821dd1f82ea9d7b92ea36c4f904279db",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00370",
+      "group_id": "grp_singleton_train_img_00370",
+      "image_sha256": "2145381a14d7a904206b78dc40eb89708606385f14400fffce1f3f99bedf2dc6",
+      "annotation_sha256": "2db3c8a6d741dc6dcfd08c9e51e883010eb4fa352f7b925cfc08ad9d5414be98",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00378",
+      "group_id": "grp_singleton_train_img_00378",
+      "image_sha256": "ff49484a71e07bea29e9fcfbddd6b39f55e138cc8e046e74e4c8f2a898f8c96c",
+      "annotation_sha256": "88d084b3d18d415c1fa021c3bbf424b2f2a50d654cb60c8e6e95cdc0859387d8",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00385",
+      "group_id": "grp_singleton_train_img_00385",
+      "image_sha256": "5e8a8c7fd665dcd9d5308cae37696acba3587f1d4a5cb8df690781e669ad1779",
+      "annotation_sha256": "08e1a8a9b15fc750f5525ef82c4624eb6331209e67bac343984a72a0a3c4e64f",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00402",
+      "group_id": "grp_singleton_train_img_00402",
+      "image_sha256": "7a3b178f5e2beee30d3b579db55c4a20ac78eabcdc3f715a84d54e41006195fc",
+      "annotation_sha256": "e927eb9040df6df1d7320424526b5ba7623e40a62656c5a3dece925f6d7f4a93",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00408",
+      "group_id": "grp_singleton_train_img_00408",
+      "image_sha256": "2bbe685283e70c8b7e5b7e4295706d94b9cea7d18bc63098734d1518b3a738ff",
+      "annotation_sha256": "c3535076c7ddac4f32edb3667e0d064d7d46318f42920351afed5d171b925951",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00421",
+      "group_id": "grp_singleton_train_img_00421",
+      "image_sha256": "d1ecfc06aa1f75b61fb32700e2cffdf78028be9b7c1c36ac551f9fdbd168a58b",
+      "annotation_sha256": "a08679c856e4880367f60972f0f6aef575ef9591ccd2fe6d922d85b6d5d1e654",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00429",
+      "group_id": "grp_singleton_train_img_00429",
+      "image_sha256": "eba31a2c86a50f9333340b21abe9758906ab11e962783b979dcd0e3e3190252d",
+      "annotation_sha256": "d0c9b63a69930ca6c74f09dc299d392837b82f8c6187ef509af83ac514396e76",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00460",
+      "group_id": "grp_singleton_train_img_00460",
+      "image_sha256": "f6721bfb1ffec7a9dd9ae100b55b2f81d73946900f471deab1c2cf476a1fe51e",
+      "annotation_sha256": "6b49359e70488c1f3414a036f81e4ae8e91e3f875983a54cf710dc9722c0636d",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00475",
+      "group_id": "grp_singleton_train_img_00475",
+      "image_sha256": "bbc9fbea852311749587ca0bac9b65818718e5948331a0e7d4347f150b51aa59",
+      "annotation_sha256": "8404db2ebcdf6c0cfd8bfdd1c4e2cdae8fb224492cc65df5e4bdefccb885ec33",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00477",
+      "group_id": "grp_singleton_train_img_00477",
+      "image_sha256": "9305edf6ee8206c82759fecc82f60ee8d1ca04c3dd262321c233a4f12fe4c504",
+      "annotation_sha256": "f3605b386a761709e55bc95a30478d3eed76d24140b42503d0040d0eb5b50937",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00484",
+      "group_id": "grp_singleton_train_img_00484",
+      "image_sha256": "f5f2de4c72745b8d8d3f1db27d807dc8d00f04403a5656f856a58d454329fe2c",
+      "annotation_sha256": "a3f5cb053b9a2d8e0fe989a44014dbdb7e7621955c3fbd7bd0be626729ae6a24",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00502",
+      "group_id": "grp_singleton_train_img_00502",
+      "image_sha256": "7e018ab2ae68a129adb2f30f41460f9cd6b2884d7de4c685312c8d98b55b6cf0",
+      "annotation_sha256": "308fd3e2005d7a7fbccbc00a66ff02f0073d1a9e4079acbca3ef6a0cbe67f2ab",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00510",
+      "group_id": "grp_singleton_train_img_00510",
+      "image_sha256": "6a042ddd74dd402f0cd34e53d88cbe8f3f667caa0b5eb8b3bdf12e211af9e57c",
+      "annotation_sha256": "14c9a5c27b93ce165d3936f312af4e46a2cfe7b81f2dd9436c775b2036056859",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00511",
+      "group_id": "grp_singleton_train_img_00511",
+      "image_sha256": "9e6f612e8a72e9fc3fc619aa6335dffe1e2a094c887fa050ee450a4bc4e3dd73",
+      "annotation_sha256": "52898aaaf578e4f75f16be958a97b861f121a10ea4cc38add01c391f3b30ee62",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00517",
+      "group_id": "grp_singleton_train_img_00517",
+      "image_sha256": "55895bafa33103d9bdda15c14112dec360df9e31d53067bbaa642f7c181fe8ab",
+      "annotation_sha256": "1eb12634251142231c3b54b8f96aa6417c8bc892e011be4cd66b73ef0563f092",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00522",
+      "group_id": "grp_singleton_train_img_00522",
+      "image_sha256": "1324be788fa8b406308c13b5b3cf09992eef055d37ee20297f3f76458705c050",
+      "annotation_sha256": "6871e1acb4949dc4e1773c76e03d86d325576e4a9a3eac55ed7a884fb4456361",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00526",
+      "group_id": "grp_singleton_train_img_00526",
+      "image_sha256": "c23ba45392d52c8d7cabc17e59ce4f1c35d8c70dc0e5690ff3fc7823d9df7797",
+      "annotation_sha256": "791bf216b6806837ca894d31b2a716d80978bda43474b8398ed323219db9aff0",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00532",
+      "group_id": "grp_singleton_train_img_00532",
+      "image_sha256": "ee7216a2fbb96debe712bcbe8cd0debc2f0867249226692142bee13500f020b9",
+      "annotation_sha256": "15cd2a2fc20f645f332dba4372145646ac6407338be352df01ba4b0300ff85bd",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00547",
+      "group_id": "grp_singleton_train_img_00547",
+      "image_sha256": "b61d7a251c6c79883bbfcb380c642ef7b7b7f4b502ae76d8666a451abafc398a",
+      "annotation_sha256": "ede12da127d6431789e69ad95757691a0bab8a0462a2fd7b5d615900f627ce96",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00565",
+      "group_id": "grp_singleton_train_img_00565",
+      "image_sha256": "5ed6a75291a75d6d8dac5b2a96bcaaa423bb783984c06dd771bfe3de0a77c604",
+      "annotation_sha256": "7fdd8ac8a2aeaab21cfb504d4ea0d172d9101369a56da0d942d9d9fe14892817",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00574",
+      "group_id": "grp_singleton_train_img_00574",
+      "image_sha256": "efde81002999240eff6df25491ae39530796c189d613654f5245d0df6b18411c",
+      "annotation_sha256": "e091e8b52ab94a163d3bfe13bbd458f08773a2eb79790e709eb8c8d789b7b3ae",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00580",
+      "group_id": "grp_singleton_train_img_00580",
+      "image_sha256": "0393f66a7ba2c916bc5ba844645a94671c135581dc476f6f66a01b9a28addc68",
+      "annotation_sha256": "92c1426b7d5fd3155882bcbdeb2f046c35330f01587d18887e3e81cee511afa1",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00594",
+      "group_id": "grp_singleton_train_img_00594",
+      "image_sha256": "9747b061cfebd9dcde5f95f3971c767017f843e6f718422b667ded247b44744f",
+      "annotation_sha256": "e9e89dd0e3b1ab3d066047d551e76f29ecf0ba3be8a679bf298898216a11e118",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00608",
+      "group_id": "grp_singleton_train_img_00608",
+      "image_sha256": "4442c045e78d776baf80936dc307da717398d5548a4d96319c33c8610369db59",
+      "annotation_sha256": "e59ef9da21360d87b9ace5129c3dc9e0b9167bab3271b7d5b1a227330eb13d91",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00618",
+      "group_id": "grp_singleton_train_img_00618",
+      "image_sha256": "cdea78e51e8b83e445116168099167280f2a1db3b6f9b414a637d9a4a0065f0d",
+      "annotation_sha256": "929cf1c79d2612e3d215071f9b02c9abe4e30abaac41db544845a99a59b52b74",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00621",
+      "group_id": "grp_singleton_train_img_00621",
+      "image_sha256": "cb242869178bc0456908523546e78ec0226b12ae1040aad3a41a38ae1ed5f5f1",
+      "annotation_sha256": "cd799e7746892abdf24cd140bd5bb832874d21d73b0bd650b3e9005c57adf06b",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00661",
+      "group_id": "grp_singleton_train_img_00661",
+      "image_sha256": "93845b81a3c43e4355a7db24795b31cff865b65c368e2867ae57e96dee323e87",
+      "annotation_sha256": "facbc4bcfc220192537d7f93d6576f7ecaa2773a70f97fa5a1a87a95abe6b4f6",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00662",
+      "group_id": "grp_singleton_train_img_00662",
+      "image_sha256": "088b5b343f193da26402e81226599e8b4a9e825bdfcb8e364cee8aac309e7af9",
+      "annotation_sha256": "89786b1c8ed248e88da28c1d0085cb28b4e51773f116e3421ea59db6de5ad1c5",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00678",
+      "group_id": "grp_singleton_train_img_00678",
+      "image_sha256": "3a6d4b9f5687e4daa13787203190385c6e4bc2d34a7a55b1f90b25d126bdc985",
+      "annotation_sha256": "5aa29bb15f9b5bca8d1ed4baf72942c7eaa2a73969492ed167250c3e8cb0fea1",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00692",
+      "group_id": "grp_singleton_train_img_00692",
+      "image_sha256": "46bf1d887bd878f554d5673a7d8c10490ac37e40c8a95a2205d2434363142134",
+      "annotation_sha256": "2fbd0aa974b916ad8f02aebaafffb682623c475911af08e747c2addb76090ac9",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00741",
+      "group_id": "grp_singleton_train_img_00741",
+      "image_sha256": "b290b62cfbf7c2d05dd24ec5a45cfdad04827001fbee156539e92783aad64dc6",
+      "annotation_sha256": "f70a041870018ca9f1366a4ec16ca1f3d3af4783dba0275c60e4a3c94aece446",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00761",
+      "group_id": "grp_singleton_train_img_00761",
+      "image_sha256": "64f627278bc1f3c5acdfd3f30a31af8931d34554dc508986c9766694792a652e",
+      "annotation_sha256": "6c6f9815a528139c93d8ea1a2e131049f69b206027ff6734fc4404c6971b867f",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00773",
+      "group_id": "grp_singleton_train_img_00773",
+      "image_sha256": "333eb737a2562d8ff480868e5da93ac4b8aeb267c047c02f618134f13254071b",
+      "annotation_sha256": "229a9293ea9d2ad9ac0ef7e6c13281035aa98b230e0c235ebcb2379cee98af56",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00774",
+      "group_id": "grp_singleton_train_img_00774",
+      "image_sha256": "8575da7d2deb147d02e1bce1884edc44f42f941c30580f968c11e64b91685ec8",
+      "annotation_sha256": "82373bf7e2dd43ad0b458066afa953ad2b4bef9eb88bfd19d12b0e289d0f2613",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00782",
+      "group_id": "grp_singleton_train_img_00782",
+      "image_sha256": "38f6161b769561ec0046097bb94a737f25a326465978e11ee14ac66700cb078e",
+      "annotation_sha256": "14df83fbba002a6a2568d3f383285cdd3c603a7c2ce760b372a8bc897cc559ed",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00800",
+      "group_id": "grp_singleton_train_img_00800",
+      "image_sha256": "aead34c70cce38a47ad6da98d5b88e53f4f6392bb568225525c43b520ca8635b",
+      "annotation_sha256": "3796094be723dd8352d5c46d24c02ce150edd62d079bb4c41f2838590da76f3c",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00812",
+      "group_id": "grp_singleton_train_img_00812",
+      "image_sha256": "1f81d7b14a5d45c60005380b57dcaf06e1bd39b3c45edac680301499e606fe3e",
+      "annotation_sha256": "c9a4fcff545956195f629e76708e9aeda3f18f20451128774bc11fe2c5fa1647",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00820",
+      "group_id": "grp_singleton_train_img_00820",
+      "image_sha256": "0627893cd89e9d97ea2c0eae3757a6c2f9a8902c664e12110043beb9955535c0",
+      "annotation_sha256": "0f45155d3ed3847f62bc284d219c3671fd24e597b62bd7d200694443e03fc90f",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00824",
+      "group_id": "grp_singleton_train_img_00824",
+      "image_sha256": "56a64ecd4a23d6ed3ebaca496dc528e3760321cde3f4667b9b0982ab22ee7aff",
+      "annotation_sha256": "e908528603436af6c20b6467efaf54e83292ef97b9a9a5c89b7032fca9bc34ce",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00830",
+      "group_id": "grp_singleton_train_img_00830",
+      "image_sha256": "68f661c36bdec21befd1d0f9faa076f7467304bfb69619d655104c745c94dfaa",
+      "annotation_sha256": "b3d4b5c5fc585e280265dbb3a63a9c8898369726c34f61c936cc3647a2c31982",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00837",
+      "group_id": "grp_singleton_train_img_00837",
+      "image_sha256": "cbc2fc2a2a664be59044d934a7bf16ed08b9ca518cf6676566ad674e76911579",
+      "annotation_sha256": "c2b33d65a8f776a3ba9b17329ee0f7ab55052ed4f4e99806c8fe128004ca7e4d",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00840",
+      "group_id": "grp_singleton_train_img_00840",
+      "image_sha256": "767ed5548647e9d2a55a73faf3bc6d8904216509250f508ae6b2c927ee62e20a",
+      "annotation_sha256": "f56e833381fbd58745916adcced19f2e5b66e0e0cbf6aa0d1ae77b98bdc4685f",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00847",
+      "group_id": "grp_singleton_train_img_00847",
+      "image_sha256": "8d6d69e32157db7c9b2ffad9592914dd243cc6078b05e0071386aab3abeb87d0",
+      "annotation_sha256": "1aac38319173ee73f81dd1abed84927be7fb7758a60fb492c6ab789951a3fb3e",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00874",
+      "group_id": "grp_singleton_train_img_00874",
+      "image_sha256": "d7d745ff8e7260ee60b04f3d523f065b0395c03ce9928673878977450860e800",
+      "annotation_sha256": "7448ff36eb2bbc0a12a895105fffbfd118f3d86f69d4b5e8199e0207721f4f99",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00881",
+      "group_id": "grp_singleton_train_img_00881",
+      "image_sha256": "d78e843a8b1fe21d896000062713fad07eb8db94e0783d967439bb70acc0cd2b",
+      "annotation_sha256": "322d83f06e0ee451d39e023aa699bac619a448a4c7080c56d62f72017de94c46",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00899",
+      "group_id": "grp_singleton_train_img_00899",
+      "image_sha256": "d1a6e4e45a16c0c1abc808bccc753158384959ebf1eb3a400fb491e09498f0c4",
+      "annotation_sha256": "f9cc5c55beffb91dae7937f0cdb9fc37011f8974a4ba30c282dce90f98627e69",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00900",
+      "group_id": "grp_singleton_train_img_00900",
+      "image_sha256": "233fe53ef9391da681c6920f1d00ad70dc6b8b7e18083cb1a302e11bf48b18cf",
+      "annotation_sha256": "bc4110460444d817812bc6623739bb86514bacf0556f28214db734f59afd6a0f",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00912",
+      "group_id": "grp_singleton_train_img_00912",
+      "image_sha256": "10a10d40097e068c9a3eda4c5904e14722502f4750d773e1ec53106dd42d3fed",
+      "annotation_sha256": "8889d2ca4915bcff21c86727fb86233e9e7d7c741f48bee0c3305789647deb2e",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00914",
+      "group_id": "grp_singleton_train_img_00914",
+      "image_sha256": "d7b61d8ec1f8ba088ccaa550b7ced50cb45858500f9431f049a6cb3db7426453",
+      "annotation_sha256": "e2e525296bed5592dfa5b5710d6edfc4a76f514256f993fa51a8ecfd8c5c0d6a",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00918",
+      "group_id": "grp_singleton_train_img_00918",
+      "image_sha256": "5f11a74914f5f0069e8a0eb7c1a3a2fe12c8a11adb0c670b07fe5721742292c2",
+      "annotation_sha256": "6138b2139586cf488133956ab42b74bde6b2ef777e382f9b9432276befc9fb79",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00973",
+      "group_id": "grp_singleton_train_img_00973",
+      "image_sha256": "59811a948c0eeeb2f5aedbd9a51b67c2820c4e62a91b945c09459b1f8ee723b4",
+      "annotation_sha256": "c07e90989fc854797c26758eb2b27ea6fc1b0a3a6bb1bdc0884a351d9c04e514",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00980",
+      "group_id": "grp_singleton_train_img_00980",
+      "image_sha256": "f35701568d969829910a2b6406fbcc8be1a66222525abb1186dc860eaea33586",
+      "annotation_sha256": "c2e52d121482dfcf48eacd64b6a8f2254080877fe1dcc5695eda410c6d6a1ff3",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00988",
+      "group_id": "grp_singleton_train_img_00988",
+      "image_sha256": "0750e3ae6830f91f44ed5fc2ad6980efe605c3af451094d937e024fe2bcdc591",
+      "annotation_sha256": "50fb3c152d0fb9320dfe007d048ed59ca0273daf3881a45b40f31e1fa01d3a5c",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_00991",
+      "group_id": "grp_singleton_train_img_00991",
+      "image_sha256": "4068fe2171c52def07049088602f1e34e654a1bee5f728409c0a49eb432c7c3e",
+      "annotation_sha256": "48939cd7fafff36babb6cf9290a9cdeb4339bccf7be61d0a6bc7cd692e8013f2",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_01010",
+      "group_id": "grp_singleton_train_img_01010",
+      "image_sha256": "1083cc69a31234db42b45e54ef2df00949f16780600845c0009059b714850836",
+      "annotation_sha256": "fe25e7abc251d826404b9806dc191b43d5834605ca5257d4af2dddce8b16a954",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_01026",
+      "group_id": "grp_singleton_train_img_01026",
+      "image_sha256": "d3eba20fc4e40f948d768dfb0f88a5a041c24d9b7a7874e0d41fd9bc9ac38187",
+      "annotation_sha256": "954e0845aa0af902a16aab9fdd49f9325f95e8b4e75c6ffd8e2aee35b0e097bf",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_01034",
+      "group_id": "grp_singleton_train_img_01034",
+      "image_sha256": "f6b81883c19ea29224c4ffcb487ad0b841db02f297330f9757c1855e9e789e1a",
+      "annotation_sha256": "9a14d75f55241fe6d0fdbc5d6068c7f30ff3e03aeef360212e3d9ddeaf61279e",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_01035",
+      "group_id": "grp_singleton_train_img_01035",
+      "image_sha256": "d40b21fe9bc5401bafc312185ac9e8a4f40d35e1ec337b63234861f923bf74f4",
+      "annotation_sha256": "7b73967dc63bf07b256d66db3d3a859ae169554d2ee9a2ba05bf7f00f36c29aa",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_01062",
+      "group_id": "grp_singleton_train_img_01062",
+      "image_sha256": "14d9f1cb6c19538c6d6774c7b16c2ed803bcbdb640a7dc9b5210902c0b33c3fb",
+      "annotation_sha256": "9bad5f70d9867e61a80b9e7e49b6691c6dcf02b25f65b260688f7879519ca9fd",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_01077",
+      "group_id": "grp_singleton_train_img_01077",
+      "image_sha256": "ac1427be063f6219fb208ad00cac39961dda997c27a203b07b9661e74516607f",
+      "annotation_sha256": "c3f599b241c9327c0b81e8b1f5dd685ec6c1dd625f4348de36677eb653bca343",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_01079",
+      "group_id": "grp_singleton_train_img_01079",
+      "image_sha256": "00a104df3b5167c8ba8cb334f291295d629eff93018e91a106b753814deb1176",
+      "annotation_sha256": "554a3854ced160235bd4e8fbbabe8239be421fe72de0a3c155930898bc924714",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_01088",
+      "group_id": "grp_singleton_train_img_01088",
+      "image_sha256": "fd88551743f2be7ac5107b640a400340c8ad69560b91925f229a3aa29cf910e2",
+      "annotation_sha256": "018c99a1bd7dece4a0de7b8d271e10694d0d3277dcc8045d90c2ebc8a5401721",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_01090",
+      "group_id": "grp_singleton_train_img_01090",
+      "image_sha256": "cd730811f00cafcfcd3ce26f5b238973face6df95b8cebb578d0c8a3e06c5a04",
+      "annotation_sha256": "61f37f89082de9e28977b1f911d8123d7bb57371bf822dddc0e4f0d1fdc936e8",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "train_img_01102",
+      "group_id": "grp_singleton_train_img_01102",
+      "image_sha256": "5466155a9eb1fc6935ca14ec6fdbeb6096a67d5407d7f770d0d046603c5339d9",
+      "annotation_sha256": "a1690441328d7c7629fcc3a118954fadbb8748e154bc4901910db9f9556a1cc7",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00003",
+      "group_id": "grp_singleton_evaluation_test_00003",
+      "image_sha256": "e73d9067475fa81782e5df9cfe5e6ead1b5633ad564c9edc9a8b695ce79907e7",
+      "annotation_sha256": "725c812d11292cb5b264ad39f1ad4057db37e3cd3c64604dd925e7304297e21c",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00005",
+      "group_id": "grp_singleton_evaluation_test_00005",
+      "image_sha256": "7aebf6bf61ad22580642b2f26c55741826bc153c0b361900186a87ce2038ab3a",
+      "annotation_sha256": "e2ae22abc6c66d2bfa67b8d5b00fa37106bb4551a77173b33fc92780f59908a0",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00009",
+      "group_id": "grp_singleton_evaluation_test_00009",
+      "image_sha256": "b1aef0dba5400b4a2f1afe7896ad0b835e53e57dcbfd76356e957ac6f79d336e",
+      "annotation_sha256": "350171f14da67c6e54ce5f48cdcce96d21b718c083d36c997dfadc682ce0ab4a",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00026",
+      "group_id": "grp_singleton_evaluation_test_00026",
+      "image_sha256": "af23d4041ac5d1d56d92d50743d46fa49d20993063ca353d48ce78983ca88f7b",
+      "annotation_sha256": "2410357d1bc7727f952406b9393a161527ff067074b34db9061aa17dadf618c5",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00029",
+      "group_id": "grp_singleton_evaluation_test_00029",
+      "image_sha256": "59e9f602c8d13f6b7aee7340a6536dc2727988d1d0e91d95a4c659d1994a28b3",
+      "annotation_sha256": "b555df493dca4f1b7b3e3e9b97c47b76bdafe47e27b201238ab4990bc388974a",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00038",
+      "group_id": "grp_singleton_evaluation_test_00038",
+      "image_sha256": "ff79641c7056a8239769040affbebb5fd25aea45c89f997687bdd50af90cf7fd",
+      "annotation_sha256": "c816b06077d5b092fffd0f3438edfbc5adf0203a28bf72f2fb9ee86bdd8657e6",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00040",
+      "group_id": "grp_singleton_evaluation_test_00040",
+      "image_sha256": "371ef8ac82c7e3ba70aa3a31f94c90b7bc82843b36c64134566c3b676b575d63",
+      "annotation_sha256": "6120aa35615bb4c67efa5d0269ee1158851a943f85f2340ecece7922e77e26e2",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00054",
+      "group_id": "grp_singleton_evaluation_test_00054",
+      "image_sha256": "76ee1c8076cedf315c19f7ff70de0a4b6efe94c31fa70d078bd09576983781bb",
+      "annotation_sha256": "db815b5e53b9f5e92e43ac21700f0fbada2f9e641a35d9fedc196847c05008e9",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00055",
+      "group_id": "grp_singleton_evaluation_test_00055",
+      "image_sha256": "43ab0c8530441abdabea75b726596062246f0e49fee3b433d9289b96ea05810a",
+      "annotation_sha256": "d0fc5ef4d32d5372d9549738c088abab90fdc6f28fa4b8ca37723d779648cedc",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00058",
+      "group_id": "grp_singleton_evaluation_test_00058",
+      "image_sha256": "17400d24631f89b9785338bcc2aa26c41090915cfa58cad090130632b55d68d4",
+      "annotation_sha256": "57cc13ed73a90c1af77733956649fdb297f57d9caea472af1af4a40c00911cd7",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00062",
+      "group_id": "grp_singleton_evaluation_test_00062",
+      "image_sha256": "f2a7de54710182b3cdcd0d22ff947790a510d98e138f0d1da6d44ffe0d355f3c",
+      "annotation_sha256": "4daa7ef5140f513e788c511e673e9dc09ad65c4daf1dca1f0d07697d9dc3d92e",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00066",
+      "group_id": "grp_singleton_evaluation_test_00066",
+      "image_sha256": "f285a367c6fa3ac3c100a99d64fe91fa575a13dfdd12d8fc514ed45104288b13",
+      "annotation_sha256": "6679099f185e55ec8440af5bc97c56a2d5682faeb5a994aceb87fb0e984cf194",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00070",
+      "group_id": "grp_singleton_evaluation_test_00070",
+      "image_sha256": "6655374a35f280c9292b9b1c924637c1c4bd6d2269801aa3a1017d15a640aa30",
+      "annotation_sha256": "1339d7c6419cd3bcb74810ee7843888a1907e20823664212ff62d83fa874a0d0",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00072",
+      "group_id": "grp_singleton_evaluation_test_00072",
+      "image_sha256": "91d1b5465ed932c456c45de81e7732c72b698d29e90815d6559397bcaeabf589",
+      "annotation_sha256": "37aefb5873016f89c33a67daf63f0ae94621dc45ebdba52b54ed08c224915bbd",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00081",
+      "group_id": "grp_singleton_evaluation_test_00081",
+      "image_sha256": "3f9d72817042cea60ba676dfdf76b4b8f37f6b7ee8769488a81308055be63888",
+      "annotation_sha256": "4005dad7b5969cc580f1de3576c2e3aaf8a99d40e1e0b58fcdd83922d3ecef81",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00091",
+      "group_id": "grp_singleton_evaluation_test_00091",
+      "image_sha256": "80323a8e4f9f19ce4b42b64014c9741daadaaa9e7f3ef011f83106ba0471a2e0",
+      "annotation_sha256": "0b2b1f12121817979f762a9c1bf57fe03d9081220bcebd912bfdfbd7e3a43438",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00118",
+      "group_id": "grp_singleton_evaluation_test_00118",
+      "image_sha256": "d3017c3932cec3653eedb47027c53a66e1b84b7f5d7e6fa5c554cb157058e2c5",
+      "annotation_sha256": "d8109bf0d80c5dfbdba474d50a7ecb84c5433950f50cb74b8d0084e1f5a3ced9",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00128",
+      "group_id": "grp_singleton_evaluation_test_00128",
+      "image_sha256": "ee82f74d2ce7701a5fca2df9f5643d3170c9695930e364e70b3f7b2864724fc9",
+      "annotation_sha256": "a9b9a96e671a795914de5f5c0872193f1e2607a917a1535a150111b65b57fff5",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00135",
+      "group_id": "grp_singleton_evaluation_test_00135",
+      "image_sha256": "f0ea0936c19d9e29c45082933ee77ceeaa07fdb7602d71431760d02b8adc97d0",
+      "annotation_sha256": "4202b491c1b563e3d6fe007794179da6c82b38565b15e40fe3c667bb5eb5c978",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00142",
+      "group_id": "grp_singleton_evaluation_test_00142",
+      "image_sha256": "a6dd7bb593292a1f530f92bc349cc8692b31d068c1dc8f4aff3ab337532ea7b9",
+      "annotation_sha256": "19d2bd4212ad4633c1183b6a49e8c3b00def0a0ab631cfc7b2609bb784454550",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00152",
+      "group_id": "grp_singleton_evaluation_test_00152",
+      "image_sha256": "640d8a382276c8854354075a50fbe902180b4ea4ba0042007156e7a004d97dc8",
+      "annotation_sha256": "2efb56d5bfae468567f5130917d0f618a25e72accb700dd9e9716ea34c2ee317",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00153",
+      "group_id": "grp_singleton_evaluation_test_00153",
+      "image_sha256": "c11dcfd54c85bff177d16c4b6e8dea3bd6da8ebf1f44f4e8186050719dd80d7e",
+      "annotation_sha256": "96958ecced6d1169036c37fb078a6fe46cc3706a3fe06381a426b2e7a1134a26",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00184",
+      "group_id": "grp_singleton_evaluation_test_00184",
+      "image_sha256": "880605d97a1f19424cbceb22d36a4579156957568e3ec58748c36149c0006abb",
+      "annotation_sha256": "8a7b99eca2fae7b40c1acae9c896e18ed73c136b5f72061ec424b78d555e0569",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00193",
+      "group_id": "grp_singleton_evaluation_test_00193",
+      "image_sha256": "e29f001748045a261c24255389663ff54730a54e8f2d7a3d1725e134ea1ff4ff",
+      "annotation_sha256": "cc02d38cb6688c9263d3d48f29ba2dbe5e372132ea3494deb445abc85da24ff3",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00196",
+      "group_id": "grp_singleton_evaluation_test_00196",
+      "image_sha256": "c8ffef94a4ec0192fd23435b7f246e2480d4debb385854405f358e047f76f612",
+      "annotation_sha256": "a918e77eea700d56ba64d1f345ce0f6ad1e220538f9600105c87c1d30ec390e8",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00224",
+      "group_id": "grp_singleton_evaluation_test_00224",
+      "image_sha256": "b82695d9b45ea3b958376a0d1e14c5787a50c3fdd4f1578e14f03189f568be79",
+      "annotation_sha256": "faa4f55448aca21a002e38140bedc7116505af3f57a52c2bd11a2a4ae1ef7d27",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00226",
+      "group_id": "grp_singleton_evaluation_test_00226",
+      "image_sha256": "d0bf2090a8da4d0273fabdfd3c591390507a61c3c7d8517bc93a1f531870237a",
+      "annotation_sha256": "9bc4b704d564cddcc80ebdef89117a89980057645af0c1ca94d552def43d1b56",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00228",
+      "group_id": "grp_singleton_evaluation_test_00228",
+      "image_sha256": "32c8e1879e41c3a871de0332e779f25f039f3d8a42a24559eb85942c39576d5e",
+      "annotation_sha256": "dcbb503b44e800839adc2e32e078b88d1e98df731dcea34f9cbbf3afcf994728",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00236",
+      "group_id": "grp_singleton_evaluation_test_00236",
+      "image_sha256": "12652116db04b104e749e1c53e1bbfe6247f496b5b2eff430c2798fe2c7b863c",
+      "annotation_sha256": "f84869b0b5afee6d1bad8ff67e8ce7a2b8ac16aa27baa7e234b1200746093846",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00249",
+      "group_id": "grp_singleton_evaluation_test_00249",
+      "image_sha256": "9db9227c88486e65123a252cc2d88ea83f7b9986bc9d6375be6dd422db33719b",
+      "annotation_sha256": "929feceb389f864d45cfca63a7e38c9a24c005bf532ca0c8628ecb5d4181df76",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00255",
+      "group_id": "grp_singleton_evaluation_test_00255",
+      "image_sha256": "47d315a31c13cbe87ac82c5935f3de38e2ce8d9aff127bcd2c45b13ada4ca24b",
+      "annotation_sha256": "ccdf7f5163081f060eed6022978c8684cbd3288e1eae110a2ac85ef090bb47c8",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00257",
+      "group_id": "grp_singleton_evaluation_test_00257",
+      "image_sha256": "7ae048c912512dca4dce79af5eac74aec5f9bd7f8d4870c78b891083f3e3e83a",
+      "annotation_sha256": "bf9ed7d36cbd4a13465cbb23065118539fffcf6ab368f398ef3c76e8086e4e50",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00267",
+      "group_id": "grp_singleton_evaluation_test_00267",
+      "image_sha256": "854758227af064833a967a71083b7aea89a985bfc67ae082672263dee7b9b40c",
+      "annotation_sha256": "b5dc245764dda61ca7044a5b9c6a6bb8f1e2e3f1aeeb09abd227da4290d57347",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00272",
+      "group_id": "grp_singleton_evaluation_test_00272",
+      "image_sha256": "a4c70b3ee04e7472ab0272072c56710961c538b92977608cbf3f49f0b2125af4",
+      "annotation_sha256": "9647d7a426f8ee38002196d7bc37ac94298802213006374828124e5314f553f4",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00280",
+      "group_id": "grp_singleton_evaluation_test_00280",
+      "image_sha256": "c7a70764a8efb4ae9bb0dbec9ab9a60fa8168ff16220602eb0d125a46a6221f2",
+      "annotation_sha256": "d8e821ffc71bb5707a9b65e9ca055ec0bb7ad6e5dc820d180de7356b59ae3629",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00282",
+      "group_id": "grp_singleton_evaluation_test_00282",
+      "image_sha256": "da1d9939f37413942279dc0892c9667a42e24f17a6691829aedfc888d6b6f13a",
+      "annotation_sha256": "51cd058a49d3e1c487aa7d7a53f268b4dce6b6e73a583192cacbb354ba992c0d",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00284",
+      "group_id": "grp_singleton_evaluation_test_00284",
+      "image_sha256": "81f96c77c568bffe84ec2801c1cd7c596f6e97a6dd82bc68efa8ba48127f16bb",
+      "annotation_sha256": "04965978643e84710739f75acbbfd34989a6e591d89a137afeaaec3f5fb40f32",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00296",
+      "group_id": "grp_singleton_evaluation_test_00296",
+      "image_sha256": "1837d13dc071abc69b57d65c563fa8f2c0632ab6ae96b1db13cb067a7ecf129d",
+      "annotation_sha256": "b8939c86ad8d659a66ce6dc3353cdbfe9d75e8a8f478e72fc572b4b458d1cf93",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00308",
+      "group_id": "grp_singleton_evaluation_test_00308",
+      "image_sha256": "07d01e81b30957ff685cd187ea6479f8076693d61ee6a9ce5a0cd0a933faaf8f",
+      "annotation_sha256": "de100beaa35669cc03061ffa25570c818607102dc224d8e0aab441e04ed0b9a1",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00309",
+      "group_id": "grp_singleton_evaluation_test_00309",
+      "image_sha256": "f28a0866099e3926664f20e78c7514aafc2ef237d7d2dc47d34c0e17807b9b09",
+      "annotation_sha256": "c0031c3caa0d9d6cd83e32e82ef9db9b2baaa5201e21f727cdabb0492c2b1dbe",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00328",
+      "group_id": "grp_singleton_evaluation_test_00328",
+      "image_sha256": "d37a68468c5bd25a8951bc60cb690b02bd1d3721d5acb232108dcd0edad5b56f",
+      "annotation_sha256": "14c503acb9218010f26636886cc6fdc784d71175e96870b4452fde602c35b6ed",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00349",
+      "group_id": "grp_singleton_evaluation_test_00349",
+      "image_sha256": "0d595ab89e6cdf893e33c04616f1db16509d6db8f695f56255fa537ae22f763b",
+      "annotation_sha256": "001f8aad1bddf381c1b35a83c7fb35d333b64e420536f840232ddf297ab2cf11",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00359",
+      "group_id": "grp_singleton_evaluation_test_00359",
+      "image_sha256": "2c479b7c49403536df5098997e4ae393bbbba244f4292dca0bf157f235045a08",
+      "annotation_sha256": "f6e9737c8710757dff052c3c5b033b2c0af6c318a8005ced9e7ae9f9f265e140",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00367",
+      "group_id": "grp_singleton_evaluation_test_00367",
+      "image_sha256": "98a2cbabe69e9fecc3780116ced476e2ced5f143d88653a2fb6fbfb841a5ced2",
+      "annotation_sha256": "52744359d098ff18eae536704ca60be8796be6d0821fb115b296c8742a124266",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00383",
+      "group_id": "grp_singleton_evaluation_test_00383",
+      "image_sha256": "991285d44e1a751aba2dd91e15d56ce75ccb21aa7d76aae91197d61faefef46d",
+      "annotation_sha256": "c6b8d6852df9786693f1efd55f1820d5a56654c410f3871b4b85b61aa001a913",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00398",
+      "group_id": "grp_singleton_evaluation_test_00398",
+      "image_sha256": "4e19c331e117ce68737f9a6c13d11726b594debd00954ad4e8374d20f259ff85",
+      "annotation_sha256": "b608b4c7a01d775e56288cc8135989e0e1c810a98e826fb541e14353e5b542d5",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00405",
+      "group_id": "grp_singleton_evaluation_test_00405",
+      "image_sha256": "ef69b49d4cde1cf8b66185e1787afe9ebb6c691cb34a9a4428c88a4a702589be",
+      "annotation_sha256": "4f377dc081a095914606aa82541f6a2c0ba33d3ef61c99d0f0c9edd073796593",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00425",
+      "group_id": "grp_singleton_evaluation_test_00425",
+      "image_sha256": "134e7765412e77660e7cc979e4063d60f027f175d38e75db3a6263bfe99b4ae4",
+      "annotation_sha256": "607053bd517cbc0e5d08d9254a8a2b1fbc85cf0ae9294693bcd3a66ea0bef044",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00427",
+      "group_id": "grp_singleton_evaluation_test_00427",
+      "image_sha256": "de90ba36c013f222427733e4541ddcec615eee86bfd821e7bc5dbbcc968bed89",
+      "annotation_sha256": "20a51e580363f29317515fd2fdbe802aed01fb19c17a7539dd255d0fd008fa87",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00439",
+      "group_id": "grp_singleton_evaluation_test_00439",
+      "image_sha256": "319ffd884ecdded8875da3979fb8859d05a357f3f7f1f8fe6a4ed167f88e756a",
+      "annotation_sha256": "ddc2e2b9df018d9bd5e855da415a4c858c7d8de378aed23ce082656908da6e66",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00444",
+      "group_id": "grp_singleton_evaluation_test_00444",
+      "image_sha256": "5375c93eabc1a9e6ef3ede7a6b76baae6e316282a855e9a1a9e895b592d549ba",
+      "annotation_sha256": "611d67bf025dc5dbe1842d1cf498ad0c91c2f8bfdd0b9d58845abdf3e50c7569",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00457",
+      "group_id": "grp_singleton_evaluation_test_00457",
+      "image_sha256": "907b3a4ee60ba9b39b518dc7d6b4d128a6a6b1768604879d62aff3c989dcf9be",
+      "annotation_sha256": "f6ddea5bfb0ddf197ee75f4ea987389858a28cc925d2eda675dfcb7ded4a5c5c",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00458",
+      "group_id": "grp_singleton_evaluation_test_00458",
+      "image_sha256": "9fb029a639e04243d3e087bef39043b2b9485adec52bc440488f7aa257680daf",
+      "annotation_sha256": "e29c0a242d1f9d7ed7124407f7902809d0ed878bba5a89d7c8465b0bd4656420",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00465",
+      "group_id": "grp_singleton_evaluation_test_00465",
+      "image_sha256": "794a8074e3feae0be3d67186fd2c33447ef417121762e930e9a2e103b5d2c19c",
+      "annotation_sha256": "22ad91c7dc570b01bdae1276a918dbfcd66840ef78dccd58b2ce2efc663f5878",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00483",
+      "group_id": "grp_singleton_evaluation_test_00483",
+      "image_sha256": "e1bb9fc8bf473e8eed7b3249bcea918c3853077269b9c219b2cf8b9b575d8a94",
+      "annotation_sha256": "632e398636b495f6c1e26ae5087e606a55a1a5daf6bf1bdbbf1633f3d0d5b7ee",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00486",
+      "group_id": "grp_singleton_evaluation_test_00486",
+      "image_sha256": "84822cb6271679b11e9b8877f79415d41a897ba2d35253e336ab8a04aa11e0e4",
+      "annotation_sha256": "fb171dbd7ad4a0c047b5ba0ce2c06c6c5b39be7e9937c37df90c74716d13694a",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00504",
+      "group_id": "grp_singleton_evaluation_test_00504",
+      "image_sha256": "657458c05b15c5af455d5aaac1a779525cd9ce9c6e5fb2352647dd3a1f4287f1",
+      "annotation_sha256": "d7fd5df12064baf62dc55c5f11eecd8d6ff3898285943c8ef7563f3cd2f32428",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00505",
+      "group_id": "grp_singleton_evaluation_test_00505",
+      "image_sha256": "e562eada07a4bf56a9a8bce9273f4e924549dab1df600878aadad7779e1b3a26",
+      "annotation_sha256": "7bc903d0525225a743822d79e5df8b3885b444c6b993148a1e505e41da129882",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00516",
+      "group_id": "grp_singleton_evaluation_test_00516",
+      "image_sha256": "97cd82692f517e439480b3331e3e6873dd52ad853d4f994f8742daaa62359723",
+      "annotation_sha256": "8ad213b6594d43662633cdb7d772c0a1192696210c77f9c8b90ece48978c846b",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00519",
+      "group_id": "grp_singleton_evaluation_test_00519",
+      "image_sha256": "70a33d2e894a5efb1f9389740b909b33ced16ff6d3b7197051de95e0d6623fef",
+      "annotation_sha256": "8889c0bff462230742d27bd8af9d633886d8716724da16035475c4da44370d12",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00522",
+      "group_id": "grp_singleton_evaluation_test_00522",
+      "image_sha256": "bec1737f71312609772cab5d99ceafae976618b02d8cae00f51fdaf7d1329fc6",
+      "annotation_sha256": "335ebc8a63429c4eb4dd11486beebd04d7ea24b47d091771586751081380b9bc",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00531",
+      "group_id": "grp_singleton_evaluation_test_00531",
+      "image_sha256": "8bb2f07e1188fceee9dd744c6fdf3d7de8b4d0c28c6afa17b0445c9e75126532",
+      "annotation_sha256": "787161047d094e3813fdb1ab4553f03c0ed24ed1cf6f2b933f9c21724e5b0f25",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00547",
+      "group_id": "grp_singleton_evaluation_test_00547",
+      "image_sha256": "0dd9c389ceff8b7238288c7b5c9b36e37c2efbc99d54afe19ff356cd257ea10a",
+      "annotation_sha256": "8e0e8ab728e46dbcf66d8101a1bac76a38b4ed032a5fe5e93242c9ef8a2f9b6d",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00550",
+      "group_id": "grp_singleton_evaluation_test_00550",
+      "image_sha256": "e971047b0c6f8fdbd52c46a74baf3db6cbabf05cf9aa0de342c5b5e97862d9e6",
+      "annotation_sha256": "9cc69757c86f2ad48fd9e09f03ce7c8f5b9ec6829b7b99a4f561a9ba81a8a089",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00557",
+      "group_id": "grp_singleton_evaluation_test_00557",
+      "image_sha256": "2b2c366c05d080a403cc5fab77639d17d0e450b44f339a8ee1d429ea2d1f6425",
+      "annotation_sha256": "d42542d299cc04062266a3ba93ba4f2e8f6cb1fedf034b5b397e6c456778c102",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00564",
+      "group_id": "grp_singleton_evaluation_test_00564",
+      "image_sha256": "1fb7220f507d762d125c31d2f627e274c45a9251fb1fa4bac604b548f072fb39",
+      "annotation_sha256": "b3047a77cdb2eedf2fd7e2aafb863d3263be971c14f60d22fe5c63a5627259e7",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00579",
+      "group_id": "grp_singleton_evaluation_test_00579",
+      "image_sha256": "e9eb8693233e54ab42cda080ffe1adeb5cae186a2773040f07a6da5a3b3573e4",
+      "annotation_sha256": "1e2584c39ec15269ec46fce142cbaa1134390f2721926e6e7b5ae0ef3bb82407",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00580",
+      "group_id": "grp_singleton_evaluation_test_00580",
+      "image_sha256": "39d6014ff3dcdf5c515d49990806bdad24cc95b32523bf75755ed89c6c80b32b",
+      "annotation_sha256": "d124e04fe9adf431ca7ff54ca474c1f208d935f2c110f938670bed97a7b00bfb",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00581",
+      "group_id": "grp_singleton_evaluation_test_00581",
+      "image_sha256": "1f1be46f83d0489929d13a7ef82f50eda1865dfc0f94a33e867fe1407a3ae30d",
+      "annotation_sha256": "24c80be60db910ff9d4932506fa8cf6b14038b8684115e1579cab057df810f52",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00591",
+      "group_id": "grp_singleton_evaluation_test_00591",
+      "image_sha256": "d826bdd0f79bc89504c2b82956acd0668c74cabb42fdfb908d910f03d4c66802",
+      "annotation_sha256": "bae638c4dc2950e73e8f6b8700840576daa28613be3027c28aa3aa60779bb2a1",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00592",
+      "group_id": "grp_singleton_evaluation_test_00592",
+      "image_sha256": "c6d1e9aadf6c6219337265ed1be4441ff2f32727301a6dde4da1ef4875947029",
+      "annotation_sha256": "ddd8ab2d704e59dfb21f7a438e973c45de8c2b85e6ec502704c12dd915413794",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00599",
+      "group_id": "grp_singleton_evaluation_test_00599",
+      "image_sha256": "6fe904c7b9e07b512ae66395ead13b05453ac9bc8cf0fbe990820fc497220a88",
+      "annotation_sha256": "9cf757063f90886f46b7ee973434e47c3e8dc183058678ebd54c9e3972682bc6",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00615",
+      "group_id": "grp_singleton_evaluation_test_00615",
+      "image_sha256": "adb42817d1697354c95d743d65e545dbb7f574fe37864a79b790b8818f155655",
+      "annotation_sha256": "9dccfa7dc360c991a0ef5e09a0dc7a6bf816f335c5bae1f155c053de97d715d3",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00617",
+      "group_id": "grp_singleton_evaluation_test_00617",
+      "image_sha256": "7e302e6e3f8620c5515472662af89a0af168fa9f4d50ce6130cc7a120789ab7d",
+      "annotation_sha256": "d61fe0c56d4a91c80a1948065274cefd8a8f0c7acf321288a94bc4d08e3db39e",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00629",
+      "group_id": "grp_singleton_evaluation_test_00629",
+      "image_sha256": "3e352a509cb8984c25d3ffc437bdfe1af1da20207df7ed02c46ffbc5dfda2b3e",
+      "annotation_sha256": "7887e9c564aeb98d6fadfed98b32c4edee0d3392b55da2d8591c1da6f8ffbf39",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00635",
+      "group_id": "grp_singleton_evaluation_test_00635",
+      "image_sha256": "b76797cdc16be052a88ed5b2b8457115ae49d210b63d4bf0105c227f448342a4",
+      "annotation_sha256": "c7cd332bef8f148a5699ef57141448b3ef03be950c36021f5083d9ea5a66d25d",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00654",
+      "group_id": "grp_singleton_evaluation_test_00654",
+      "image_sha256": "d07530a8f6aee175cf9b943190852a2d59ef7a5e89bf42f19ed8f74b23408471",
+      "annotation_sha256": "d4d96cd8e21afe43820b70ed30652b961f3346c345030245fef2f139e07a888b",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    },
+    {
+      "sample_id": "evaluation_test_00663",
+      "group_id": "grp_singleton_evaluation_test_00663",
+      "image_sha256": "45f829ef1c0c739b84f5a36b0db2e8e498163dc806e164853c62e439df8bf6d3",
+      "annotation_sha256": "db4c01534dab19a6fa77f8c4f95fabf02784386abd344381ea84a85972ad35d3",
+      "reviewer": "RyeYen",
+      "reviewed_at": "2026-11-21T00:39:07+08:00"
+    }
+  ]
+}

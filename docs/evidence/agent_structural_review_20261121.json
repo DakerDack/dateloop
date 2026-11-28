@@ -1,0 +1,12 @@
+{
+  "schema_version": "agent-structural-review.v2",
+  "checked_on": "2026-11-21",
+  "formal_truth_unchanged": false,
+  "user_confirmation_record": "data/review/manual_review_confirmation_20261121.json",
+  "detection": {"rows":1767,"accepted":1767,"rows_with_annotation_id":1767,"rows_with_result_sha256":1767,"structural_issues":0},
+  "ocr": {"rows":1977,"accepted":1977,"source_nonempty":1977,"structural_issues":0},
+  "groups": {"rows":1767,"accepted":1767,"unique_group_ids":1711,"provisional":0,"unreviewed":0},
+  "split": {"train":1413,"val":177,"locked_test":177,"group_collisions":0},
+  "formal_package": "data/review/dateloop_v0_formal_20261121",
+  "remaining_external_gates": ["formal object-store GET/SHA","B formal training and validation","C native adapter integration"]
+}

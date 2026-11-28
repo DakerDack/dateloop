@@ -1,0 +1,14 @@
+{
+  "schema_version": "a-freeze-record-v1",
+  "dataset_id": "dateloop-v0-formal-20261121",
+  "formal_freeze": true,
+  "formal_v0_ready": false,
+  "reviewer": "RyeYen",
+  "reviewed_at": "2026-11-21T00:39:07+08:00",
+  "locked_test_membership_sha256": "95514b548c4245ae03ce4840f3033172a5712aeddf86ec76dff1fdbd7a4b8983",
+  "external_gates_pending": [
+    "formal manifest object GET/SHA",
+    "B formal training and validation",
+    "C native adapter integration"
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "schema_version": "agent-structural-review.v1",
+  "checked_on": "2026-11-20",
+  "formal_truth_unchanged": true,
+  "source_predictions_are_not_human_truth": true,
+  "detection": {
+    "rows": 1767,
+    "rows_with_annotation_id": 1767,
+    "rows_with_result_sha256": 1767,
+    "formal_accepted": 0,
+    "structural_issues": 0
+  },
+  "ocr": {
+    "rows": 1977,
+    "source_nonempty": 1977,
+    "accepted": 75,
+    "unreviewed": 1902
+  },
+  "groups": {
+    "rows": 1767,
+    "confirmed": 0,
+    "provisional": 103,
+    "unreviewed": 1664
+  },
+  "conclusion": "Structural fields and source coverage are complete enough to prepare review, but no formal acceptance, group freeze, split freeze, or locked_test freeze is performed by this report."
+}

@@ -1,0 +1,13 @@
+{
+  "schema_version": "review-queue-validation.v1",
+  "read_only": true,
+  "detection": {
+    "rows": 100,
+    "errors": []
+  },
+  "ocr": {
+    "rows": 100,
+    "errors": []
+  },
+  "ready": true
+}

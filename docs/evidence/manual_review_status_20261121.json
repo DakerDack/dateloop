@@ -1,0 +1,53 @@
+{
+  "schema_version": "manual-review-status.v3",
+  "checked_on": "2026-11-21",
+  "source_predictions_are_not_human_truth": true,
+  "reviewer": "RyeYen",
+  "reviewed_at": "2026-11-21T00:39:07+08:00",
+  "detection": {
+    "total": 1767,
+    "accepted": 1767,
+    "remaining": 0,
+    "status": "accepted",
+    "evidence": "data/review/detection_review.csv"
+  },
+  "ocr": {
+    "total": 1977,
+    "accepted": 1977,
+    "remaining": 0,
+    "status": "accepted",
+    "evidence": "data/review/ocr_from_ls_20261111/ocr_review.csv"
+  },
+  "groups": {
+    "total": 1767,
+    "confirmed": 1767,
+    "provisional": 0,
+    "unreviewed": 0,
+    "status": "accepted",
+    "evidence": "data/review/image_groups.csv"
+  },
+  "split": {
+    "status": "frozen",
+    "plan": "data/review/group_split_plan_20261121.json",
+    "counts": {
+      "train": 1413,
+      "val": 177,
+      "locked_test": 177
+    },
+    "group_collisions": 0
+  },
+  "locked_test": {
+    "status": "frozen",
+    "rows": 177,
+    "list": "data/review/dateloop_v0_formal_20261121/locked_test_list.json",
+    "sha256": "sha256:9e6b205afd6233003b238cf4f284cb30080e90231d68d7c4234767cde5889023"
+  },
+  "formal_package": "data/review/dateloop_v0_formal_20261121",
+  "formal_v0_ready": false,
+  "remaining_external_gates": [
+    "formal object-store GET/SHA",
+    "B formal training and validation",
+    "C native adapter integration"
+  ],
+  "candidate_pool_rows": 0
+}

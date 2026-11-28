@@ -23,6 +23,7 @@ SCHEMA_URI = "https://dateloop.local/schemas/"
 U1 = "01J8Z3K4Q5R6S7T8V9W0X1Y2Z3"
 U2 = "01J8Z3K4Q5R6S7T8V9W0X1Y2Z4"
 U3 = "01J8Z3K4Q5R6S7T8V9W0X1Y2Z2"
+U4 = "01J8Z3K4Q5R6S7T8V9W0X1Y2Z5"
 
 SMP = "smp_" + U1
 ANN = "ann_" + U1
@@ -686,6 +687,17 @@ def object_schemas():
             "annotator_id": {"type": "string", "minLength": 1},
             "origin": sref("Origin"),
             "preannotation_snapshot_id": {"oneOf": [sref("SnapshotId"), {"type": "null"}]},
+            "preannotation_source": {
+                "type": ["object", "null"],
+                "additionalProperties": False,
+                "required": ["archive_sha256", "annotation_path", "annotation_sha256", "record_key"],
+                "properties": {
+                    "archive_sha256": sref("Sha256"),
+                    "annotation_path": {"type": "string", "minLength": 1},
+                    "annotation_sha256": sref("Sha256"),
+                    "record_key": {"type": "string", "minLength": 1},
+                },
+            },
             "review_status": sref("ReviewStatus"),
             "label_config_version": {"type": "string", "minLength": 1},
             "duration_sec": {"type": ["number", "null"], "minimum": 0},
@@ -696,9 +708,24 @@ def object_schemas():
     )
     schemas["annotation"]["if"] = {"properties": {"origin": {"const": "preannotated"}}}
     schemas["annotation"]["then"] = {
-        "required": ["preannotation_snapshot_id"],
-        "properties": {"preannotation_snapshot_id": {"type": "string"}},
+        "oneOf": [
+            {
+                "required": ["preannotation_snapshot_id"],
+                "properties": {
+                    "preannotation_snapshot_id": {"type": "string"},
+                    "preannotation_source": {"type": "null"},
+                },
+            },
+            {
+                "required": ["preannotation_source"],
+                "properties": {
+                    "preannotation_snapshot_id": {"type": "null"},
+                    "preannotation_source": {"type": "object"},
+                },
+            },
+        ],
     }
+    schemas["annotation"]["else"] = {"properties": {"preannotation_source": {"type": "null"}}}
 
     schemas["dataset_version"] = obj(
         "dataset_version",
@@ -1177,7 +1204,27 @@ def examples():
                     "annotation_id": ANN,
                     "annotation_sha256": H2,
                     "annotation_uri": "s3://dateloop-datasets/" + DS + "/annotations/" + ANN + ".json",
-                }
+                },
+                {
+                    "sample_id": "smp_" + U2,
+                    "group_id": "pkg_2026_11_batch_b",
+                    "split": "val",
+                    "image_uri": "s3://dateloop-samples/samples/sha256/" + ("c" * 64) + ".jpg",
+                    "image_sha256": "sha256:" + ("c" * 64),
+                    "annotation_id": "ann_" + U2,
+                    "annotation_sha256": "sha256:" + ("d" * 64),
+                    "annotation_uri": "s3://dateloop-datasets/" + DS + "/annotations/ann_" + U2 + ".json",
+                },
+                {
+                    "sample_id": "smp_" + U4,
+                    "group_id": "pkg_2026_11_batch_c",
+                    "split": "locked_test",
+                    "image_uri": "s3://dateloop-samples/samples/sha256/" + ("d" * 64) + ".jpg",
+                    "image_sha256": "sha256:" + ("d" * 64),
+                    "annotation_id": "ann_" + U4,
+                    "annotation_sha256": "sha256:" + ("e" * 64),
+                    "annotation_uri": "s3://dateloop-datasets/" + DS + "/annotations/ann_" + U4 + ".json",
+                },
             ],
         },
         "candidate_pool": {

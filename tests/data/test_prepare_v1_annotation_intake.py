@@ -1,0 +1,177 @@
+import csv
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+
+from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts'))
+
+from package_v1_reviewed_annotations import EFFORT_FIELDS, OCR_REVIEW_FIELDS, TIME_FIELDS, run, write_csv
+from check_review_readiness import DETECTION_FIELDS
+from prepare_v1_annotation_intake import OFFLINE_POLICY, prepare, sha256_file, write_json
+
+
+class V1AnnotationIntakeTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        root = Path(temp.name)
+        pool = root / 'pool.jsonl'
+        pool.write_text('', encoding='utf-8')
+        audit = []
+        with pool.open('a', encoding='utf-8') as stream:
+            for index in range(3):
+                suffix = '.png' if index == 1 else '.jpg'
+                image = root / f'photo-{index}{suffix}'
+                Image.new('RGB', (100, 60), (60 * index, 20, 45)).save(image)
+                row = {'sample_id': f'sample-{index}', 'group_id': f'group-{index}', 'image_path': image.name, 'split': 'pool'}
+                stream.write(json.dumps(row) + '\n')
+                audit.append({**row, 'asset_sha256': sha256_file(image), 'title': image.name,
+                              'author': 'Synthetic Fixture', 'license': 'CC0', 'license_url': 'https://example.com/license',
+                              'source_url': 'https://example.com/image', 'preview_url': 'https://example.com/preview',
+                              'preview_width': 100, 'preview_height': 60})
+        write_json(root / 'blocked_groups.json', ['excluded'])
+        write_json(root / 'feedback_scores.json', {row['sample_id']: 0 for row in audit})
+        self.args = SimpleNamespace(dataset_dir=root, freeze_record=root / 'freeze.json', selection=root / 'selection.json',
+                                    source_metadata=root / 'features.json', source_audit=root / 'audit.json',
+                                    protocol=root / 'protocol.yaml', output=root / 'output', storage_prefix='v1_trial')
+        self.args.protocol.write_text('status: frozen\n', encoding='utf-8')
+        write_json(self.args.source_audit, {'records': audit})
+        hashes = {name: sha256_file(root / name) for name in ('pool.jsonl', 'blocked_groups.json', 'feedback_scores.json')}
+        self.freeze = {'formal_pool_frozen': True, 'B_final_source_review_date': '2026-11-23',
+                       'A_labeler': 'reviewer-one', 'A_independent_reviewer': 'reviewer-two', 'eligible_groups': 3,
+                       'approved_budget': {'active_groups': 1, 'control_groups': 1, 'images_per_group': 1,
+                                           'total_images': 2, 'seed': 42, 'require_zero_group_overlap': True},
+                       'v0_manifest_sha256': 'a' * 64, 'reviewed_inputs': hashes,
+                       'source_and_v0_exclusion_audit_sha256': sha256_file(self.args.source_audit)}
+        write_json(self.args.freeze_record, self.freeze)
+        self.metadata = {'round_id': 'V1', 'split': 'pool', 'status': 'frozen', 'smoke_only': False, 'feedback_source': 'offline',
+                         'candidate_count': 3, 'candidates_sha256': 'b' * 64, 'source_model_sha256': 'c' * 64,
+                         'dataset_manifest_sha256': self.freeze['v0_manifest_sha256'], 'pool_input_sha256': hashes['pool.jsonl'],
+                         'blocked_groups_sha256': hashes['blocked_groups.json'], 'feedback_sha256': hashes['feedback_scores.json'],
+                         'protocol_sha256': sha256_file(self.args.protocol)}
+        write_json(self.args.source_metadata, self.metadata)
+        self.result = {key: self.metadata[key] for key in ('candidates_sha256', 'dataset_manifest_sha256',
+                                                           'source_model_sha256', 'blocked_groups_sha256')}
+        self.result.update(round_id='V1', status='selection_only', budget_unit='images', budget_per_arm=1, seed=42,
+                           arm_disjoint_policy=OFFLINE_POLICY, source_metadata_sha256=sha256_file(self.args.source_metadata),
+                           eligible_images=3, eligible_groups=3,
+                           feedback_uncertainty_diversity=[{'sample_id': 'sample-0', 'group_id': 'group-0'}],
+                           random=[{'sample_id': 'sample-1', 'group_id': 'group-1'}])
+        write_json(self.args.selection, self.result)
+
+    def test_prepare_blank_tasks_with_private_arm_mapping(self):
+        self.assertEqual(prepare(self.args), 2)
+        tasks = json.loads((self.args.output / 'tasks.json').read_bytes())
+        self.assertEqual(set(tasks[0]), {'data'})
+        self.assertTrue(all(set(task['data']) == {'trial_id', 'image'} for task in tasks))
+        self.assertTrue(all(task['data']['image'].startswith('/data/local-files/?d=v1_trial/images/v1-') for task in tasks))
+        with (self.args.output / 'assignments_private.csv').open(encoding='utf-8', newline='') as stream:
+            rows = list(csv.DictReader(stream))
+        self.assertEqual({row['arm'] for row in rows}, {'active', 'random'})
+        self.assertEqual({row['group_id'] for row in rows}, {'group-0', 'group-1'})
+        for row in rows:
+            output = next((self.args.output / 'images').glob(row['trial_id'] + '.*'))
+            self.assertEqual(sha256_file(output), row['image_sha256'])
+
+    def test_unfrozen_or_same_reviewer_is_rejected(self):
+        self.freeze['formal_pool_frozen'] = False
+        write_json(self.args.freeze_record, self.freeze)
+        with self.assertRaisesRegex(ValueError, 'signed candidate freeze'):
+            prepare(self.args)
+        self.freeze['formal_pool_frozen'] = True
+        self.freeze['A_independent_reviewer'] = ' Reviewer-One '
+        write_json(self.args.freeze_record, self.freeze)
+        with self.assertRaisesRegex(ValueError, 'independent reviewer'):
+            prepare(self.args)
+        self.assertFalse(self.args.output.exists())
+
+    def test_selection_cannot_overlap_groups(self):
+        self.result['random'] = self.result['feedback_uncertainty_diversity']
+        write_json(self.args.selection, self.result)
+        with self.assertRaisesRegex(ValueError, 'arms overlap'):
+            prepare(self.args)
+        self.assertFalse(self.args.output.exists())
+
+    def test_smoke_metadata_cannot_open_real_tasks(self):
+        self.metadata['smoke_only'] = True
+        write_json(self.args.source_metadata, self.metadata)
+        self.result['source_metadata_sha256'] = sha256_file(self.args.source_metadata)
+        write_json(self.args.selection, self.result)
+        with self.assertRaisesRegex(ValueError, 'formal offline V1 features'):
+            prepare(self.args)
+        self.assertFalse(self.args.output.exists())
+
+    def test_image_replacement_after_review_is_rejected(self):
+        (self.args.dataset_dir / 'photo-0.jpg').write_bytes(b'replacement')
+        with self.assertRaisesRegex(ValueError, 'image bytes or mappings'):
+            prepare(self.args)
+        self.assertFalse(self.args.output.exists())
+
+    def review_fixture(self):
+        prepare(self.args)
+        tasks = json.loads((self.args.output / 'tasks.json').read_bytes())
+        for index, task in enumerate(tasks, 1):
+            task['id'] = index
+            task['annotations'] = [{'id': index + 100, 'completed_by': {'id': 42}, 'was_cancelled': False,
+                                    'created_at': '2026-11-23T08:00:00Z', 'result': [
+                                        {'id': 'r1', 'type': 'rectanglelabels', 'original_width': 100, 'original_height': 60,
+                                         'value': {'x': 10, 'y': 20, 'width': 30, 'height': 25, 'rectanglelabels': ['date_region']}}
+                                    ]}]
+        root = self.args.dataset_dir
+        export = root / 'export.json'
+        write_json(export, tasks)
+        review = root / 'review'
+        options = SimpleNamespace(mode='prepare-review', intake=self.args.output, freeze_record=self.args.freeze_record,
+                                  label_studio_export=export, output=review, labeler_id=42)
+        self.assertEqual(run(options), {'images': 2, 'crops': 2})
+        options.mode, options.output, options.review_dir = 'package', root / 'handoff', review
+        options.source_audit = self.args.source_audit
+        return options, tasks
+
+    def approve_fixture(self, review):
+        approval = {'review_status': 'accepted', 'reviewer': 'reviewer-two', 'reviewed_at': '2026-11-23T08:10:00Z'}
+        for name, fields, updates in (
+            ('box_review.csv', DETECTION_FIELDS, approval),
+            ('ocr_review.csv', OCR_REVIEW_FIELDS, {**approval, 'confirmed_transcription': '2026.11.23'}),
+            ('effort.csv', EFFORT_FIELDS, {**dict.fromkeys(TIME_FIELDS, 4), 'timing_source': 'Fixture'}),
+        ):
+            path = review / name
+            with path.open(encoding='utf-8-sig', newline='') as stream:
+                rows = list(csv.DictReader(stream))
+            write_csv(path, fields, ({**row, **updates} for row in rows))
+
+    def test_review_and_package_keep_both_arms_and_original_images(self):
+        opts, _ = self.review_fixture()
+        self.approve_fixture(opts.review_dir)
+        self.assertEqual(run(opts), dict.fromkeys(('active', 'random'), {'images': 1, 'groups': 1, 'regions': 1}))
+        for arm, suffix, sample in (('active', '.jpg', 'sample-0'), ('random', '.png', 'sample-1')):
+            root = opts.output / arm
+            manifest = json.loads((root / 'manifest.json').read_bytes())
+            self.assertEqual(manifest['effort_totals']['qa_sec'], {'valid': 1, 'sum': 4, 'median': 4})
+            row = manifest['rows'][0]
+            self.assertEqual(row['sample_id'], sample)
+            self.assertEqual(Path(row['image_path']).suffix, suffix)
+            self.assertEqual(sha256_file(root / row['image_path']), row['image_sha256'])
+            crop, text = (root / 'ocr/train.txt').read_text(encoding='utf-8').strip().split('\t')
+            self.assertEqual(text, '2026.11.23')
+            self.assertTrue((root / 'ocr' / crop).is_file())
+            self.assertTrue((root / row['yolo_label_path']).read_text().startswith('0 '))
+            self.assertFalse((root / 'yolo/images/locked_test').exists())
+
+    def test_editing_a_reviewed_box_cannot_reuse_approval(self):
+        opts, tasks = self.review_fixture()
+        self.approve_fixture(opts.review_dir)
+        tasks[0]['annotations'][0]['result'][0]['value']['width'] += 1
+        write_json(opts.label_studio_export, tasks)
+        with self.assertRaisesRegex(ValueError, 'Detection changed after review'):
+            run(opts)
+        self.assertFalse(opts.output.exists())
+
+
+if __name__ == '__main__':
+    unittest.main()

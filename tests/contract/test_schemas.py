@@ -71,6 +71,49 @@ def test_annotation_preannotated_requires_snapshot(validators, examples):
     assert errors(validators["annotation"], bad)
 
 
+@pytest.mark.parametrize(
+    ("origin", "snapshot", "source_type", "expected_valid"),
+    [
+        ("preannotated", True, "absent", True),
+        ("preannotated", False, "complete", True),
+        ("preannotated", True, "complete", False),
+        ("preannotated", False, "absent", False),
+        ("preannotated", False, "missing_record", False),
+        ("preannotated", False, "invalid_digest", False),
+        ("manual", False, "complete", False),
+    ],
+)
+def test_annotation_preannotation_provenance(validators, examples, origin, snapshot, source_type, expected_valid):
+    from pydantic import ValidationError
+
+    from apps.api.app.schemas import Annotation
+
+    annotation = copy.deepcopy(examples["annotation"])
+    annotation["origin"] = origin
+    if snapshot:
+        annotation["preannotation_snapshot_id"] = examples["prediction_snapshot"]["snapshot_id"]
+    if source_type != "absent":
+        source = {
+            "archive_sha256": "sha256:" + "1" * 64,
+            "annotation_path": "public-dataset/annotations.json",
+            "annotation_sha256": "sha256:" + "2" * 64,
+            "record_key": "example.jpg",
+        }
+        if source_type == "missing_record":
+            del source["record_key"]
+        if source_type == "invalid_digest":
+            source["annotation_sha256"] = "invalid"
+        annotation["preannotation_source"] = source
+
+    assert (not errors(validators["annotation"], annotation)) == expected_valid
+    if expected_valid:
+        model = Annotation.model_validate(annotation)
+        validators["annotation"].validate(model.model_dump(mode="json", exclude_none=True))
+    else:
+        with pytest.raises(ValidationError):
+            Annotation.model_validate(annotation)
+
+
 def test_dataset_rejects_negative_counts(validators, examples):
     bad = copy.deepcopy(examples["dataset_version"])
     bad["counts"]["train"] = -1

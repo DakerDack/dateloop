@@ -1,0 +1,33 @@
+{
+  "schema_version": "a-downstream-blocker-audit.v1",
+  "read_only": true,
+  "source_predictions_are_not_human_truth": true,
+  "counts": {
+    "detection_images": 1767,
+    "detection_accepted": 1767,
+    "groups": 1767,
+    "groups_confirmed": 1767,
+    "groups_provisional": 0,
+    "ocr_crops": 1977,
+    "ocr_accepted": 1977,
+    "candidate_pool_rows": 0
+  },
+  "milestones": {
+    "local_review_readiness": "ready",
+    "formal_v0_training": "unblocked",
+    "v1_candidate_pool": "blocked",
+    "real_shared_storage": "external_confirmation_required",
+    "real_model_result": "B-owned_external_confirmation_required"
+  },
+  "blockers": [
+    {
+      "id": "candidate_pool_source",
+      "owner": "B/C shared input",
+      "affected": [
+        "V1 active-learning candidate pool"
+      ],
+      "evidence": "pool.jsonl has no authorized real unlabeled images",
+      "next_action": "Provide an authorized real-image source after V0 starts; do not fill the pool with predictions or synthetic data."
+    }
+  ]
+}
