@@ -8,12 +8,16 @@ from pathlib import Path
 
 if __package__:
     from .stage_dataset_publication import LOCK_FIELDS, VERSION_FIELDS, canonical_json, digest, schema_validators, validate
-    from .verify_published_dataset import https_endpoint, sha256_file, verify_object_hashes
-    from .verify_v1_active_release_inputs import bare_hash, read_bound_json, require, unique_index, verify_parent
+    from .verify_published_dataset import https_endpoint, sha256_file
+    from .verify_v1_active_release_inputs import add_parent_inputs, bare_hash, read_bound_json, require, unique_index, verify_parent
+    from .v1_increment_remote import verify_remote_increment
+    from .v1_increment_training_semantics import verify_training_semantics
 else:
     from stage_dataset_publication import LOCK_FIELDS, VERSION_FIELDS, canonical_json, digest, schema_validators, validate
-    from verify_published_dataset import https_endpoint, sha256_file, verify_object_hashes
-    from verify_v1_active_release_inputs import bare_hash, read_bound_json, require, unique_index, verify_parent
+    from verify_published_dataset import https_endpoint, sha256_file
+    from verify_v1_active_release_inputs import add_parent_inputs, bare_hash, read_bound_json, require, unique_index, verify_parent
+    from v1_increment_remote import verify_remote_increment
+    from v1_increment_training_semantics import verify_training_semantics
 
 
 def added_rows(parent_rows, child_rows):
@@ -60,7 +64,7 @@ def keys_for_additions(additions, provenance, prefix):
 
 def payload_path(root, name):
     file = root / name
-    require(file.is_file() and file.resolve().relative_to(root.resolve()).as_posix() == name,
+    require(file.is_file() and not file.is_symlink() and file.resolve() == root.resolve() / name,
             'Expected a regular file at its declared increment path.')
     return file
 
@@ -73,16 +77,19 @@ def change_scope(args):
     receipt = read_bound_json(draft / 'increment_inventory_draft.json', args.expected_inventory_sha256)
     require(receipt['schema_version'] == 'dateloop-v1-active-draft-v1' and receipt['status'] == 'private_draft'
             and receipt['frozen'] is False and receipt['uploaded'] is False, 'Expected a private Active draft inventory.')
-    parent, _, counts = verify_parent(args)
-    parent_version = json.loads(args.parent_version.read_bytes())
     candidate = json.loads((draft / 'dataset_version_draft.json').read_bytes())
     validators = schema_validators(args.contracts_dir, require_preannotation_source=False)
+    parent, parent_version, _, counts = verify_parent(args, validators)
     validate(validators['dataset_version'], candidate, 'V1 Active DatasetVersion draft')
     require(candidate['frozen'] is False and candidate['parent_dataset_id'] == receipt['parent_dataset_id'] == parent['dataset_id']
             and candidate['dataset_id'] == receipt['dataset_id'] != parent['dataset_id'], 'Unexpected draft lineage or state.')
     require(bare_hash(receipt['parent_manifest_sha256']) == bare_hash(args.expected_parent_manifest_sha256)
             and bare_hash(receipt['parent_lock_sha256']) == bare_hash(args.expected_parent_lock_sha256),
             'Draft inventory points to different parent hashes.')
+    parent_version_sha256 = 'sha256:' + bare_hash(args.expected_parent_version_sha256)
+    if 'parent_version_sha256' in receipt:
+        require(bare_hash(receipt['parent_version_sha256']) == bare_hash(parent_version_sha256),
+                'Draft inventory points to a different parent DatasetVersion.')
 
     base, separator, name = parent_version['manifest_uri'].rpartition('/')
     ancestor, _, dataset_dir = base.rpartition('/')
@@ -131,11 +138,13 @@ def change_scope(args):
                 and annotation['origin'] == 'manual' and annotation['review_status'] == 'accepted'
                 and digest(canonical_json(core)) == row['annotation_sha256'] == annotation['annotation_sha256']
                 and inventory[image_key] == row['image_sha256'], 'Active file or annotation core does not match its manifest row.')
+    verify_training_semantics(objects_dir, additions, provenance, prefix)
 
     return match[1], match[2], inventory, {
         'scope': 'v1_active_increment_only',
         'dataset_id': candidate['dataset_id'], 'parent_dataset_id': parent['dataset_id'],
         'manifest_sha256': candidate['manifest_sha256'], 'parent_manifest_sha256': receipt['parent_manifest_sha256'],
+        'parent_version_sha256': parent_version_sha256,
         'parent_lock_sha256': receipt['parent_lock_sha256'], 'inventory_sha256': 'sha256:' + bare_hash(args.expected_inventory_sha256),
         'parent_rows_preserved': len(parent['rows']), 'increment_objects_verified_local': len(inventory),
         'parent_objects_read': 0, 'locked_sample_objects_read': 0,
@@ -144,10 +153,10 @@ def change_scope(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for option in ('draft', 'parent-manifest', 'parent-version', 'parent-lock-list', 'contracts-dir', 'report'):
+    add_parent_inputs(parser)
+    for option in ('draft', 'report'):
         parser.add_argument(f'--{option}', type=Path, required=True)
-    for option in ('expected-parent-manifest-sha256', 'expected-parent-lock-sha256', 'expected-inventory-sha256'):
-        parser.add_argument(f'--{option}', required=True)
+    parser.add_argument('--expected-inventory-sha256', required=True)
     parser.add_argument('--check-remote', action='store_true', help='GET and hash the 36 child objects after publication.')
     parser.add_argument('--endpoint', default=os.environ.get('MINIO_ENDPOINT'), help='HTTPS endpoint used only with --check-remote.')
     args = parser.parse_args()
@@ -160,9 +169,7 @@ def main():
             endpoint = https_endpoint(args.endpoint, os.environ.get('MINIO_SECURE'))
             client = Minio(endpoint, access_key=os.environ.get('MINIO_ACCESS_KEY'),
                            secret_key=os.environ.get('MINIO_SECRET_KEY'), secure=True, region='us-east-1')
-            counts, errors = verify_object_hashes(client, bucket, prefix, objects)
-            report.update(status='remote_increment_failed' if errors else 'remote_increment_pass',
-                          remote_objects_verified=sum(counts.values()), errors=errors)
+            report.update(verify_remote_increment(client, bucket, prefix, objects))
         with args.report.open('x', encoding='utf-8') as stream:
             stream.write(json.dumps(report, indent=2) + '\n')
     except (ImportError, OSError, KeyError, TypeError, ValueError) as exc:

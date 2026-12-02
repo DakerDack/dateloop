@@ -157,11 +157,8 @@ def stage_active(stage, args, archive, sums, active, handoff, version, prefix, v
 
 def build(args):
     require(not args.output.exists(), 'Choose a new output directory.')
-    parent, groups, counts = verify_parent(args)
-    parent_version = json.loads(args.parent_version.read_bytes())
     validators = schema_validators(args.contracts_dir, require_preannotation_source=False)
-    validate(validators['dataset_version'], parent_version, 'Parent DatasetVersion')
-    validate(validators['manifest'], parent, 'Parent manifest')
+    parent, parent_version, groups, counts = verify_parent(args, validators)
     parent_id = parent['dataset_id']
     require(DATASET_ID_RE.fullmatch(args.dataset_id) and args.dataset_id != parent_id, 'Expected a fresh child dataset ID.')
     require(args.labeler_id > 0 and args.normalize_rule_version.strip(), 'Expected the frozen annotator and normalization rule.')
@@ -187,7 +184,6 @@ def build(args):
         require(prior_lock['rows'] == locked, 'Parent locked test members, groups or hashes changed.')
         write_object(stage, 'locked_test_list.json', canonical_json({'dataset_id': args.dataset_id, 'rows': locked}), objects)
         composition = parent_version['source_composition'].copy()
-        require(sum(composition.values()) == sum(counts.values()), 'Parent source composition does not match its total.')
         composition['public_dataset'] += len(additions)
         candidate = {**version, 'dataset_alias': args.dataset_alias, 'frozen': False, 'created_by': args.created_by,
                      'manifest_uri': prefix + '/manifest.json', 'manifest_sha256': objects['manifest.json'],
@@ -198,6 +194,7 @@ def build(args):
         receipt = {'schema_version': 'dateloop-v1-active-draft-v1', 'status': 'private_draft',
                    'dataset_id': args.dataset_id, 'parent_dataset_id': parent_id,
                    'parent_manifest_sha256': 'sha256:' + bare_hash(args.expected_parent_manifest_sha256),
+                   'parent_version_sha256': 'sha256:' + bare_hash(args.expected_parent_version_sha256),
                    'parent_lock_sha256': 'sha256:' + bare_hash(args.expected_parent_lock_sha256),
                    'active_source_manifest_sha256': 'sha256:' + sums['active/manifest.json'],
                    'label_studio_export_sha256': 'sha256:' + bare_hash(handoff['label_studio_export_sha256']),
@@ -216,7 +213,7 @@ def build(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     add_inputs(parser)
-    for option in ('label-studio-export', 'contracts-dir', 'output'):
+    for option in ('label-studio-export', 'output'):
         parser.add_argument(f'--{option}', required=True, type=Path)
     for option in ('dataset-id', 'dataset-alias', 'created-at', 'created-by', 'annotator-id', 'normalize-rule-version'):
         parser.add_argument(f'--{option}', required=True)
@@ -224,7 +221,7 @@ def main():
     args = parser.parse_args()
     try:
         print(json.dumps(build(args)))
-    except (BadZipFile, OSError, ValueError, KeyError, TypeError) as exc:
+    except (BadZipFile, ImportError, OSError, ValueError, KeyError, TypeError) as exc:
         parser.exit(1, f'V1 Active draft failed: {exc}\n')
 
 

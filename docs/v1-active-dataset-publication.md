@@ -14,10 +14,10 @@
 
 ## 先运行只读输入预检
 
-从授权私密目录提供文件，预期父哈希从既有签收记录取得，不从待校验文件自己生成后充作可信值。
+从授权私密目录提供父版冻结记录、manifest 和锁定名单。三个预期 SHA-256 均从既有签收记录取得。预检校验父 DatasetVersion 的契约及 `frozen=true`，并把后续检查绑定到同一份父版本文件。
 
 ```text
-python scripts/verify_v1_active_release_inputs.py --parent-manifest PATH_TO_PARENT_MANIFEST --parent-version PATH_TO_PARENT_DATASET_VERSION --parent-lock-list PATH_TO_PARENT_LOCK_LIST --expected-parent-manifest-sha256 TRUSTED_PARENT_MANIFEST_SHA256 --expected-parent-lock-sha256 TRUSTED_PARENT_LOCK_SHA256 --additions-zip PATH_TO_REVIEWED_ADDITIONS_ZIP --additions-receipt PATH_TO_ADDITIONS_RECEIPT --selection PATH_TO_FROZEN_B_SELECTION --output PATH_TO_NEW_AGGREGATE_PREFLIGHT_REPORT
+python scripts/verify_v1_active_release_inputs.py --parent-manifest PATH_TO_PARENT_MANIFEST --parent-version PATH_TO_FROZEN_PARENT_DATASET_VERSION --parent-lock-list PATH_TO_PARENT_LOCK_LIST --expected-parent-manifest-sha256 TRUSTED_PARENT_MANIFEST_SHA256 --expected-parent-version-sha256 TRUSTED_PARENT_VERSION_SHA256 --expected-parent-lock-sha256 TRUSTED_PARENT_LOCK_SHA256 --contracts-dir PATH_TO_SCHEMAS --additions-zip PATH_TO_REVIEWED_ADDITIONS_ZIP --additions-receipt PATH_TO_ADDITIONS_RECEIPT --selection PATH_TO_FROZEN_B_SELECTION --output PATH_TO_NEW_AGGREGATE_PREFLIGHT_REPORT
 ```
 
 `--selection` 必填，提供 B 已冻结的原始选样文件。预检核对父元数据、A/C 新增包及回执，验证两臂样本与分组和正式选样一致，并核对 Active 训练文件字节和原文。聚合回执可用于准备正式版本，完整发布仍须按下节流程执行。私密路径、逐样本 ID、图像、日期原文和完整交接哈希仅保存在组内授权目录。
@@ -35,7 +35,7 @@ A 已持有 V0 与 Active 新增交付。B 通过私密渠道提供 Active `deri
 在前述预检输入上，使用同一 SHA 绑定的 Label Studio 原生导出和正式契约生成草稿。填入原始标注员的 Label Studio 数字账号、对应的组内伪匿名 ID、沿用的日期归一化规则和新的子版本 ID。
 
 ```text
-python scripts/stage_v1_active_release.py --parent-manifest PATH_TO_PARENT_MANIFEST --parent-version PATH_TO_PARENT_DATASET_VERSION --parent-lock-list PATH_TO_PARENT_LOCK_LIST --expected-parent-manifest-sha256 TRUSTED_PARENT_MANIFEST_SHA256 --expected-parent-lock-sha256 TRUSTED_PARENT_LOCK_SHA256 --additions-zip PATH_TO_REVIEWED_ADDITIONS_ZIP --additions-receipt PATH_TO_ADDITIONS_RECEIPT --selection PATH_TO_FROZEN_B_SELECTION --label-studio-export PATH_TO_ORIGINAL_EXPORT --contracts-dir PATH_TO_SCHEMAS --dataset-id NEW_CHILD_ID --dataset-alias ACTIVE_ALIAS --created-at UTC_TIME --created-by PUBLISHER_ALIAS --labeler-id ORIGINAL_NUMERIC_ACCOUNT --annotator-id ANNOTATOR_PSEUDONYM --normalize-rule-version PARENT_NORMALIZATION_RULE --output PATH_TO_NEW_PRIVATE_DRAFT
+python scripts/stage_v1_active_release.py --parent-manifest PATH_TO_PARENT_MANIFEST --parent-version PATH_TO_FROZEN_PARENT_DATASET_VERSION --parent-lock-list PATH_TO_PARENT_LOCK_LIST --expected-parent-manifest-sha256 TRUSTED_PARENT_MANIFEST_SHA256 --expected-parent-version-sha256 TRUSTED_PARENT_VERSION_SHA256 --expected-parent-lock-sha256 TRUSTED_PARENT_LOCK_SHA256 --additions-zip PATH_TO_REVIEWED_ADDITIONS_ZIP --additions-receipt PATH_TO_ADDITIONS_RECEIPT --selection PATH_TO_FROZEN_B_SELECTION --label-studio-export PATH_TO_ORIGINAL_EXPORT --contracts-dir PATH_TO_SCHEMAS --dataset-id NEW_CHILD_ID --dataset-alias ACTIVE_ALIAS --created-at UTC_TIME --created-by PUBLISHER_ALIAS --labeler-id ORIGINAL_NUMERIC_ACCOUNT --annotator-id ANNOTATOR_PSEUDONYM --normalize-rule-version PARENT_NORMALIZATION_RULE --output PATH_TO_NEW_PRIVATE_DRAFT
 ```
 
 `objects/` 包含完整子 manifest、锁定名单、8 份新增契约标注和 26 份原字节训练文件。`train-additions/` 下的训练文件需与父版本训练集组合。`private_provenance.json` 保存新增平台 ID、C 复核和来源署名的对应关系。`increment_inventory_draft.json` 保存新对象哈希，适用范围为本次增量。`dataset_version_draft.json` 保持 `frozen=false`，待实际发布和验收后再冻结。
@@ -47,10 +47,10 @@ A 在受限存储的新版本前缀发布新增对象和版本元数据，保留
 对本地草稿和授权后的上传使用同一个增量验收入口。C 从私密签收记录取得增量清单哈希和父哈希。
 
 ```text
-python scripts/verify_v1_active_increment.py --draft PATH_TO_PRIVATE_DRAFT --parent-manifest PATH_TO_PARENT_MANIFEST --parent-version PATH_TO_PARENT_DATASET_VERSION --parent-lock-list PATH_TO_PARENT_LOCK_LIST --expected-parent-manifest-sha256 TRUSTED_PARENT_MANIFEST_SHA256 --expected-parent-lock-sha256 TRUSTED_PARENT_LOCK_SHA256 --expected-inventory-sha256 ACCEPTED_INCREMENT_INVENTORY_SHA256 --contracts-dir PATH_TO_SCHEMAS --report PATH_TO_NEW_PRIVATE_REPORT
+python scripts/verify_v1_active_increment.py --draft PATH_TO_PRIVATE_DRAFT --parent-manifest PATH_TO_PARENT_MANIFEST --parent-version PATH_TO_FROZEN_PARENT_DATASET_VERSION --parent-lock-list PATH_TO_PARENT_LOCK_LIST --expected-parent-manifest-sha256 TRUSTED_PARENT_MANIFEST_SHA256 --expected-parent-version-sha256 TRUSTED_PARENT_VERSION_SHA256 --expected-parent-lock-sha256 TRUSTED_PARENT_LOCK_SHA256 --expected-inventory-sha256 ACCEPTED_INCREMENT_INVENTORY_SHA256 --contracts-dir PATH_TO_SCHEMAS --report PATH_TO_NEW_PRIVATE_REPORT
 ```
 
-默认检查本地 36 个增量对象、8 份新增标注的核心哈希、父行与锁定成员。上传后由 C 使用自己的只读凭据加 `--check-remote`，对唯一子版本前缀的 36 个白名单对象逐个 GET 并复算字节 SHA。父版本对象沿用原 Gate 2 验收回执。本地通过、远端增量通过和正式冻结分别记录。
+默认检查本地 36 个增量对象、8 份新增标注的核心哈希、父行与锁定成员。逐项比对 YOLO 坐标与正式日期框，并核对 OCR 裁剪、训练列表和标注原文。上传后由 C 使用自己的只读凭据加 `--check-remote`。该命令在逐个 GET 并复算哈希前后各枚举一次子版本前缀，两次均须精确匹配 36 个键。凭据需要列举该前缀和读取这 36 个对象的权限。父版本对象沿用原 Gate 2 回执。本地验收、远端增量验收和正式冻结分别记录。
 
 当前 C 契约要求 ModelVersion 引用合法非空 `ds_`，且 `status=registered` 需通过的 admission；因此 `dataset_id=null`、`registration_permitted=false` 的 staging 包原样不能注册。DatasetVersion schema 允许 `frozen=false`，现有注册存储层对数据集存在性的检查也不等于冻结、Gate 2 或授权检查。不得仅创建一个草稿数据集条目或改写 staging 字段来绕过这些门禁。
 

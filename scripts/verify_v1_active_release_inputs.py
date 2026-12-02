@@ -10,11 +10,11 @@ from zipfile import BadZipFile, ZipFile
 
 if __package__:
     from .refresh_ocr_review import unique_index
-    from .stage_dataset_publication import LOCK_FIELDS, digest
+    from .stage_dataset_publication import LOCK_FIELDS, digest, schema_validators, validate
     from .verify_published_dataset import CHUNK_SIZE, sha256_chunks
 else:
     from refresh_ocr_review import unique_index
-    from stage_dataset_publication import LOCK_FIELDS, digest
+    from stage_dataset_publication import LOCK_FIELDS, digest, schema_validators, validate
     from verify_published_dataset import CHUNK_SIZE, sha256_chunks
 
 
@@ -36,23 +36,33 @@ def bare_hash(value):
 def read_bound_json(path, expected):
     data = path.read_bytes()
     require(bare_hash(digest(data)) == bare_hash(expected), f'Unexpected bytes: {path.name}')
-    return json.loads(data)
+
+    def unique_pairs(pairs):
+        keys = dict(pairs)
+        require(len(keys) == len(pairs), f'Duplicate JSON key: {path.name}')
+        return keys
+
+    return json.loads(data, object_pairs_hook=unique_pairs)
 
 
-def verify_parent(args):
+def verify_parent(args, validators):
     manifest = read_bound_json(args.parent_manifest, args.expected_parent_manifest_sha256)
     locks = read_bound_json(args.parent_lock_list, args.expected_parent_lock_sha256)
-    version = json.loads(args.parent_version.read_bytes())
+    version = read_bound_json(args.parent_version, args.expected_parent_version_sha256)
+    validate(validators['dataset_version'], version, 'Parent DatasetVersion')
+    validate(validators['manifest'], manifest, 'Parent manifest')
+    require(version['frozen'] is True, 'Parent DatasetVersion must be frozen.')
     parent = version['dataset_id']
     require(parent == manifest['dataset_id'] == locks['dataset_id'], 'Parent dataset IDs do not match.')
     require(bare_hash(version['manifest_sha256']) == bare_hash(args.expected_parent_manifest_sha256),
             'Parent DatasetVersion points to a different manifest.')
-    for key in ('split_policy_version', 'label_config_version'):
+    for key in ('parent_dataset_id', 'created_at', 'split_policy_version', 'label_config_version'):
         require(manifest[key] == version[key], f'Parent {key} mismatch.')
     rows = unique_index(manifest['rows'], lambda row: row['sample_id'])
     counts = Counter(row['split'] for row in rows.values())
     require(set(counts) == SPLITS and all(version['counts'][key] == n for key, n in counts.items())
             and version['counts']['total'] == len(rows), 'Parent split counts do not match.')
+    require(sum(version['source_composition'].values()) == len(rows), 'Parent source composition does not match its total.')
     groups = {}
     for row in rows.values():
         group, split = row['group_id'], row['split']
@@ -60,7 +70,7 @@ def verify_parent(args):
     locked = {r['sample_id']: {key: r[key] for key in LOCK_FIELDS}
               for r in rows.values() if r['split'] == 'locked_test'}
     require(locked == unique_index(locks['rows'], lambda r: r['sample_id']), 'Parent locked test metadata differs.')
-    return manifest, groups, counts
+    return manifest, version, groups, counts
 
 
 def checked_members(archive):
@@ -155,13 +165,15 @@ def verified_additions(args, manifest, parent_groups):
 
 
 def preflight(args):
-    manifest, parent_groups, counts = verify_parent(args)
+    validators = schema_validators(args.contracts_dir, require_preannotation_source=False)
+    manifest, _, parent_groups, counts = verify_parent(args, validators)
     with verified_additions(args, manifest, parent_groups) as (_, sums, _, _):
         active_manifest_sha256 = sums['active/manifest.json']
     return {
         'status': 'A_release_inputs_verified_pending_B_training_lineage_and_C_gate2',
         'parent_dataset_id': manifest['dataset_id'],
         'parent_manifest_sha256': bare_hash(args.expected_parent_manifest_sha256),
+        'parent_version_sha256': bare_hash(args.expected_parent_version_sha256),
         'parent_locked_list_sha256': bare_hash(args.expected_parent_lock_sha256),
         'active_additions_manifest_sha256': active_manifest_sha256,
         'parent_counts': dict(counts),
@@ -174,11 +186,17 @@ def preflight(args):
     }
 
 
-def add_inputs(parser):
-    for flag in ('parent-manifest', 'parent-version', 'parent-lock-list', 'additions-zip', 'additions-receipt', 'selection'):
+def add_parent_inputs(parser):
+    for flag in ('parent-manifest', 'parent-version', 'parent-lock-list', 'contracts-dir'):
         parser.add_argument(f'--{flag}', type=Path, required=True)
-    parser.add_argument('--expected-parent-manifest-sha256', required=True)
-    parser.add_argument('--expected-parent-lock-sha256', required=True)
+    for flag in ('parent-manifest', 'parent-version', 'parent-lock'):
+        parser.add_argument(f'--expected-{flag}-sha256', required=True)
+
+
+def add_inputs(parser):
+    add_parent_inputs(parser)
+    for flag in ('additions-zip', 'additions-receipt', 'selection'):
+        parser.add_argument(f'--{flag}', type=Path, required=True)
 
 
 def main():
@@ -190,7 +208,7 @@ def main():
         report = preflight(args)
         with args.output.open('x', encoding='utf-8') as stream:
             stream.write(json.dumps(report, indent=2) + '\n')
-    except (BadZipFile, OSError, ValueError, KeyError, TypeError) as exc:
+    except (BadZipFile, ImportError, OSError, ValueError, KeyError, TypeError) as exc:
         parser.exit(1, f'V1 release input check failed: {exc}\n')
     print('V1 Active release inputs verified; formal publication pending B lineage and C Gate 2.')
 
