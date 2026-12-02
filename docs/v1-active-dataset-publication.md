@@ -52,6 +52,14 @@ python scripts/verify_v1_active_increment.py --draft PATH_TO_PRIVATE_DRAFT --par
 
 默认检查本地 36 个增量对象、8 份新增标注的核心哈希、父行与锁定成员。逐项比对 YOLO 坐标与正式日期框，并核对 OCR 裁剪、训练列表和标注原文。上传后由 C 使用自己的只读凭据加 `--check-remote`。该命令在逐个 GET 并复算哈希前后各枚举一次子版本前缀，两次均须精确匹配 36 个键。凭据需要列举该前缀和读取这 36 个对象的权限。父版本对象沿用原 Gate 2 回执。本地验收、远端增量验收和正式冻结分别记录。
 
+取得正式发布授权后，使用 C 私下交付的 Gate 2 报告、其验收引用和 A 已核验的 B 训练关联报告生成最终版本文件。命令会重新验证同一份草稿并核对报告中的数据版本和哈希。
+
+```text
+python scripts/finalize_v1_active_release.py --draft PATH_TO_PRIVATE_DRAFT --parent-manifest PATH_TO_PARENT_MANIFEST --parent-version PATH_TO_FROZEN_PARENT_DATASET_VERSION --parent-lock-list PATH_TO_PARENT_LOCK_LIST --expected-parent-manifest-sha256 TRUSTED_PARENT_MANIFEST_SHA256 --expected-parent-version-sha256 TRUSTED_PARENT_VERSION_SHA256 --expected-parent-lock-sha256 TRUSTED_PARENT_LOCK_SHA256 --expected-inventory-sha256 ACCEPTED_INCREMENT_INVENTORY_SHA256 --contracts-dir PATH_TO_SCHEMAS --c-gate2-report PATH_TO_C_ACCEPTED_REPORT --training-binding PATH_TO_A_TRAINING_BINDING --c-acceptance-reference C_ACCEPTANCE_REFERENCE --authorization-reference RELEASE_AUTHORIZATION_REFERENCE --output PATH_TO_NEW_PRIVATE_RELEASE_DIRECTORY
+```
+
+私下向 B/C 交接 `dataset_version.json` 和 `freeze_receipt.json`。回执包含子版与父版 ID、正式 manifest、DatasetVersion、锁定名单的 SHA-256，以及验收材料引用。两个导出文件保存在增量对象目录之外。C 在已获授权的实例可用 `POST /api/v1/datasets/publish` 登记该版本，再用 `GET /api/v1/datasets/{dataset_id}` 核对读回的版本字段。登记结果须单独记录。
+
 当前 C 契约要求 ModelVersion 引用合法非空 `ds_`，且 `status=registered` 需通过的 admission；因此 `dataset_id=null`、`registration_permitted=false` 的 staging 包原样不能注册。DatasetVersion schema 允许 `frozen=false`，现有注册存储层对数据集存在性的检查也不等于冻结、Gate 2 或授权检查。不得仅创建一个草稿数据集条目或改写 staging 字段来绕过这些门禁。
 
 待新正式数据版本发布、B 的历史训练关联核验和 C Gate 2 完成，再由 A/B/C 对齐合法 ModelVersion 数据引用与不可变 provenance，并取得单独的正式注册/准入授权。数据发布不自动授权 active policy、部署、switch、rollback 或解封 locked_test。离线 candidate 加载与兼容性测试按既有授权独立进行。

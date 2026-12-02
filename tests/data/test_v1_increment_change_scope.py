@@ -9,6 +9,7 @@ from pathlib import Path
 
 from PIL import Image
 
+from scripts.finalize_v1_active_release import finalize
 from scripts.stage_dataset_publication import LOCK_FIELDS, canonical_json, digest
 from scripts.verify_v1_active_increment import change_scope
 
@@ -130,6 +131,35 @@ class V1IncrementChangeScopeTests(unittest.TestCase):
         self.assertEqual(scope['parent_rows_preserved'], 3)
         self.assertEqual(scope['parent_objects_read'], 0)
         self.assertEqual(scope['locked_sample_objects_read'], 0)
+
+    def test_finalization_exports_only_metadata_and_keeps_draft(self):
+        _, _, objects, scope = change_scope(self.args)
+        original = (self.args.draft / 'dataset_version_draft.json').read_bytes()
+        self.args.c_gate2_report = self.args.draft.parent / 'fixture_c_verification.json'
+        self.args.training_binding = self.args.draft.parent / 'fixture_training_binding.json'
+        self.args.output = self.args.draft.parent / 'finalized'
+        self.args.c_acceptance_reference = 'synthetic C acceptance'
+        self.args.authorization_reference = 'synthetic release authorization'
+        self.write(self.args.c_gate2_report, {
+            **scope, 'status': 'remote_increment_pass', 'remote_objects_verified': len(objects),
+            'prefix_objects_verified': len(objects), 'errors': [],
+        })
+        self.write(self.args.training_binding, {
+            'status': 'pass', 'locked_sample_objects_read': 0, 'draft_dataset_id': scope['dataset_id'],
+            'parent_dataset_id': scope['parent_dataset_id'], 'draft_manifest_sha256': scope['manifest_sha256'],
+            'draft_increment_inventory_sha256': scope['inventory_sha256'],
+            'parent_manifest_sha256': scope['parent_manifest_sha256'], 'parent_lock_sha256': scope['parent_lock_sha256'],
+        })
+        finalize(self.args)
+        self.assertEqual({p.name for p in self.args.output.iterdir()}, {'dataset_version.json', 'freeze_receipt.json'})
+        output = (self.args.output / 'dataset_version.json').read_bytes()
+        self.assertEqual(json.loads(output), {**json.loads(original), 'frozen': True})
+        receipt = json.loads((self.args.output / 'freeze_receipt.json').read_bytes())
+        self.assertEqual(receipt['dataset_version_sha256'], digest(output))
+        self.assertEqual(receipt['locked_test_list_sha256'], objects['locked_test_list.json'])
+        self.assertEqual((self.args.draft / 'dataset_version_draft.json').read_bytes(), original)
+        with self.assertRaisesRegex(ValueError, 'Choose a new private release directory'):
+            finalize(self.args)
 
     def test_rejects_parent_version_tampering_before_schema_checks(self):
         version = json.loads(self.parent_version.read_bytes())

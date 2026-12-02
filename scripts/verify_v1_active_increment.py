@@ -77,7 +77,8 @@ def change_scope(args):
     receipt = read_bound_json(draft / 'increment_inventory_draft.json', args.expected_inventory_sha256)
     require(receipt['schema_version'] == 'dateloop-v1-active-draft-v1' and receipt['status'] == 'private_draft'
             and receipt['frozen'] is False and receipt['uploaded'] is False, 'Expected a private Active draft inventory.')
-    candidate = json.loads((draft / 'dataset_version_draft.json').read_bytes())
+    draft_version_bytes = (draft / 'dataset_version_draft.json').read_bytes()
+    candidate = json.loads(draft_version_bytes)
     validators = schema_validators(args.contracts_dir, require_preannotation_source=False)
     parent, parent_version, _, counts = verify_parent(args, validators)
     validate(validators['dataset_version'], candidate, 'V1 Active DatasetVersion draft')
@@ -144,6 +145,7 @@ def change_scope(args):
         'scope': 'v1_active_increment_only',
         'dataset_id': candidate['dataset_id'], 'parent_dataset_id': parent['dataset_id'],
         'manifest_sha256': candidate['manifest_sha256'], 'parent_manifest_sha256': receipt['parent_manifest_sha256'],
+        'dataset_version_draft_sha256': digest(draft_version_bytes),
         'parent_version_sha256': parent_version_sha256,
         'parent_lock_sha256': receipt['parent_lock_sha256'], 'inventory_sha256': 'sha256:' + bare_hash(args.expected_inventory_sha256),
         'parent_rows_preserved': len(parent['rows']), 'increment_objects_verified_local': len(inventory),
