@@ -105,7 +105,9 @@ def main() -> int:
         review_id = review_ids[sample_id]
         group_id = group_ids[sample_id]
         planned = plan_rows[review_id] if plan_rows is not None else row
-        if args.platform_ids is not None and row.get("group_id", group_id) != group_id:
+        handoff_group = row.get("group_id", group_id)
+        legacy_placeholder = args.platform_ids is None and handoff_group == f"unreviewed:{review_id}"
+        if handoff_group != group_id and not legacy_placeholder:
             raise ValueError(f"handoff group_id does not match group review for sample_id {sample_id!r}")
         if planned is not row:
             if planned.get("group_id", group_id) != group_id:

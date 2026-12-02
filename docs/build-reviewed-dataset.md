@@ -50,7 +50,7 @@ python scripts/validate_manifest.py PATH_TO_OUTPUT/publication/manifest.json --l
 
 正式上传和读回使用显式配置的 `MINIO_ENDPOINT` 和 HTTPS。`upload_formal_minio_put_object.py` 默认提交清单内的全部对象。用 `--smoke-count N` 显式选择联调子集时，回执标明 smoke 范围。原始回执和对象清单保存在组内私密渠道，公开验收记录使用汇总计数。
 
-使用确认记录生成冻结材料时，给 `build_formal_freeze_from_confirmation.py` 提供平台 `--dataset-id`，另用 `--dataset-alias` 保存便于阅读的版本名。交接清单使用平台 `sample_id` 时，通过 `--platform-ids` 传入上面的 CSV。脚本用 `review_id` 匹配分组表与划分计划，冻结清单保留平台 `sample_id`。CSV 必须与交接清单一一对应。使用同一审核 ID 的旧版局部交接清单可以省略此参数。缺少组 ID 的记录需先完成分组复核。
+使用确认记录生成冻结材料时，给 `build_formal_freeze_from_confirmation.py` 提供平台 `--dataset-id`，另用 `--dataset-alias` 保存便于阅读的版本名。交接清单使用平台 `sample_id` 时，通过 `--platform-ids` 传入上面的 CSV。脚本用 `review_id` 匹配分组表与划分计划，冻结清单保留平台 `sample_id`。CSV 必须与交接清单一一对应。使用同一审核 ID 的旧版局部交接清单可以省略此参数。交接清单中的已填分组必须与确认表一致。旧版缺少分组或仅含该条记录自己的 `unreviewed:<review_id>` 占位时，使用已确认的分组表。
 
 ```text
 python scripts/verify_published_dataset.py PATH_TO_OUTPUT/publication/upload_inventory.json --report PATH_TO_NEW_READBACK_REPORT.json

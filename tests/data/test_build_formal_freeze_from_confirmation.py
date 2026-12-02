@@ -121,3 +121,29 @@ class FormalFreezeTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("duplicate review_id", result.stderr)
         self.assertFalse(self.output.exists())
+
+    def test_checks_legacy_handoff_group_when_present(self):
+        handoff = json.loads(self.handoff.read_text(encoding="utf-8"))
+        row = handoff["rows"][1]
+        for group in ("other_group", "unreviewed:sample_1"):
+            with self.subTest(group=group):
+                row["group_id"] = group
+                self.handoff.write_text(json.dumps(handoff), encoding="utf-8")
+                conflict = self.run_freeze("--dataset-id", DATASET_ID)
+                self.assertNotEqual(conflict.returncode, 0)
+                self.assertIn("handoff group_id does not match group review", conflict.stderr)
+                self.assertFalse(self.output.exists())
+
+        row["group_id"] = "group_2"
+        self.handoff.write_text(json.dumps(handoff), encoding="utf-8")
+        matching = self.run_freeze("--dataset-id", DATASET_ID)
+        self.assertEqual(matching.returncode, 0, matching.stderr)
+
+    def test_uses_reviewed_group_for_legacy_row_with_its_own_placeholder(self):
+        handoff = json.loads(self.handoff.read_text(encoding="utf-8"))
+        handoff["rows"][1]["group_id"] = "unreviewed:sample_2"
+        self.handoff.write_text(json.dumps(handoff), encoding="utf-8")
+        result = self.run_freeze("--dataset-id", DATASET_ID)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        locked = json.loads((self.output / "locked_test_list.json").read_text(encoding="utf-8"))
+        self.assertEqual(locked["rows"][0]["group_id"], "group_2")
