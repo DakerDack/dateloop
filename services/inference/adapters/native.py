@@ -17,6 +17,7 @@ import importlib.util
 import json
 import re
 import sys
+import time
 from datetime import date
 from pathlib import Path
 
@@ -188,6 +189,7 @@ class NativeAdapter(InferenceAdapter):
         artifact_manifest_sha256=None,
         pipeline_path=None,
         paddleocr_source=None,
+        cache_revalidate_seconds=300,
     ):
         self.model = _model_dict(model)
         self.artifact_paths = {role: Path(path) for role, path in (artifact_paths or {}).items()}
@@ -204,6 +206,11 @@ class NativeAdapter(InferenceAdapter):
         self.paddleocr_source = Path(paddleocr_source) if paddleocr_source else None
         self._pipeline = None
         self._loaded = False
+        self._file_stats = {}
+        if not isinstance(cache_revalidate_seconds, (int, float)) or cache_revalidate_seconds < 0:
+            raise AdapterNotConfigured("cache_revalidate_seconds must be >= 0")
+        self.cache_revalidate_seconds = float(cache_revalidate_seconds)
+        self._last_full_verify = 0.0
         self.components = self._validate_model()
         self._validate_pipeline_path()
         self.artifact_manifest = self._validate_artifact_manifest()
@@ -358,6 +365,66 @@ class NativeAdapter(InferenceAdapter):
                     % (role, actual, expected)
                 )
 
+    @staticmethod
+    def _file_signature(path):
+        try:
+            stat = path.stat()
+        except OSError as exc:
+            raise AdapterNotConfigured("artifact file is unavailable: %s" % path) from exc
+        return (stat.st_size, stat.st_mtime_ns)
+
+    def record_file_stats(self) -> None:
+        """Remember weight stats used to detect replacement after caching."""
+        self._file_stats = {
+            role: self._file_signature(path)
+            for role, path in self.artifact_paths.items()
+        }
+        self._last_full_verify = time.monotonic()
+
+    def verify_cached(self) -> None:
+        """Revalidate a cached adapter; fail closed if files changed underneath it.
+
+        The manifest is rehashed on every cache hit (small).  Weight files are
+        rehashed only when size or mtime changed, which keeps per-request cost
+        bounded while still catching replacement or truncation.
+        """
+        if self.artifact_manifest_path is not None and self.artifact_manifest_sha256:
+            try:
+                raw = self.artifact_manifest_path.read_bytes()
+            except OSError as exc:
+                raise AdapterNotConfigured(
+                    "artifact manifest is unavailable: %s" % self.artifact_manifest_path
+                ) from exc
+            expected = self.artifact_manifest_sha256
+            if not expected.startswith("sha256:"):
+                expected = "sha256:" + expected
+            actual = "sha256:" + hashlib.sha256(raw).hexdigest()
+            if actual != expected:
+                raise AdapterNotConfigured("cached artifact manifest changed")
+        now = time.monotonic()
+        full_rehash = (
+            self.cache_revalidate_seconds <= 0
+            or now - self._last_full_verify >= self.cache_revalidate_seconds
+        )
+        for role, path in self.artifact_paths.items():
+            signature = self._file_signature(path)
+            if not full_rehash and self._file_stats.get(role) == signature:
+                continue
+            expected = (self.components.get(role) or {}).get("weights_sha256")
+            if not expected:
+                raise AdapterNotConfigured("component %s lacks weights_sha256" % role)
+            digest = hashlib.sha256()
+            with path.open("rb") as handle:
+                for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                    digest.update(chunk)
+            actual = "sha256:" + digest.hexdigest()
+            if actual != expected:
+                raise AdapterNotConfigured(
+                    "cached weights SHA-256 mismatch for %s" % role
+                )
+            self._file_stats[role] = signature
+        self._last_full_verify = now
+
     @property
     def is_ready(self) -> bool:
         return self._loaded
@@ -434,6 +501,7 @@ class NativeAdapter(InferenceAdapter):
                 "native pipeline load failed: " + str(exc)[:300]
             )
         self._loaded = True
+        self.record_file_stats()
 
     def predict(self, image) -> AdapterResult:
         if not self._loaded or self._pipeline is None:

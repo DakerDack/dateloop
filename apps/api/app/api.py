@@ -54,39 +54,46 @@ _native_lock = threading.Lock()
 
 
 def _get_native_adapter(model_id=None):
-    """Load B's native pipeline for a model; fail closed instead of using stale weights."""
+    """Load each model from its own immutable ``models/<model_id>/`` layout.
+
+    No process-wide weight path is reused across models.  Cached adapters are
+    revalidated on every hit; a changed manifest or weight file evicts the
+    adapter and fails closed instead of serving stale output.
+    """
     model = store.active_model() if model_id is None else store.get_model(model_id)
     key = model.model_id
-    if key in _native_adapters:
-        return _native_adapters[key]
+    cached = _native_adapters.get(key)
+    if cached is not None:
+        try:
+            cached.verify_cached()
+        except Exception:
+            with _native_lock:
+                if _native_adapters.get(key) is cached:
+                    _native_adapters.pop(key, None)
+            raise
+        return cached
     with _native_lock:
-        if key in _native_adapters:
-            return _native_adapters[key]
+        cached = _native_adapters.get(key)
+        if cached is not None:
+            cached.verify_cached()
+            return cached
         from services.inference.adapters import AdapterNotConfigured, NativeAdapter
+        from services.inference.adapters.model_paths import resolve_model_layout
 
-        required = {
-            "DATALOOP_NATIVE_DETECTOR_PATH": settings.native_detector_path,
-            "DATALOOP_NATIVE_RECOGNIZER_PATH": settings.native_recognizer_path,
-            "DATALOOP_NATIVE_PIPELINE_PATH": settings.native_pipeline_path,
-            "DATALOOP_NATIVE_PADDLEOCR_SOURCE": settings.native_paddleocr_source,
-            "DATALOOP_NATIVE_ARTIFACT_MANIFEST": settings.native_artifact_manifest,
-        }
-        missing = [name for name, value in required.items() if not value]
-        if missing:
+        if not settings.native_paddleocr_source:
             raise AdapterNotConfigured(
-                "native inference is missing: " + ", ".join(missing)
+                "native inference is missing: DATALOOP_NATIVE_PADDLEOCR_SOURCE"
             )
+        layout = resolve_model_layout(model, settings.native_models_root)
         adapter = NativeAdapter(
             model,
-            {
-                "detector": settings.native_detector_path,
-                "recognizer": settings.native_recognizer_path,
-            },
+            layout.artifact_paths,
             device=settings.native_device,
-            artifact_manifest_path=settings.native_artifact_manifest,
-            artifact_manifest_sha256=settings.native_artifact_manifest_sha256 or None,
-            pipeline_path=settings.native_pipeline_path,
+            artifact_manifest_path=layout.manifest_path,
+            artifact_manifest_sha256=layout.manifest_sha256,
+            pipeline_path=layout.pipeline_path,
             paddleocr_source=settings.native_paddleocr_source,
+            cache_revalidate_seconds=settings.native_cache_revalidate_seconds,
         )
         adapter.load()
         _native_adapters[key] = adapter

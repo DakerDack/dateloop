@@ -98,12 +98,18 @@ C 在 `NativeAdapter` 构造时读取并交叉校验：
 - `AdapterUnavailable`：运行依赖或实现未就绪（含 CUDA 不可用），`load()`/`predict()` 失败；
 - 任何情况下都不返回占位框、占位文本或 Mock 结果。
 
-### 5.1 部署绑定（2026-11-23 修复）
+### 5.1 部署绑定（2026-11-23 修复，2026-12-02 按模型目录加固）
 
 - adapter 按 `model_id` 缓存，不再使用单一进程级实例；`predict` 只接受与 active `deployment.model_id` 一致的 adapter；
-- `load()` 会逐个计算本地权重文件的 SHA-256，与 ModelVersion 的 `weights_sha256` 比对，不一致拒绝加载；
-- native 模式下 `switch` 会先预检目标 model 能否加载；`rollback` 会预检目标 deployment 的 model。预检失败返回 503 `MODEL_RUNTIME_UNAVAILABLE`，部署指针不变；
+- 每个 model 从受控不可变目录 `NATIVE_MODELS_ROOT/<model_id>/` 加载：
+  - `detector/`、`recognizer/` 的相对路径只来自 ModelVersion 组件的 `weights_uri`（必须是 `.../<model_id>/...`，拒绝 `..`/绝对路径/盘符）；
+  - `artifact_manifest.json` 与 `artifact_manifest.sha256` 必须存在且字节 SHA 匹配；manifest 的 `model_id`、`weights_path`、`weights_sha256` 必须与 ModelVersion 一致；
+  - `pipeline/real_backends.py` 必须存在；不允许调用方传入任意文件路径；
+- `load()` 逐个计算本地权重 SHA-256，与 ModelVersion `weights_sha256` 比对；不一致拒绝加载；
+- 缓存命中时重验 manifest SHA；权重按 `size+mtime_ns` 检查，变化即重算 SHA，并按 `NATIVE_CACHE_REVALIDATE_SECONDS`（默认 300s）周期性全量重算；任何不一致都会驱逐缓存并 fail-closed；
+- native 模式下 `switch` 先预检目标 model 能否加载；`rollback` 先预检目标 deployment 的 model。预检失败返回 503 `MODEL_RUNTIME_UNAVAILABLE`，部署指针不变；
 - 因此指针成功但推理仍旧权重的情况被 fail-closed 阻断。
+- 相关环境：`NATIVE_MODELS_ROOT`（必填）、`NATIVE_CACHE_REVALIDATE_SECONDS`、`NATIVE_PADDLEOCR_SOURCE`；旧的 `NATIVE_DETECTOR_PATH`/`NATIVE_RECOGNIZER_PATH`/`NATIVE_PIPELINE_PATH`/`NATIVE_ARTIFACT_MANIFEST` 不再使用。
 
 ## 6. 当前测试
 
