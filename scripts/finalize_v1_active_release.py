@@ -18,16 +18,16 @@ else:
 def check_accepted_evidence(scope, objects, gate2, training):
     require(gate2['status'] == 'remote_increment_pass' and gate2['remote_objects_verified'] == len(objects)
             and gate2['locked_sample_objects_read'] == gate2['parent_objects_read'] == 0
-            and not gate2.get('errors'), 'C Gate 2 did not accept the full increment within scope.')
+            and gate2.get('errors') == [], 'C Gate 2 did not accept the full increment within scope.')
     for key in ('scope', 'dataset_id', 'parent_dataset_id', 'parent_rows_preserved'):
         require(gate2[key] == scope[key], f'C Gate 2 differs in {key}.')
-    for key in ('manifest_sha256', 'parent_manifest_sha256', 'parent_lock_sha256', 'inventory_sha256'):
+    for key in ('manifest_sha256', 'parent_manifest_sha256', 'parent_lock_sha256', 'inventory_sha256',
+                'parent_version_sha256', 'dataset_version_draft_sha256'):
+        require(key in gate2, f'C Gate 2 is missing {key}.')
         require(bare_hash(gate2[key]) == bare_hash(scope[key]), f'C Gate 2 differs in {key}.')
-    for key in ('parent_version_sha256', 'dataset_version_draft_sha256'):
-        if key in gate2:
-            require(bare_hash(gate2[key]) == bare_hash(scope[key]), f'C Gate 2 differs in {key}.')
-    if 'prefix_objects_verified' in gate2:
-        require(gate2['prefix_objects_verified'] == len(objects), 'C Gate 2 prefix membership is incomplete.')
+    for key in ('prefix_objects_verified', 'prefix_objects_verified_before', 'prefix_objects_verified_after'):
+        require(key in gate2, f'C Gate 2 is missing {key}.')
+        require(gate2[key] == len(objects), f'C Gate 2 prefix membership is incomplete: {key}.')
 
     require(training['status'] == 'pass' and training['locked_sample_objects_read'] == 0
             and training['draft_dataset_id'] == scope['dataset_id']

@@ -44,6 +44,10 @@ python scripts/stage_v1_active_release.py --parent-manifest PATH_TO_PARENT_MANIF
 
 A 在受限存储的新版本前缀发布新增对象和版本元数据，保留父对象的原始引用。C Gate 2 独立复算子 manifest 和新增对象，记录父版本已通过的验收证据和本轮核验范围。正式冻结记录以实测的新增对象 GET/SHA、父子行等价和 locked-test strict 校验为依据。使用下面的增量命令保护锁定样本。
 
+V0 已取得历史 manifest、锁定名单和库存验收。历史库存中的 A 版 DatasetVersion 字节仍为草稿。C 提供的重建版本可用于本地预检，并作为补充签发的佐证。 [C 来源说明](https://github.com/DakerDack/dateloop/pull/19#issuecomment-7339025165) · [B 核对要求](https://github.com/DakerDack/dateloop/pull/19#issuecomment-7347215649)
+
+若原签发文件缺失，先由 A 按现有 V0 ID 补充签发正式 DatasetVersion，沿用历史已验收数据和契约。DatasetVersion 的 `created_at` 沿用 manifest 的创建时间，补充回执用实际签发时间 `issued_at`，并记录历史 A 草稿、C 重建佐证和本次新文件的各自 SHA-256，以及对应的 manifest、锁定名单、库存 SHA-256 和批准引用。C 独立核对新记录、历史清单关联和新文件 SHA-256 后，A 与 C 将已签收的新摘要用于下方的父版输入。随后 C 核验 V1 增量前缀和字节，私下交回新版 Gate 2 报告。两个步骤只用父版元数据和子版新增对象。
+
 对本地草稿和授权后的上传使用同一个增量验收入口。C 从私密签收记录取得增量清单哈希和父哈希。
 
 ```text
@@ -52,7 +56,7 @@ python scripts/verify_v1_active_increment.py --draft PATH_TO_PRIVATE_DRAFT --par
 
 默认检查本地 36 个增量对象、8 份新增标注的核心哈希、父行与锁定成员。逐项比对 YOLO 坐标与正式日期框，并核对 OCR 裁剪、训练列表和标注原文。上传后由 C 使用自己的只读凭据加 `--check-remote`。该命令在逐个 GET 并复算哈希前后各枚举一次子版本前缀，两次均须精确匹配 36 个键。凭据需要列举该前缀和读取这 36 个对象的权限。父版本对象沿用原 Gate 2 回执。本地验收、远端增量验收和正式冻结分别记录。
 
-取得正式发布授权后，使用 C 私下交付的 Gate 2 报告、其验收引用和 A 已核验的 B 训练关联报告生成最终版本文件。命令会重新验证同一份草稿并核对报告中的数据版本和哈希。
+取得正式发布授权后，使用 C 私下交付的新版 Gate 2 报告、其验收引用和 A 已核验的 B 训练关联报告生成最终版本文件。Gate 2 报告须绑定已签收的父 DatasetVersion 和 V1 DatasetVersion 草稿的字节哈希，并记录读取前后各 36/36 的精确对象集合。旧报告继续作为历史增量对象验收依据。最终导出会重新验证草稿，并核对报告中的版本和哈希。
 
 ```text
 python scripts/finalize_v1_active_release.py --draft PATH_TO_PRIVATE_DRAFT --parent-manifest PATH_TO_PARENT_MANIFEST --parent-version PATH_TO_FROZEN_PARENT_DATASET_VERSION --parent-lock-list PATH_TO_PARENT_LOCK_LIST --expected-parent-manifest-sha256 TRUSTED_PARENT_MANIFEST_SHA256 --expected-parent-version-sha256 TRUSTED_PARENT_VERSION_SHA256 --expected-parent-lock-sha256 TRUSTED_PARENT_LOCK_SHA256 --expected-inventory-sha256 ACCEPTED_INCREMENT_INVENTORY_SHA256 --contracts-dir PATH_TO_SCHEMAS --c-gate2-report PATH_TO_C_ACCEPTED_REPORT --training-binding PATH_TO_A_TRAINING_BINDING --c-acceptance-reference C_ACCEPTANCE_REFERENCE --authorization-reference RELEASE_AUTHORIZATION_REFERENCE --output PATH_TO_NEW_PRIVATE_RELEASE_DIRECTORY

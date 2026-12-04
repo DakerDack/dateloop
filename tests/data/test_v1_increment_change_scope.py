@@ -142,7 +142,8 @@ class V1IncrementChangeScopeTests(unittest.TestCase):
         self.args.authorization_reference = 'synthetic release authorization'
         self.write(self.args.c_gate2_report, {
             **scope, 'status': 'remote_increment_pass', 'remote_objects_verified': len(objects),
-            'prefix_objects_verified': len(objects), 'errors': [],
+            'prefix_objects_verified': len(objects), 'prefix_objects_verified_before': len(objects),
+            'prefix_objects_verified_after': len(objects), 'errors': [],
         })
         self.write(self.args.training_binding, {
             'status': 'pass', 'locked_sample_objects_read': 0, 'draft_dataset_id': scope['dataset_id'],
