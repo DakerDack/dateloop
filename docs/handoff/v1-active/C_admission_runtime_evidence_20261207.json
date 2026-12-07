@@ -1,0 +1,38 @@
+{
+  "schema_version": "dateloop-v1-admission-runtime-evidence-c-v1",
+  "date": "2026-12-07",
+  "status": "PASS_FOR_CANDIDATE_REVIEW",
+  "model_id": "mdl_08DDEGSSG1AW2J9WHCX443VFAJ",
+  "dataset_id": "ds_01M85SK7S187B6B4PNNRJG722S",
+  "policy_path": "configs/admission_policy.v1-candidate.json",
+  "policy_sha256": "sha256:d5ec9f226d12be1b5d0c7cf05bc4e9999a142c2f882236defbe4f44ce6a61774",
+  "policy_status": "draft",
+  "device": "cpu",
+  "batch_size": 1,
+  "warmup": 5,
+  "runs": 30,
+  "p50_ms": 574.7,
+  "p95_ms": 612.3,
+  "min_ms": 514.2,
+  "max_ms": 633.3,
+  "model_dir_bytes": 140500937,
+  "weights_bytes": 140375117,
+  "thresholds": {
+    "min_detection_map50": 0.95,
+    "min_ocr_exact_match": 0.93,
+    "max_ocr_cer": 0.01,
+    "max_p95_latency_ms": 800,
+    "max_size_bytes": 209715200
+  },
+  "val_metrics_source": {
+    "e2e": "169/191 region raw exact",
+    "ocr_exact": "183/191",
+    "ocr_cer": "0.004343105320304018",
+    "detection_map50": "0.9877235905414982",
+    "source": "B frozen VAL aggregates in staging package"
+  },
+  "rejection_path": "draft policy -> switch rejected (ADMISSION_POLICY_UNCONFIGURED); default policy not active",
+  "decision": "pending",
+  "locked_sample_objects_read": 0,
+  "note": "Candidate evidence only; no admission activation, registration, or switch."
+}
