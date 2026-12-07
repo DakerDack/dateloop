@@ -1,0 +1,69 @@
+{
+  "policy_version": "admission-v1-candidate-20261207",
+  "report_uri": "s3://dateloop-models/models/mdl_08DDEGSSG1AW2J9WHCX443VFAJ/admission_report_passed.json",
+  "decision": "passed",
+  "evaluated_at": "2026-12-07T09:30:00Z",
+  "model_id": "mdl_08DDEGSSG1AW2J9WHCX443VFAJ",
+  "dataset_id": "ds_01M85SK7S187B6B4PNNRJG722S",
+  "component_weights": [
+    {
+      "artifact_id": "art_2E1WHC0DW2XJ9C46HF3T7T8PH4",
+      "weights_sha256": "sha256:d2251653d5b1350e708c6316af3166045b16ca7d4dc5978f0b2c5145c060a9f9"
+    },
+    {
+      "artifact_id": "art_493CYMB6GPDFP8QYFZKJ981SCM",
+      "weights_sha256": "sha256:7b84aecb00654070ef1f072d24f1434b10ed83d1e20e036b3db004efab70badc"
+    }
+  ],
+  "metrics": {
+    "eval_dataset_id": "ds_01M85SK7S187B6B4PNNRJG722S",
+    "eval_split": "val",
+    "sample_count": 177,
+    "detection": {
+      "mAP50": 0.9877235905414982,
+      "mAP50_95": 0.8611737325617007
+    },
+    "ocr": {
+      "exact_match": 0.9581151832460733,
+      "cer": 0.004343105320304018
+    },
+    "e2e": {
+      "accuracy": 0.8848167539267016,
+      "definition_version": "region-level raw exact; 191 GT date regions; fixed IoU 0.5; YOLO conf 0.25; imgsz 640; crop padding 0"
+    }
+  },
+  "checks": {
+    "policy_path": "configs/admission_policy.v1-candidate.json",
+    "policy_status": "draft",
+    "thresholds_status": "PENDING_B_APPROVAL",
+    "p95_latency_status": "MEASURED_LOCAL_CPU",
+    "size_status": "MEASURED",
+    "decision_note": "Draft only; not passed. Repository default policy remains draft.",
+    "rejection_path": "switch with draft policy is rejected (ADMISSION_POLICY_UNCONFIGURED); verified by tests",
+    "locked_test_object_reads": 0,
+    "source_reports": {
+      "staging_manifest_sha256": "sha256:856f96824d7703fbdf54bacd51805bfffe78e20262dd4d8eb2a170718be254ec",
+      "yolo_run_metadata_sha256": "sha256:eeeb6012bb03e4afed9b73cc44e897193a2765da5d661989fd6371f73b262833",
+      "e2e_val_aggregate_sha256": "sha256:b3e337f8b49748273cf004bee864b160e51b7b89c2c0986159c81c2c0adf8323",
+      "ocr_val_aggregate_sha256": "sha256:1b8a4a963013bd2fdc4fd2ae80ab27dc105a8c4a9b4839676be838269b4f5deb",
+      "environment_lock_sha256": "sha256:5d9d45dc6f421fca0ea055475434b6e9d4338062762511e51720851b94388ab6"
+    },
+    "metric_scope": "B-reported frozen VAL values; C has not independently re-measured mAP/OCR/CER in this draft.",
+    "policy_version": "admission-v1-candidate-20261207",
+    "policy_sha256": "sha256:668da5214f2f439757a07d457da2ca806ae72d1cd279f6dc67ff1bd7177ad56c",
+    "p95_latency_ms": 612.3,
+    "size_bytes": 140500937,
+    "runtime_evidence": "C_admission_runtime_evidence_20261207.json",
+    "measurement_context": {
+      "device": "cpu",
+      "batch_size": 1,
+      "warmup": 5,
+      "runs": 30,
+      "note": "local warm-cache latency; not production SLA"
+    },
+    "evaluation": "validate_admission with configs/admission_policy.v1-demo-active.json",
+    "policy_file": "configs/admission_policy.v1-demo-active.json",
+    "decision_basis": "candidate thresholds met; local course demo only",
+    "default_policy_active": false
+  }
+}
