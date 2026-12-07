@@ -1,0 +1,112 @@
+{
+  "schema_version": "dateloop-v1-switch-e2e-c-v1",
+  "date": "2026-12-07",
+  "status": "PASS",
+  "scope": "B-approved limited local course-demo switch/rollback",
+  "default_policy_active": false,
+  "demo_policy_sha256": "sha256:668da5214f2f439757a07d457da2ca806ae72d1cd279f6dc67ff1bd7177ad56c",
+  "before": {
+    "active_deployment": "dep_82694A51707D4358861A549134",
+    "model_id": "mdl_01M81ACH39HKQ5QFW7G242K7TG",
+    "prediction": {
+      "simulated": false,
+      "date": "2019-08-18",
+      "ocr": [
+        "2019.08.18"
+      ]
+    }
+  },
+  "switch_to_v1": {
+    "http": 200,
+    "deployment_id": "dep_24D1C2362E4B4FB88F9DC8D18E",
+    "model_id": "mdl_08DDEGSSG1AW2J9WHCX443VFAJ",
+    "previous_deployment_id": "dep_82694A51707D4358861A549134"
+  },
+  "v1_inference": {
+    "simulated": false,
+    "model_id": "mdl_08DDEGSSG1AW2J9WHCX443VFAJ",
+    "deployment_id": "dep_24D1C2362E4B4FB88F9DC8D18E",
+    "date": "2019-08-18",
+    "ocr": [
+      "2019.08.18"
+    ]
+  },
+  "rollback_to_v0": {
+    "http": 200,
+    "deployment_id": "dep_82694A51707D4358861A549134",
+    "model_id": "mdl_01M81ACH39HKQ5QFW7G242K7TG",
+    "status": "active"
+  },
+  "v0_inference_after_rollback": {
+    "simulated": false,
+    "model_id": "mdl_01M81ACH39HKQ5QFW7G242K7TG",
+    "deployment_id": "dep_82694A51707D4358861A549134",
+    "date": "2019-08-18",
+    "ocr": [
+      "2019.08.18"
+    ]
+  },
+  "fail_closed_probe": {
+    "http": 503,
+    "code": "MODEL_RUNTIME_UNAVAILABLE",
+    "pointer_unchanged": true
+  },
+  "restart_stability": {
+    "active_deployment": "dep_82694A51707D4358861A549134",
+    "model_id": "mdl_01M81ACH39HKQ5QFW7G242K7TG",
+    "prediction_model_id": "mdl_01M81ACH39HKQ5QFW7G242K7TG",
+    "simulated": false,
+    "date": "2019-08-18"
+  },
+  "db_state": {
+    "active_deployment_id": "dep_82694A51707D4358861A549134",
+    "v1_deployment_status": "rolled_back"
+  },
+  "audit": {
+    "events": [
+      "2026-12-07T11:50:19Z V0->V1 success",
+      "2026-12-07T11:50:28Z V1->V0 success",
+      "2026-12-07T11:52:15Z V0->V1 success (UI)",
+      "2026-12-07T11:52:26Z V1->V0 success (UI)"
+    ]
+  },
+  "locked_sample_objects_read": 0,
+  "external_deployment": false,
+  "note": "Real API+DB+native+UI switch/rollback in the limited local course-demo scope; final active is V0.",
+  "ui_linkage": {
+    "v0_before": {
+      "model_id": "mdl_01M81ACH39HKQ5QFW7G242K7TG",
+      "deployment_id": "dep_82694A51707D4358861A549134",
+      "date": "2019-08-18",
+      "simulated": false
+    },
+    "v1_after_switch": {
+      "model_id": "mdl_08DDEGSSG1AW2J9WHCX443VFAJ",
+      "deployment_id": "dep_4E075A226DF741DF8C8952DF6D",
+      "date": "2019-08-18",
+      "simulated": false
+    },
+    "v0_after_rollback": {
+      "model_id": "mdl_01M81ACH39HKQ5QFW7G242K7TG",
+      "deployment_id": "dep_82694A51707D4358861A549134",
+      "date": "2019-08-18",
+      "simulated": false
+    },
+    "method": "Gradio 7861 pointed at native API 8090; same authorized val image uploaded through UI after each deployment change"
+  },
+  "switch_cycle_2": {
+    "deployment_id": "dep_4E075A226DF741DF8C8952DF6D",
+    "model_id": "mdl_08DDEGSSG1AW2J9WHCX443VFAJ",
+    "status": "rolled_back",
+    "purpose": "UI linkage"
+  },
+  "final_db_state": {
+    "active_deployment_id": "dep_82694A51707D4358861A549134",
+    "active_model_id": "mdl_01M81ACH39HKQ5QFW7G242K7TG",
+    "v1_deployments": [
+      "dep_24D1C2362E4B4FB88F9DC8D18E",
+      "dep_4E075A226DF741DF8C8952DF6D"
+    ],
+    "v1_status": "rolled_back"
+  }
+}
