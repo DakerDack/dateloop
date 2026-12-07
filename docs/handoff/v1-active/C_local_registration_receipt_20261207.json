@@ -1,0 +1,31 @@
+{
+  "schema_version": "dateloop-v1-local-registration-receipt-c-v1",
+  "date": "2026-12-07",
+  "status": "PASS",
+  "scope": "conditional local course-demo non-active registry",
+  "model_id": "mdl_08DDEGSSG1AW2J9WHCX443VFAJ",
+  "model_status": "registered",
+  "dataset_id": "ds_01M85SK7S187B6B4PNNRJG722S",
+  "dataset_status": "frozen=true, published to local PG",
+  "admission_decision": "passed",
+  "admission_policy_version": "admission-v1-candidate-20261207",
+  "admission_report_uri": "s3://dateloop-models/models/mdl_08DDEGSSG1AW2J9WHCX443VFAJ/admission_report_passed.json",
+  "admission_report_sha256": "sha256:662ed1ebc85f636f041197bed55a3c45c473033f3552ccf3c1020c399d8706f3",
+  "admission_report_bytes": 3159,
+  "admission_report_head_get": "HEAD bytes + GET SHA match",
+  "model_payload_sha256": "sha256:603f3d24554f2d68d54f9bb024b8d81c70c4547c0426ddba7f516b29d93df494",
+  "component_sha256": {
+    "detector": "sha256:d2251653d5b1350e708c6316af3166045b16ca7d4dc5978f0b2c5145c060a9f9",
+    "recognizer": "sha256:7b84aecb00654070ef1f072d24f1434b10ed83d1e20e036b3db004efab70badc"
+  },
+  "config_hash": "sha256:da5c5f102259d327c5b071266b90c4b1382f290d153f973a23125bfab776a3cc",
+  "candidate_policy_sha256": "sha256:d5ec9f226d12be1b5d0c7cf05bc4e9999a142c2f882236defbe4f44ce6a61774",
+  "demo_active_policy_sha256": "sha256:668da5214f2f439757a07d457da2ca806ae72d1cd279f6dc67ff1bd7177ad56c",
+  "default_policy_active": false,
+  "switch_performed": false,
+  "deployment_changed": false,
+  "locked_sample_objects_read": 0,
+  "get_endpoint": "GET /api/v1/models/<id> -> 200; status=registered; admission=passed; dataset/components match",
+  "db_check": "objects table model payload found; status=registered; admission=passed; dataset_id matches",
+  "note": "Conditional B approval for local non-active registration only; live switch/deployment not performed."
+}
