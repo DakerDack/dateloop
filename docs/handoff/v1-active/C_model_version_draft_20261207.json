@@ -103,8 +103,15 @@
   },
   "test_metrics": null,
   "admission": null,
-  "latency_ms": null,
-  "size_bytes": null,
+  "latency_ms": {
+    "p50_ms": 574.7,
+    "p95_ms": 612.3,
+    "device": "cpu",
+    "batch_size": 1,
+    "warmup": 5,
+    "runs": 30
+  },
+  "size_bytes": 140500937,
   "optimization": null,
   "eval_script_commit": "eb5785f7192fcc9f9841524903a40032ae2f4113",
   "environment_lock_uri": "s3://dateloop-models/models/mdl_08DDEGSSG1AW2J9WHCX443VFAJ/environment.lock",
