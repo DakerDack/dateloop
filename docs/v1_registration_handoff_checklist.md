@@ -94,9 +94,11 @@
 | A 正式 V1 `frozen=true` | **DONE** | A |
 | C 冻结复核 | **PASS**（`632acf…`） | C |
 | B `training_binding` / lineage bridge PASS | **PASS**（`fa54b4…`） | B |
-| R1 真实对象发布/可加载 | **PASS**：11 objects，GET SHA + 下载 load/predict | C |
-| R2 候选 policy + 运行时证据 | **READY**：candidate policy、p95/size 实测；待 B 审核 | C |
-| B 对注册草稿的逐字段审查 | **PENDING** | B |
+| R1 真实对象发布/可加载 | **PASS**（B: R1 TECHNICAL PASS）：11 objects，GET SHA + 下载 load/predict | C |
+| R2 候选 policy + 运行时证据 | **PASS**（B: R2 TECHNICAL PASS，非正式 admission）：p95 612.3ms、size 140.5MB | C |
+| 最终对象同步 | **PASS**：S3 admission HEAD/GET SHA = 当前草稿 `8a2afe…` | C |
+| B 对注册草稿的逐字段审查 | **DRAFT PASS** | B |
+| B 明确注册批准 | **PENDING（未授权）** | B |
 | B 对注册的明确批准 | **PENDING** | B |
 | C 注册 ModelVersion | 批准后才做 | C |
 | C 双真实权重 switch/rollback | 批准后才做 | C |
