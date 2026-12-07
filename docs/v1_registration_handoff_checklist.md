@@ -20,19 +20,21 @@
 
 | 字段 | 值 | 状态 | 负责人 |
 | --- | --- | --- | --- |
-| 正式 V1 dataset_id | `<V1 ds_>` | PENDING A 冻结 | A |
-| parent_dataset_id | `<V0 ds_>` | PENDING | A |
-| DatasetVersion SHA-256（`frozen=true`） | `<...>` | PENDING | A |
-| manifest SHA-256 | `<...>` | PENDING（草稿值 `9527649c…`，以冻结版为准） | A |
-| child locked_test list SHA-256 | `<...>` | PENDING | A |
-| counts | total 1775 / train 1421 / val 177 / locked 177 | PENDING 冻结确认 | A/C |
-| `frozen` | 必须为 `true` | PENDING | A |
+| 正式 V1 dataset_id | `ds_01M85SK7S187B6B4PNNRJG722S` | READY | A |
+| parent_dataset_id | `ds_01M7Z8YXMFND3K9ZVA0MRFZ4F8` | READY | A |
+| DatasetVersion SHA-256（`frozen=true`） | `876c5cfc5665…` | **READY（C-verified frozen PASS）** | A/C |
+| manifest SHA-256 | `9527649c8c88…` | READY | A/C |
+| child locked_test list SHA-256 | `4520f46983e5…` | READY | A/C |
+| counts | total 1775 / train 1421 / val 177 / locked 177 | READY | A/C |
+| `frozen` | **true** | READY | A |
+| A 冻结 commit | `6dbc01f3bb` | READY | A |
+| C 冻结复核 SHA-256 | `632acffd102d…`（`C_freeze_verification_20261207.json`） | READY | C |
 
 ## 3. C 严格增量 Gate 2
 
 | 字段 | 值 | 状态 | 负责人 |
 | --- | --- | --- | --- |
-| 报告 SHA-256 | 私密 `gate2_remote_report_v2_20261204.json` | READY | C |
+| 报告 SHA-256 | `75514e73596d…`（`docs/handoff/v1-active/C_strict_gate2_20261204.json`） | READY | C |
 | 父版本 SHA 绑定 | `37bace073cae…` | READY | C |
 | V1 草稿 SHA 绑定 | `54d602f6031f…` | READY | C |
 | 远端对象 GET + SHA | 36/36 | READY | C |
@@ -52,37 +54,45 @@
 | 派生映射审计 | `C_DERIVATION.json`、`staging_model.json`；原包 SHA 不冒充原始交付 SHA | READY | C |
 | 本机双目录加载 | V0/V1 独立加载、无串模型、失败 fail-closed | READY（IT-47） | C |
 
-## 5. ModelVersion 注册草稿（未提交）
+## 5. ModelVersion 注册草稿（未注册）
 
-| 字段 | 填写要求 | 状态 |
+草稿文件：`docs/handoff/v1-active/C_model_version_draft_20261207.json`
+
+| 字段 | 值 | 状态 |
 | --- | --- | --- |
-| model_id | 正式 V1 注册时生成，不复用 staging ID | PENDING |
-| dataset_id | 必须指向正式 `frozen=true` V1 `ds_` | PENDING |
-| config_uri / config_hash | 与正式训练/部署配置一致 | PENDING |
-| git_commit / eval_script_commit | 与训练/评估代码一致 | PENDING |
-| components | detector/recognizer 的 weights_uri、SHA、runtime、pre/postprocess 版本 | PENDING |
-| pipeline_version | 与 artifact manifest 一致 | PENDING |
-| val_metrics | B 冻结 VAL 指标；不填未测量数字 | PENDING B |
-| environment_lock_uri | 与 B/ C 环境锁一致 | PENDING |
-| status | **批准前不得写 `registered`** | PENDING |
+| model_id（拟） | `mdl_08DDEGSSG1A…`（新 ID；不复用 staging ID） | DRAFT |
+| dataset_id | `ds_01M85SK7S187B6B4PNNRJG722S`（frozen） | READY |
+| config_uri / config_hash | 计划 S3 路径 / `da5c5f102259…`（C 派生 config） | DRAFT |
+| git_commit / eval_script_commit | `eb5785f7192f…`（B 训练 metadata） | READY |
+| components | detector `d2251653d5b1…` / recognizer `7b84aecb0065…`；runtime、pre/postprocess 按 B pipeline | READY |
+| pipeline_version | `b-raw-date-pipeline-v0.1` | READY |
+| val_metrics | 仅冻结 VAL 区域级 E2E `169/191`，口径已注明 | READY |
+| environment_lock_uri | 计划 S3 路径；实际 lock SHA `5d9d45dc…` | DRAFT |
+| status | **`candidate`**；批准前不得写 `registered` | DRAFT |
+| schema 校验 | ModelVersion JSON Schema 0 errors | READY |
 
 ## 6. Admission 报告草稿（只读）
 
-| 项 | 要求 | 状态 |
+草稿文件：`docs/handoff/v1-active/C_admission_draft_20261207.json`
+
+| 项 | 值 | 状态 |
 | --- | --- | --- |
-| policy_version | 与正式 policy 一致；默认 `admission_policy.json` 仍 draft | PENDING |
-| component_weights | 两组件 SHA 与 ModelVersion 一致 | PENDING |
-| metrics | 只用冻结 VAL；locked_test 不参与准入 | PENDING |
-| decision | 批准前不得写 `passed` | PENDING |
-| 报告 URI/哈希 | 私密渠道；不贴 GitHub | PENDING |
+| policy_version | `admission-draft-v1`；默认 policy 仍 draft | DRAFT |
+| component_weights | 两组件 SHA 与 ModelVersion 一致 | READY |
+| metrics | B 冻结 VAL：mAP50 `0.98772`、OCR exact `183/191`、CER `0.004343`、E2E `169/191`；来源报告 SHA 已列 | DRAFT（待 B 复核） |
+| decision | **`pending`**；不得写 `passed` | DRAFT |
+| PENDING 项 | thresholds、p95、size 明确标 PENDING，不跳过 | DRAFT |
+| 报告 URI | 计划 S3；草稿文件在私有仓库 | DRAFT |
 
 ## 7. 批准与动作门禁
 
 | 门禁 | 状态 | 负责人 |
 | --- | --- | --- |
-| A 正式 V1 `frozen=true` | PENDING | A |
-| B `training_binding` / lineage bridge PASS | PENDING | B |
-| B 对注册资料的明确批准 | PENDING | B |
+| A 正式 V1 `frozen=true` | **DONE** | A |
+| C 冻结复核 | **PASS**（`632acf…`） | C |
+| B `training_binding` / lineage bridge PASS | **PASS**（`fa54b4…`） | B |
+| B 对注册草稿的逐字段审查 | **PENDING** | B |
+| B 对注册的明确批准 | **PENDING** | B |
 | C 注册 ModelVersion | 批准后才做 | C |
 | C 双真实权重 switch/rollback | 批准后才做 | C |
 | locked_test 解封/最终测试 | 单独审批；本轮不做 | A/B/C |
