@@ -54,9 +54,10 @@
 | 派生映射审计 | `C_DERIVATION.json`、`staging_model.json`；原包 SHA 不冒充原始交付 SHA | READY | C |
 | 本机双目录加载 | V0/V1 独立加载、无串模型、失败 fail-closed | READY（IT-47） | C |
 
-## 5. ModelVersion 注册草稿（未注册）
+## 5. ModelVersion 注册（B 条件式本机批准后已完成）
 
 草稿文件：`docs/handoff/v1-active/C_model_version_draft_20261207.json`
+注册 payload：`docs/handoff/v1-active/C_model_version_registered_20261207.json`
 
 | 字段 | 值 | 状态 |
 | --- | --- | --- |
@@ -69,9 +70,11 @@
 | val_metrics | 仅冻结 VAL 区域级 E2E `169/191`，口径已注明 | READY |
 | latency_ms / size_bytes | p50 574.7 / p95 612.3 ms（CPU, batch1, warmup5, runs30）；140,500,937 bytes | READY（R2） |
 | environment_lock_uri | 已发布对象；lock SHA `5d9d45dc…` | READY（R1） |
-| status | **`candidate`**；批准前不得写 `registered` | DRAFT |
+| status | **`registered`**（B 条件式本机非 active 注册批准） | DONE |
+| admission | `decision=passed`、policy `admission-v1-candidate-20261207` | DONE |
 | schema 校验 | ModelVersion JSON Schema 0 errors | READY |
 | 对象发布 | 11 objects PUT+HEAD+GET SHA；下载后真实 load/predict PASS | READY（R1） |
+| 注册回执 | `C_local_registration_receipt_20261207.json`；GET/DB 均 registered | DONE |
 
 ## 6. Admission 报告草稿（只读）
 
@@ -84,8 +87,10 @@
 | component_weights | 两组件 SHA 与 ModelVersion 一致 | READY |
 | metrics | B 冻结 VAL：mAP50 `0.98772`、OCR exact `183/191`、CER `0.004343`、E2E `169/191`；来源报告 SHA 已列 | DRAFT（待 B 复核） |
 | p95 / size | 实测 p95 612.3 ms、140,500,937 bytes；阈值候选 800 ms / 200 MB | READY（R2） |
-| decision | **`pending`**；不得写 `passed` | DRAFT |
-| 报告 URI | 已发布 `admission_report_draft.json`（SHA `8a2afe…`） | READY（R1） |
+| decision | **`passed`**（仅本机课程演示；evaluator 实跑，默认 policy 仍 draft） | DONE |
+| 报告 URI | 已发布 `admission_report_passed.json`（SHA `662ed1…`，3,159 bytes） | READY |
+| 候选/演示 policy | candidate `d5ec9f…`；demo-active 副本 `configs/admission_policy.v1-demo-active.json` | DONE |
+| 评估方式 | `validate_admission` + 全部阈值实测；无跳过项 | DONE |
 
 ## 7. 批准与动作门禁
 
@@ -98,10 +103,11 @@
 | R2 候选 policy + 运行时证据 | **PASS**（B: R2 TECHNICAL PASS，非正式 admission）：p95 612.3ms、size 140.5MB | C |
 | 最终对象同步 | **PASS**：S3 admission HEAD/GET SHA = 当前草稿 `8a2afe…` | C |
 | B 对注册草稿的逐字段审查 | **DRAFT PASS** | B |
-| B 明确注册批准 | **PENDING（未授权）** | B |
-| B 对注册的明确批准 | **PENDING** | B |
-| C 注册 ModelVersion | 批准后才做 | C |
-| C 双真实权重 switch/rollback | 批准后才做 | C |
+| B 条件式本机注册批准 | **APPROVED（仅本机非 active）** | B |
+| C 真实准入 evaluator | **PASS**：`validate_admission` 全部阈值通过 | C |
+| C 注册 ModelVersion | **DONE（local non-active）**：GET/DB 均 registered | C |
+| C 双真实权重 switch/rollback | **PENDING（需 B 单独批准）** | B/C |
+| 默认 admission policy | **仍 draft，未激活** | C |
 | locked_test 解封/最终测试 | 单独审批；本轮不做 | A/B/C |
 
 ## 8. 私密渠道字段
