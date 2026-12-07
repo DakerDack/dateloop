@@ -106,7 +106,7 @@
 | B 条件式本机注册批准 | **APPROVED（仅本机非 active）** | B |
 | C 真实准入 evaluator | **PASS**：`validate_admission` 全部阈值通过 | C |
 | C 注册 ModelVersion | **DONE（local non-active）**：GET/DB 均 registered | C |
-| C 双真实权重 switch/rollback | **PENDING（需 B 单独批准）** | B/C |
+| C 双真实权重 switch/rollback | **PASS（B 批准的本机演示范围）**：V0→V1→V0，API+DB+native+UI；最终 active V0 | C |
 | 默认 admission policy | **仍 draft，未激活** | C |
 | locked_test 解封/最终测试 | 单独审批；本轮不做 | A/B/C |
 
