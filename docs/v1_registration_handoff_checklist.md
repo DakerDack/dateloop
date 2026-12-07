@@ -62,14 +62,16 @@
 | --- | --- | --- |
 | model_id（拟） | `mdl_08DDEGSSG1A…`（新 ID；不复用 staging ID） | DRAFT |
 | dataset_id | `ds_01M85SK7S187B6B4PNNRJG722S`（frozen） | READY |
-| config_uri / config_hash | 计划 S3 路径 / `da5c5f102259…`（C 派生 config） | DRAFT |
+| config_uri / config_hash | 已发布对象 / `da5c5f102259…`（C 派生 config） | READY（R1） |
 | git_commit / eval_script_commit | `eb5785f7192f…`（B 训练 metadata） | READY |
 | components | detector `d2251653d5b1…` / recognizer `7b84aecb0065…`；runtime、pre/postprocess 按 B pipeline | READY |
 | pipeline_version | `b-raw-date-pipeline-v0.1` | READY |
 | val_metrics | 仅冻结 VAL 区域级 E2E `169/191`，口径已注明 | READY |
-| environment_lock_uri | 计划 S3 路径；实际 lock SHA `5d9d45dc…` | DRAFT |
+| latency_ms / size_bytes | p50 574.7 / p95 612.3 ms（CPU, batch1, warmup5, runs30）；140,500,937 bytes | READY（R2） |
+| environment_lock_uri | 已发布对象；lock SHA `5d9d45dc…` | READY（R1） |
 | status | **`candidate`**；批准前不得写 `registered` | DRAFT |
 | schema 校验 | ModelVersion JSON Schema 0 errors | READY |
+| 对象发布 | 11 objects PUT+HEAD+GET SHA；下载后真实 load/predict PASS | READY（R1） |
 
 ## 6. Admission 报告草稿（只读）
 
@@ -77,12 +79,13 @@
 
 | 项 | 值 | 状态 |
 | --- | --- | --- |
-| policy_version | `admission-draft-v1`；默认 policy 仍 draft | DRAFT |
+| policy_version | `admission-v1-candidate-20261207`；默认 policy 仍 draft | CANDIDATE（R2） |
+| policy 文件 | `configs/admission_policy.v1-candidate.json`，status=draft | CANDIDATE |
 | component_weights | 两组件 SHA 与 ModelVersion 一致 | READY |
 | metrics | B 冻结 VAL：mAP50 `0.98772`、OCR exact `183/191`、CER `0.004343`、E2E `169/191`；来源报告 SHA 已列 | DRAFT（待 B 复核） |
+| p95 / size | 实测 p95 612.3 ms、140,500,937 bytes；阈值候选 800 ms / 200 MB | READY（R2） |
 | decision | **`pending`**；不得写 `passed` | DRAFT |
-| PENDING 项 | thresholds、p95、size 明确标 PENDING，不跳过 | DRAFT |
-| 报告 URI | 计划 S3；草稿文件在私有仓库 | DRAFT |
+| 报告 URI | 已发布 `admission_report_draft.json`（SHA `8a2afe…`） | READY（R1） |
 
 ## 7. 批准与动作门禁
 
@@ -91,6 +94,8 @@
 | A 正式 V1 `frozen=true` | **DONE** | A |
 | C 冻结复核 | **PASS**（`632acf…`） | C |
 | B `training_binding` / lineage bridge PASS | **PASS**（`fa54b4…`） | B |
+| R1 真实对象发布/可加载 | **PASS**：11 objects，GET SHA + 下载 load/predict | C |
+| R2 候选 policy + 运行时证据 | **READY**：candidate policy、p95/size 实测；待 B 审核 | C |
 | B 对注册草稿的逐字段审查 | **PENDING** | B |
 | B 对注册的明确批准 | **PENDING** | B |
 | C 注册 ModelVersion | 批准后才做 | C |
