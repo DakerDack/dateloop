@@ -39,6 +39,9 @@ jobs:
       - name: API and adapter tests
         run: python -m pytest tests/api tests/unit -q
 
+      - name: Data review and release tests
+        run: python -m unittest discover -s tests/data -q
+
       - name: Validate example manifests
         run: |
           python scripts/validate_manifest.py contracts/examples/manifest.json
