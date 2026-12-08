@@ -26,6 +26,7 @@ THREADS = {
     16: "PR #16 A formal publication",
     17: "Issue #17 public-release cleanup",
     18: "PR #18 B native handoff",
+    19: "PR #19 A data release clean",
 }
 DEFAULT_STATE = pathlib.Path(r"C:/Users/admin/.claude/dateloop_github_watch_state.json")
 DEFAULT_TOKEN = pathlib.Path(r"C:/Users/admin/.claude/dateloop_github_token.txt")

@@ -49,50 +49,69 @@ object_store = make_minio_store(settings)
 
 router = APIRouter(prefix="/api/v1")
 
-_native_adapter = None
+_native_adapters = {}
 _native_lock = threading.Lock()
 
 
-def _get_native_adapter():
-    """Load B's native pipeline once; fail closed instead of falling back to mock."""
-    global _native_adapter
-    if _native_adapter is not None:
-        return _native_adapter
-    with _native_lock:
-        if _native_adapter is not None:
-            return _native_adapter
-        from services.inference.adapters import (
-            AdapterNotConfigured,
-            NativeAdapter,
-        )
+def _get_native_adapter(model_id=None):
+    """Load each model from its own immutable ``models/<model_id>/`` layout.
 
-        required = {
-            "DATALOOP_NATIVE_DETECTOR_PATH": settings.native_detector_path,
-            "DATALOOP_NATIVE_RECOGNIZER_PATH": settings.native_recognizer_path,
-            "DATALOOP_NATIVE_PIPELINE_PATH": settings.native_pipeline_path,
-            "DATALOOP_NATIVE_PADDLEOCR_SOURCE": settings.native_paddleocr_source,
-            "DATALOOP_NATIVE_ARTIFACT_MANIFEST": settings.native_artifact_manifest,
-        }
-        missing = [name for name, value in required.items() if not value]
-        if missing:
+    No process-wide weight path is reused across models.  Cached adapters are
+    revalidated on every hit; a changed manifest or weight file evicts the
+    adapter and fails closed instead of serving stale output.
+    """
+    model = store.active_model() if model_id is None else store.get_model(model_id)
+    key = model.model_id
+    cached = _native_adapters.get(key)
+    if cached is not None:
+        try:
+            cached.verify_cached()
+        except Exception:
+            with _native_lock:
+                if _native_adapters.get(key) is cached:
+                    _native_adapters.pop(key, None)
+            raise
+        return cached
+    with _native_lock:
+        cached = _native_adapters.get(key)
+        if cached is not None:
+            cached.verify_cached()
+            return cached
+        from services.inference.adapters import AdapterNotConfigured, NativeAdapter
+        from services.inference.adapters.model_paths import resolve_model_layout
+
+        if not settings.native_paddleocr_source:
             raise AdapterNotConfigured(
-                "native inference is missing: " + ", ".join(missing)
+                "native inference is missing: DATALOOP_NATIVE_PADDLEOCR_SOURCE"
             )
+        layout = resolve_model_layout(model, settings.native_models_root)
         adapter = NativeAdapter(
-            store.active_model(),
-            {
-                "detector": settings.native_detector_path,
-                "recognizer": settings.native_recognizer_path,
-            },
+            model,
+            layout.artifact_paths,
             device=settings.native_device,
-            artifact_manifest_path=settings.native_artifact_manifest,
-            artifact_manifest_sha256=settings.native_artifact_manifest_sha256 or None,
-            pipeline_path=settings.native_pipeline_path,
+            artifact_manifest_path=layout.manifest_path,
+            artifact_manifest_sha256=layout.manifest_sha256,
+            pipeline_path=layout.pipeline_path,
             paddleocr_source=settings.native_paddleocr_source,
+            cache_revalidate_seconds=settings.native_cache_revalidate_seconds,
         )
         adapter.load()
-        _native_adapter = adapter
-        return _native_adapter
+        _native_adapters[key] = adapter
+        return adapter
+
+
+def _native_adapter_for(deployment):
+    """Ensure the loaded adapter belongs to the deployment pointer."""
+    from services.inference.adapters import AdapterUnavailable
+
+    adapter = _get_native_adapter(deployment.model_id)
+    loaded_model = (adapter.model or {}).get("model_id")
+    if loaded_model != deployment.model_id:
+        raise AdapterUnavailable(
+            "active deployment %s expects %s but adapter has %s"
+            % (deployment.deployment_id, deployment.model_id, loaded_model)
+        )
+    return adapter
 
 
 def _parsed_from_adapter(result):
@@ -237,7 +256,7 @@ async def predict(
     started = time.perf_counter()
     if settings.inference_backend == "native":
         try:
-            adapter = _get_native_adapter()
+            adapter = _native_adapter_for(deployment)
             image = Image.open(io.BytesIO(image_data)).convert("RGB")
             result = adapter.predict(image)
         except Exception as exc:
@@ -421,6 +440,17 @@ def switch_deployment(payload: SwitchRequest, _: None = Depends(require_admin)):
             status_code=503,
             detail={"code": "ADMISSION_POLICY_UNAVAILABLE", "message": str(exc)[:300]},
         )
+    if settings.inference_backend == "native" and policy.status == "active":
+        try:
+            _get_native_adapter(payload.model_id)
+        except Exception as exc:
+            raise HTTPException(
+                status_code=503,
+                detail={
+                    "code": "MODEL_RUNTIME_UNAVAILABLE",
+                    "message": "target model cannot be loaded: " + str(exc)[:300],
+                },
+            )
     try:
         raw_report = object_store.get_bytes(payload.admission_report_uri)
     except Exception as exc:
@@ -453,6 +483,28 @@ def switch_deployment(payload: SwitchRequest, _: None = Depends(require_admin)):
 
 @router.post("/deployments/rollback", response_model=Deployment)
 def rollback_deployment(payload: RollbackRequest, _: None = Depends(require_admin)):
+    if settings.inference_backend == "native":
+        try:
+            current = store.active_deployment()
+            target_id = payload.target_deployment_id or current.previous_deployment_id
+            target = next(
+                (
+                    deployment
+                    for deployment in store.list_deployments()
+                    if deployment.deployment_id == target_id
+                ),
+                None,
+            )
+            if target is not None:
+                _get_native_adapter(target.model_id)
+        except Exception as exc:
+            raise HTTPException(
+                status_code=503,
+                detail={
+                    "code": "MODEL_RUNTIME_UNAVAILABLE",
+                    "message": "rollback target cannot be loaded: " + str(exc)[:300],
+                },
+            )
     return _store_call(
         lambda: store.rollback(
             operator=payload.operator,

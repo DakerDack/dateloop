@@ -55,17 +55,32 @@ export STORE_BACKEND=postgres
 export ADMISSION_POLICY_PATH=configs/admission_policy.v0-local.json
 export INFERENCE_BACKEND=native
 export NATIVE_DEVICE=cpu
-export NATIVE_DETECTOR_PATH="<candidate>/detector/best.pt"
-export NATIVE_RECOGNIZER_PATH="<candidate>/recognizer/best_accuracy.pdparams"
-export NATIVE_PIPELINE_PATH="<candidate>/pipeline"
+# 每个 model_id 一个受控目录，不再使用进程级单一权重路径：
+#   $NATIVE_MODELS_ROOT/<model_id>/{artifact_manifest.json,artifact_manifest.sha256,
+#                                  detector/,recognizer/,pipeline/}
+export NATIVE_MODELS_ROOT="<models-root>"
+export NATIVE_CACHE_REVALIDATE_SECONDS=300
 export NATIVE_PADDLEOCR_SOURCE="<pinned PaddleOCR source>"
-export NATIVE_ARTIFACT_MANIFEST="<candidate>/artifact_manifest.json"
-export NATIVE_ARTIFACT_MANIFEST_SHA256="<artifact_manifest sha256>"
 export PYTHONPATH="D:/人工智能大作业/dateloop;D:/人工智能大作业/dateloop/apps/api"
 
 E:/anaconda/envs/dateloop-native/python.exe -m uvicorn app.main:app \
   --app-dir apps/api --host 127.0.0.1 --port 8090
 ```
+
+受控目录示例（权重只放在仓库外；`artifact_manifest.sha256` 由安装时可信记录生成）：
+
+```bash
+MODEL_ID=<mdl_...>
+DEST="$NATIVE_MODELS_ROOT/$MODEL_ID"
+mkdir -p "$DEST"
+cp -r "<candidate>/detector" "$DEST/"
+cp -r "<candidate>/recognizer" "$DEST/"
+cp -r "<candidate>/pipeline" "$DEST/"
+cp "<candidate>/artifact_manifest.json" "$DEST/artifact_manifest.json"
+sha256sum "$DEST/artifact_manifest.json" | awk '{print "sha256:"$1}' > "$DEST/artifact_manifest.sha256"
+```
+
+API 只接受 ModelVersion `weights_uri` 中 `.../<model_id>/...` 的相对路径；manifest 的 `model_id`、各组件 `weights_path`/`weights_sha256` 与 ModelVersion 不符即 503。缓存命中会重验 manifest；权重按 `size+mtime` 检查，并每 `NATIVE_CACHE_REVALIDATE_SECONDS` 全量重算 SHA。
 
 另起终端启动指向 native API 的 Gradio：
 

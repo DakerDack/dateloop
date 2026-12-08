@@ -1,0 +1,13 @@
+{
+  "dataset_id": "ds_01M85SK7S187B6B4PNNRJG722S",
+  "derived": true,
+  "note": "C-derived deployment config for an unregistered draft; not a B original artifact.",
+  "ocr_config_sha256": "sha256:4cbb2f9740c2dcb44387120d4edd86c80b30e152ec5e17bcbe0a982ceaaef233",
+  "ocr_resolved_config_sha256": "sha256:9364b3f300b64368631009ce848e839089125ca6aa3430fbb716672e34ed507f",
+  "parent_dataset_id": "ds_01M7Z8YXMFND3K9ZVA0MRFZ4F8",
+  "pipeline_version": "b-raw-date-pipeline-v0.1",
+  "schema_version": "dateloop-model-config-draft-c-v1",
+  "source": "B v1-active-native-staging-r01 (C-derived local runtime descriptor)",
+  "training_git_commit": "eb5785f7192fcc9f9841524903a40032ae2f4113",
+  "yolo_config_sha256": "sha256:11e7933b3e63be02384c2cd2a1d36db444e2a72e6a0340549b6458bec21ffcee"
+}

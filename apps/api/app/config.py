@@ -18,12 +18,9 @@ class Settings(BaseSettings):
     # services.inference.adapters.NativeAdapter and fails closed if unavailable.
     inference_backend: str = "mock"
     native_device: str = "cpu"
-    native_detector_path: str = ""
-    native_recognizer_path: str = ""
-    native_pipeline_path: str = ""
+    native_models_root: str = ""
+    native_cache_revalidate_seconds: float = 300.0
     native_paddleocr_source: str = ""
-    native_artifact_manifest: str = ""
-    native_artifact_manifest_sha256: str = ""
 
     label_studio_url: str = "http://label-studio:8080"
     label_studio_api_token: str = ""

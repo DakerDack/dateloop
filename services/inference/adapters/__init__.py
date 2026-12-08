@@ -1,9 +1,8 @@
 """Inference adapter factory.
 
-`mock` is the only backend usable today. Requesting `native` builds a
-fail-closed adapter: it validates the model and artifact paths, then raises
-`AdapterUnavailable` until B's package is integrated. Unknown backend names
-raise instead of silently defaulting to mock.
+`mock` is the default demo backend. `native` loads B's real pipeline from a
+per-model controlled layout and fails closed on any missing/mismatched
+artifact. Unknown backend names raise instead of silently defaulting to mock.
 """
 
 from .base import (

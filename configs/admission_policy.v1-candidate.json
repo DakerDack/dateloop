@@ -1,0 +1,16 @@
+{
+  "schema_version": "v1",
+  "policy_version": "admission-v1-candidate-20261207",
+  "status": "draft",
+  "min_sample_count": 177,
+  "thresholds": {
+    "min_detection_map50": 0.95,
+    "min_ocr_exact_match": 0.93,
+    "max_ocr_cer": 0.01,
+    "max_p95_latency_ms": 800,
+    "max_size_bytes": 209715200
+  },
+  "description": "CANDIDATE ONLY for the local course demo. Thresholds reuse the B-confirmed V0 local policy; V1 frozen VAL metrics meet them. p95/size measured on C local CPU (batch=1, warmup=5, runs=30): p95 612.3 ms, model dir 140,500,937 bytes. Default configs/admission_policy.json remains draft.",
+  "created_at": "2026-12-07T06:00:00Z",
+  "notes": "Not active. B must review and explicitly approve; locked_test is not used. Runtime evidence: C_admission_runtime_evidence_20261207.json."
+}
