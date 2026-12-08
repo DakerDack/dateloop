@@ -9,11 +9,14 @@ Usage:
     python scripts/github_watch.py --read
     python scripts/github_watch.py --ack 5:7064135802 6:7064136053
 
-State defaults to C:/Users/admin/.claude/dateloop_github_watch_state.json.
+State defaults to ~/.claude/dateloop_github_watch_state.json. The token file and
+state path can be overridden with DATELOOP_GITHUB_TOKEN_FILE and
+DATELOOP_WATCH_STATE; no local absolute paths are stored in the repository.
 """
 
 import argparse
 import json
+import os
 import pathlib
 import sys
 import urllib.request
@@ -28,8 +31,12 @@ THREADS = {
     18: "PR #18 B native handoff",
     19: "PR #19 A data release clean",
 }
-DEFAULT_STATE = pathlib.Path(r"C:/Users/admin/.claude/dateloop_github_watch_state.json")
-DEFAULT_TOKEN = pathlib.Path(r"C:/Users/admin/.claude/dateloop_github_token.txt")
+DEFAULT_STATE = pathlib.Path(
+    os.environ.get("DATELOOP_WATCH_STATE", "~/.claude/dateloop_github_watch_state.json")
+).expanduser()
+DEFAULT_TOKEN = pathlib.Path(
+    os.environ.get("DATELOOP_GITHUB_TOKEN_FILE", "~/.claude/dateloop_github_token.txt")
+).expanduser()
 
 
 def api_get(url, token):
