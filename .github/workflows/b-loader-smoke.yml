@@ -3,10 +3,11 @@ name: B loader-smoke preflight
 on:
   push:
     branches:
-      - feat/b-loader-smoke-preflight
+      - feat/b-final-main-integration-20261208
+      - main
   pull_request:
     branches:
-      - feat/model-evolution
+      - main
 
 permissions:
   contents: read
