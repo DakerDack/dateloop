@@ -1,8 +1,20 @@
 # DateLoop 现场演示 Runbook（C 侧）
 
-> 状态：v0.4（2026-11-22）
-> 当前状态：Docker API 默认仍为 Mock（`simulated=true`）；真实 V0 已注册、准入并可通过本机 conda native API（8090）提供 `simulated=false` 结果；准入策略已激活 `admission-v1`；轻量化未做。
-> 演示原则：**明确区分 Docker 默认 Mock 与 native API；不把 Mock 当真实模型，不把 dummy 准入当真实模型指标。**
+> 状态：v0.6（2026-12-08，最终验收版）
+> 当前状态：Docker API 默认仍为 Mock（`simulated=true`）；本机 conda native API（8090）提供 `simulated=false`。最终 active 为 **V0**；V1 已注册但 deployment 已 `rolled_back`。本地课程演示准入使用独立 `configs/admission_policy.v1-demo-active.json`；仓库默认 `configs/admission_policy.json` **仍是 draft**。轻量化未做。
+> 演示原则：**明确区分 Docker 默认 Mock 与 native API；不把 Mock 当真实模型，不把本地 demo 准入当生产准入；不声称反馈样本已重训。**
+
+## 0. 最终验收演示（2026-12-08，约 6–8 分钟）
+
+前提：Docker（PG/MinIO/LS/worker/api）、native API 8090、Gradio 7861 已启动；active = V0；默认 policy 仍 draft。
+
+1. **状态**：`/health/ready` 显示 `inference=native:ok`、`model=mdl_01M81…`；`GET /deployments` 显示 V0 active。
+2. **V0 识别**：Gradio 7861 上传真实商品图 → `simulated=False`，显示 V0 model/deployment、OCR、归一化日期、snapshot_id。
+3. **V1 切换**：调用 `POST /deployments/switch`（V1 model_id、passed admission report URI、`admission-v1-candidate-20261207`）；再次识别 → 显示 V1 model/deployment；记录 deployment_id。
+4. **回滚 V0**：`POST /deployments/rollback`；再次识别 → 显示 V0；确认 V1 deployment 为 `rolled_back`，审计新增 switch/rollback。
+5. **反馈闭环**：在 UI 对有误结果提交 feedback（如 `missing_character` + 改正文本）→ 状态 `pending→converted`；打开 Label Studio task，完成/展示 review annotation；DB 中 rtask `synced`。
+6. **边界声明**：默认 policy draft、未授权外部生产、locked_test 0 读取、反馈样本未重训。
+7. **证据**：`docs/handoff/v1-active/C_switch_e2e_receipt_20261207.json`、`docs/handoff/v1-active/C_feedback_loop_20261208.json`、`docs/evidence/IT-46/`、`IT-47/`、`IT-50/`。
 
 ## 0. 启动与健康检查
 
