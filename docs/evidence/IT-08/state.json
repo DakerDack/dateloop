@@ -1,0 +1,15 @@
+{
+  "feedback_id": "fb_637211F54A3A4C8FA6B17F1E1B",
+  "feedback_payload": {
+    "snapshot_id": "snap_4E6C56AFA6824D3F95BEBE2BA7",
+    "error_types": [
+      "wrong_character"
+    ],
+    "corrected_text": "2026-11-04",
+    "reporter_pseudo_id": "anon_pgtest"
+  },
+  "idempotency_key": "pg-persist-key",
+  "status_before_restart": "converted",
+  "ls_task_id": 6,
+  "media_url": "http://localhost:8080/api/v1/media/c21wX0IyRjgwMTFDRkE5MjQzOEU5N0RCRjk3ODJGOjE3OTM4MTEwODk.e8a9d287550d65749c7f02df472f4544"
+}

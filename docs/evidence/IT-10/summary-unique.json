@@ -1,0 +1,11 @@
+{
+  "unique_feedback_id": "fb_78AB8DAF81EC47778C0FDE38F0",
+  "status": "converted",
+  "ls_task_id": 7,
+  "media_status": 200,
+  "media_type": "image/png",
+  "same_key_status": 201,
+  "same_key_report_count": 1,
+  "conflict_status": 409,
+  "conflict_code": "IDEMPOTENCY_CONFLICT"
+}

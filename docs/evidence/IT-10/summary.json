@@ -1,0 +1,19 @@
+{
+  "pinned_images": {
+    "label_studio": "1.23.2 digest",
+    "minio": "RELEASE.2025-09-07 digest",
+    "postgres": "16-alpine digest"
+  },
+  "persisted_feedback_after_rotation": 200,
+  "persisted_status": "converted",
+  "predict": 201,
+  "feedback": 201,
+  "feedback_status": "converted",
+  "ls_task_id": 6,
+  "media_status": 404,
+  "media_type": "application/json",
+  "same_key_status": 201,
+  "same_key_report_count": 2,
+  "conflict_status": 409,
+  "conflict_code": "IDEMPOTENCY_CONFLICT"
+}

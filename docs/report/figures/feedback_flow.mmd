@@ -1,0 +1,26 @@
+sequenceDiagram
+  autonumber
+  participant U as 用户
+  participant API as FastAPI
+  participant DB as PostgreSQL
+  participant W as 独立 Worker
+  participant LS as Label Studio
+  participant S as MinIO
+
+  U->>API: POST /predict
+  API->>S: 写原图 + raw_output
+  API->>DB: 写 prediction_snapshot
+  API-->>U: snapshot_id + 结果（simulated）
+
+  U->>API: POST /feedback + Idempotency-Key
+  API->>DB: 校验快照；idempotency；dedup_key
+  API-->>U: feedback_id / report_count / priority
+
+  W->>DB: claim_due_feedback (FOR UPDATE SKIP LOCKED)
+  W->>S: 生成签名媒体 URL
+  W->>LS: POST /api/tasks/ (external_id=feedback_id)
+  LS-->>W: task_id
+  W->>DB: status=converted；写 ls_task_id
+
+  U->>API: GET /feedback/stats
+  API-->>U: 待处理 / 已同步 / 错误类型统计

@@ -1,0 +1,74 @@
+{
+  "schema_version": "dateloop-v1-object-publication-verification-c-v1",
+  "date": "2026-12-07",
+  "status": "PASS",
+  "bucket": "dateloop-models",
+  "prefix": "models/mdl_08DDEGSSG1AW2J9WHCX443VFAJ",
+  "object_count": 11,
+  "objects": {
+    "detector/best.pt": {
+      "bytes": 6485098,
+      "sha256": "sha256:d2251653d5b1350e708c6316af3166045b16ca7d4dc5978f0b2c5145c060a9f9"
+    },
+    "recognizer/best_accuracy.pdparams": {
+      "bytes": 133890019,
+      "sha256": "sha256:7b84aecb00654070ef1f072d24f1434b10ed83d1e20e036b3db004efab70badc"
+    },
+    "recognizer/resolved_config.yml": {
+      "bytes": 3397,
+      "sha256": "sha256:9364b3f300b64368631009ce848e839089125ca6aa3430fbb716672e34ed507f"
+    },
+    "recognizer/dictionary.txt": {
+      "bytes": 74012,
+      "sha256": "sha256:d1979e9f794c464c0d2e0b70a7fe14dd978e9dc644c0e71f14158cdf8342af1b"
+    },
+    "pipeline/real_backends.py": {
+      "bytes": 9531,
+      "sha256": "sha256:08ae1d2751f0e3e17113cfa0514d78421209c02eaa1a52a9b19b87e588207379"
+    },
+    "pipeline/reference_pipeline.py": {
+      "bytes": 7006,
+      "sha256": "sha256:218dad3ba51992fd103b499d3d5ab48aaeb1b64cb5b948d542fefd6048f78279"
+    },
+    "artifact_manifest.json": {
+      "bytes": 4761,
+      "sha256": "sha256:62a2be3f9d03666a7ca0733274bff8bb0860854fa878ba3477436b3177334542"
+    },
+    "artifact_manifest.sha256": {
+      "bytes": 73,
+      "sha256": "sha256:c4b9eec1cd6a69915387fb007c22dc5a4806a48a330071aa1e90c3a3330796c1"
+    },
+    "config.json": {
+      "bytes": 784,
+      "sha256": "sha256:da5c5f102259d327c5b071266b90c4b1382f290d153f973a23125bfab776a3cc"
+    },
+    "environment.lock": {
+      "bytes": 5842,
+      "sha256": "sha256:5d9d45dc6f421fca0ea055475434b6e9d4338062762511e51720851b94388ab6"
+    },
+    "admission_report_draft.json": {
+      "bytes": 2888,
+      "sha256": "sha256:8a2afe596bf9ff806223bc5583bbe28db694d870822ead26282c7ea8f2ad1082"
+    }
+  },
+  "access": "PUT then HEAD + GET with byte SHA match for every object",
+  "load_from_downloaded_bytes": {
+    "status": "PASS",
+    "model_id": "mdl_08DDEGSSG1AW2J9WHCX443VFAJ",
+    "simulated": false,
+    "parse_status": "success",
+    "normalized_date": "2019-08-18",
+    "ocr": [
+      "2019.08.18"
+    ],
+    "load_seconds": 8.645,
+    "latency_ms": 4405.1,
+    "component_sha256": {
+      "detector": "sha256:d2251653d5b1350e708c6316af3166045b16ca7d4dc5978f0b2c5145c060a9f9",
+      "recognizer": "sha256:7b84aecb00654070ef1f072d24f1434b10ed83d1e20e036b3db004efab70badc"
+    },
+    "manifest_sha256": "sha256:62a2be3f9d03666a7ca0733274bff8bb0860854fa878ba3477436b3177334542"
+  },
+  "credentials_included": false,
+  "note": "Local MinIO publication for R1; no registration, admission, switch, or locked_test reads."
+}

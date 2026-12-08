@@ -1,0 +1,8 @@
+stateDiagram-v2
+  [*] --> candidate: B 注册 ModelVersion
+  candidate --> admitted: AdmissionReport decision=passed
+  admitted --> active: switch（校验 model/dataset/weights/val）
+  active --> retired: 新版本切换
+  active --> rolled_back: rollback（previous_deployment_id）
+  rolled_back --> active: 再次 rollback/switch
+  retired --> [*]

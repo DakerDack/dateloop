@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: ["**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            apps/api/requirements.txt
+            requirements-dev.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r apps/api/requirements.txt -r requirements-dev.txt
+
+      - name: Contract tests
+        run: python -m pytest tests/contract -q
+
+      - name: API and adapter tests
+        run: python -m pytest tests/api tests/unit -q
+
+      - name: Data review and release tests
+        run: python -m unittest discover -s tests/data -q
+
+      - name: Validate example manifests
+        run: |
+          python scripts/validate_manifest.py contracts/examples/manifest.json
+          python scripts/validate_manifest.py contracts/examples/manifest.json --locked-test-list contracts/examples/locked_test_list.json --locked-test-strict
+          python scripts/validate_manifest.py contracts/examples/candidate_pool.json
+

@@ -1,0 +1,40 @@
+{
+  "schema_version": "v1",
+  "dataset_id": "ds_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3",
+  "parent_dataset_id": null,
+  "created_at": "2026-11-04T10:00:00Z",
+  "split_policy_version": "split-v1",
+  "label_config_version": "ls-date-v1",
+  "rows": [
+    {
+      "sample_id": "smp_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3",
+      "group_id": "pkg_2026_11_batch_a",
+      "split": "train",
+      "image_uri": "s3://dateloop-samples/samples/sha256/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.jpg",
+      "image_sha256": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "annotation_id": "ann_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3",
+      "annotation_sha256": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "annotation_uri": "s3://dateloop-datasets/ds_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3/annotations/ann_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3.json"
+    },
+    {
+      "sample_id": "smp_01J8Z3K4Q5R6S7T8V9W0X1Y2Z4",
+      "group_id": "pkg_2026_11_batch_b",
+      "split": "val",
+      "image_uri": "s3://dateloop-samples/samples/sha256/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.jpg",
+      "image_sha256": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "annotation_id": "ann_01J8Z3K4Q5R6S7T8V9W0X1Y2Z4",
+      "annotation_sha256": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "annotation_uri": "s3://dateloop-datasets/ds_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3/annotations/ann_01J8Z3K4Q5R6S7T8V9W0X1Y2Z4.json"
+    },
+    {
+      "sample_id": "smp_01J8Z3K4Q5R6S7T8V9W0X1Y2Z5",
+      "group_id": "pkg_2026_11_batch_c",
+      "split": "locked_test",
+      "image_uri": "s3://dateloop-samples/samples/sha256/dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.jpg",
+      "image_sha256": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "annotation_id": "ann_01J8Z3K4Q5R6S7T8V9W0X1Y2Z5",
+      "annotation_sha256": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "annotation_uri": "s3://dateloop-datasets/ds_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3/annotations/ann_01J8Z3K4Q5R6S7T8V9W0X1Y2Z5.json"
+    }
+  ]
+}

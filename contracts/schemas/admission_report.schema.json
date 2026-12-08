@@ -1,0 +1,6 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dateloop.local/schemas/admission_report.schema.json",
+  "title": "DateLoop Admission Report",
+  "$ref": "common.schema.json#/$defs/AdmissionReport"
+}

@@ -1,0 +1,32 @@
+{
+  "schema_version": "v1",
+  "annotation_id": "ann_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3",
+  "sample_id": "smp_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3",
+  "boxes": [
+    {
+      "x1": 100,
+      "y1": 200,
+      "x2": 620,
+      "y2": 260,
+      "label": "date_region"
+    }
+  ],
+  "ocr": [
+    {
+      "box_index": 0,
+      "raw_text": "2026.11.04",
+      "normalized_text": "2026-11-04",
+      "normalize_rule_version": "date-norm-v1",
+      "null_reason": null,
+      "confidence": 0.98
+    }
+  ],
+  "annotator_id": "anon_7f3c",
+  "origin": "manual",
+  "preannotation_snapshot_id": null,
+  "review_status": "accepted",
+  "label_config_version": "ls-date-v1",
+  "duration_sec": 12.5,
+  "annotation_sha256": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "created_at": "2026-11-04T10:00:00Z"
+}

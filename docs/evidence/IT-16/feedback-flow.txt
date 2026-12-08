@@ -1,0 +1,35 @@
+# predict
+http=201
+snapshot_id=snap_E5A657204F544155ADC4802712
+
+# correct feedback (is_correct=true)
+http=201
+{"feedback_id":"fb_5627E3ECA3EB49878BBE610CC2","report_count":2,"status":"confirmed","priority":0.0}
+
+# GET correct feedback
+{"schema_version":"v1","feedback_id":"fb_5627E3ECA3EB49878BBE610CC2","snapshot_id":"snap_E0A6FDF6B1224878A4FB8BC124","sample_id":"smp_3811B0E671C149D28C8E781A5B","image_sha256":"sha256:ba605f9e5d81df394c59003000a4dfc12b5856687500a067c731f710cb2d2354","model_id":"mdl_AB1AE64A9EF74E028F8700F727","deployment_id":"dep_62E0596E7E55481AB6761AE928","is_correct":true,"error_types":[],"corrected_text":null,"corrected_boxes":null,"comment":null,"reporter_pseudo_id":"anon_it16","report_count":2,"dedup_key":"sha256:1c8835fa6e12205b2966eb717e0056a04d8214612590fca1c6950c61f3afca02","priority":0.0,"status":"confirmed","ls_task_id":null,"created_at":"2026-11-06T11:17:20.235637Z","updated_at":"2026-11-06T11:17:58.669817Z"}
+
+# POST correct feedback sync (must stay confirmed, no LS task)
+{"schema_version":"v1","feedback_id":"fb_5627E3ECA3EB49878BBE610CC2","snapshot_id":"snap_E0A6FDF6B1224878A4FB8BC124","sample_id":"smp_3811B0E671C149D28C8E781A5B","image_sha256":"sha256:ba605f9e5d81df394c59003000a4dfc12b5856687500a067c731f710cb2d2354","model_id":"mdl_AB1AE64A9EF74E028F8700F727","deployment_id":"dep_62E0596E7E55481AB6761AE928","is_correct":true,"error_types":[],"corrected_text":null,"corrected_boxes":null,"comment":null,"reporter_pseudo_id":"anon_it16","report_count":2,"dedup_key":"sha256:1c8835fa6e12205b2966eb717e0056a04d8214612590fca1c6950c61f3afca02","priority":0.0,"status":"confirmed","ls_task_id":null,"created_at":"2026-11-06T11:17:20.235637Z","updated_at":"2026-11-06T11:17:58.669817Z"}
+
+# error feedback (is_correct=false)
+http=201
+{"feedback_id":"fb_4583C65171704395BCA7CF00E8","report_count":1,"status":"pending","priority":2.0}
+# error feedback after worker
+{"schema_version":"v1","feedback_id":"fb_4583C65171704395BCA7CF00E8","snapshot_id":"snap_E5A657204F544155ADC4802712","sample_id":"smp_37967260B1EC4289B71F3056D4","image_sha256":"sha256:ba605f9e5d81df394c59003000a4dfc12b5856687500a067c731f710cb2d2354","model_id":"mdl_AB1AE64A9EF74E028F8700F727","deployment_id":"dep_62E0596E7E55481AB6761AE928","is_correct":false,"error_types":["glare"],"corrected_text":"2026-11-04","corrected_boxes":null,"comment":null,"reporter_pseudo_id":"anon_it16","report_count":1,"dedup_key":"sha256:0c6857420189b16f7553a671b4b6e6194758e7e6c4d3d36c7ed196085f640544","priority":2.0,"status":"converted","ls_task_id":"12","created_at":"2026-11-06T11:17:59.714941Z","updated_at":"2026-11-06T11:18:01.964626Z"}
+
+# stats
+{"pending":0,"syncing":0,"converted":7,"confirmed":1,"failed":0,"rejected":0,"by_error_type":{"wrong_character":3,"glare":4},"avg_priority":2.5731203125901443}
+
+# PostgreSQL object counts
+dataset|1
+deployment|1
+feedback|8
+model|1
+rtask|7
+sample|13
+snapshot|10
+
+# feedback statuses in PostgreSQL
+confirmed|1
+converted|7

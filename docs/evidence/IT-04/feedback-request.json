@@ -1,0 +1,10 @@
+{
+  "snapshot_id": "snap_148BBE76B6AA4C09BC3C08E7D1",
+  "error_types": [
+    "wrong_character",
+    "glare"
+  ],
+  "corrected_text": "2026-11-04",
+  "comment": "C-01 mock flow",
+  "reporter_pseudo_id": "anon_it04"
+}

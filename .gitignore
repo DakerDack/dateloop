@@ -243,3 +243,6 @@ models/artifacts/
 outputs/
 runs/
 checkpoints/
+
+# Local Claude Code state (scheduled tasks, settings)
+.claude/

@@ -1,0 +1,23 @@
+{
+  "schema_version": "v1",
+  "feedback_id": "fb_8E2979A9FE54472994F75EA4DE",
+  "snapshot_id": "snap_0D8BF415A7744943A101C382C5",
+  "sample_id": "smp_E4248B6B06D4447BB6DD4DC71F",
+  "image_sha256": "sha256:ebc8b58a610c5ba142807dee4eea6d62965699581bdef8aba5b44b0bd2285d64",
+  "model_id": "mdl_81B34A900F914094B4D85405F4",
+  "deployment_id": "dep_4633EB78EDD8466FAA140C3303",
+  "error_types": [
+    "wrong_character"
+  ],
+  "corrected_text": "2026-11-04",
+  "corrected_boxes": null,
+  "comment": null,
+  "reporter_pseudo_id": "anon_g1test",
+  "report_count": 1,
+  "dedup_key": "sha256:473ec7ab77c6d3f29ff4d2999a6c67c9ca3046f835e339b1390556dccc76909b",
+  "priority": 4.0,
+  "status": "converted",
+  "ls_task_id": "4",
+  "created_at": "2026-11-04T15:09:16.588669Z",
+  "updated_at": "2026-11-04T15:09:17.863193Z"
+}

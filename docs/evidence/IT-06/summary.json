@@ -1,0 +1,13 @@
+{
+  "predict_status": 201,
+  "feedback_id": "fb_8E2979A9FE54472994F75EA4DE",
+  "feedback_status": "converted",
+  "ls_task_id": 4,
+  "ls_task_external_id": "fb_8E2979A9FE54472994F75EA4DE",
+  "media_url": "http://localhost:8080/api/v1/media/c21wX0U0MjQ4QjZCMDZENDQ0N0JCNkRENERDNzFGOjE3OTM4MDg1NTc.20400b15eb67ad14787ad5b3e418926b",
+  "media": {
+    "status": 200,
+    "content_type": "image/png",
+    "bytes": 133
+  }
+}

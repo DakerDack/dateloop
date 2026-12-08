@@ -1,0 +1,22 @@
+{
+  "schema_version": "v1",
+  "feedback_id": "fb_01J8Z3K4Q5R6S7T8V9W0X1Y2Z4",
+  "snapshot_id": "snap_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3",
+  "sample_id": "smp_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3",
+  "image_sha256": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "model_id": "mdl_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3",
+  "deployment_id": "dep_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3",
+  "is_correct": true,
+  "error_types": [],
+  "corrected_text": null,
+  "corrected_boxes": null,
+  "comment": null,
+  "reporter_pseudo_id": "anon_7f3c",
+  "report_count": 1,
+  "dedup_key": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "priority": 0.0,
+  "status": "confirmed",
+  "ls_task_id": null,
+  "created_at": "2026-11-04T10:00:00Z",
+  "updated_at": "2026-11-04T10:05:00Z"
+}

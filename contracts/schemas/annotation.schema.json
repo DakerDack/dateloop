@@ -1,0 +1,154 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dateloop.local/schemas/annotation.schema.json",
+  "title": "DateLoop Annotation",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "annotation_id",
+    "sample_id",
+    "boxes",
+    "ocr",
+    "annotator_id",
+    "origin",
+    "review_status",
+    "label_config_version",
+    "annotation_sha256",
+    "created_at"
+  ],
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/SchemaVersion"
+    },
+    "annotation_id": {
+      "$ref": "common.schema.json#/$defs/AnnotationId"
+    },
+    "sample_id": {
+      "$ref": "common.schema.json#/$defs/SampleId"
+    },
+    "boxes": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/Box"
+      }
+    },
+    "ocr": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/OcrItem"
+      }
+    },
+    "annotator_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "origin": {
+      "$ref": "common.schema.json#/$defs/Origin"
+    },
+    "preannotation_snapshot_id": {
+      "oneOf": [
+        {
+          "$ref": "common.schema.json#/$defs/SnapshotId"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "preannotation_source": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+        "archive_sha256",
+        "annotation_path",
+        "annotation_sha256",
+        "record_key"
+      ],
+      "properties": {
+        "archive_sha256": {
+          "$ref": "common.schema.json#/$defs/Sha256"
+        },
+        "annotation_path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "annotation_sha256": {
+          "$ref": "common.schema.json#/$defs/Sha256"
+        },
+        "record_key": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "review_status": {
+      "$ref": "common.schema.json#/$defs/ReviewStatus"
+    },
+    "label_config_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "duration_sec": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "annotation_sha256": {
+      "$ref": "common.schema.json#/$defs/Sha256"
+    },
+    "created_at": {
+      "$ref": "common.schema.json#/$defs/DateTime"
+    }
+  },
+  "description": "Human or pre-annotation result for one sample.",
+  "if": {
+    "properties": {
+      "origin": {
+        "const": "preannotated"
+      }
+    }
+  },
+  "then": {
+    "oneOf": [
+      {
+        "required": [
+          "preannotation_snapshot_id"
+        ],
+        "properties": {
+          "preannotation_snapshot_id": {
+            "type": "string"
+          },
+          "preannotation_source": {
+            "type": "null"
+          }
+        }
+      },
+      {
+        "required": [
+          "preannotation_source"
+        ],
+        "properties": {
+          "preannotation_snapshot_id": {
+            "type": "null"
+          },
+          "preannotation_source": {
+            "type": "object"
+          }
+        }
+      }
+    ]
+  },
+  "else": {
+    "properties": {
+      "preannotation_source": {
+        "type": "null"
+      }
+    }
+  }
+}

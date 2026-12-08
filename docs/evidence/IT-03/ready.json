@@ -1,0 +1,1 @@
+{"status":"ok","checks":{"database":"ok","object_store":"ok","label_studio":"ok","model":"not_loaded"}}

@@ -1,0 +1,22 @@
+{
+  "scope": "v1_active_increment_only",
+  "dataset_id": "ds_01M85SK7S187B6B4PNNRJG722S",
+  "parent_dataset_id": "ds_01M7Z8YXMFND3K9ZVA0MRFZ4F8",
+  "manifest_sha256": "sha256:9527649c8c88e2d65b1a9553e80ad55577af52374de02e6fd633b8ef77abb0ab",
+  "parent_manifest_sha256": "sha256:0c164ca989a7ea437145dc7833d64154545c4d8b89d375c38cf81c4472b52602",
+  "dataset_version_draft_sha256": "sha256:54d602f6031fdfbf786aee56d3a916a700756d716b1436e4f09860e5419a0ebd",
+  "parent_version_sha256": "sha256:37bace073cae1f1d78567cf74abd2f017bccd8e9f011fda944f9a80a3736747a",
+  "parent_lock_sha256": "sha256:0d1eb050b299376e565fe8a93140dbe8ade01453708119fe001e598778168189",
+  "inventory_sha256": "sha256:ce077387ce8ad8ec8665c5371bbe63efe08d43749c0deb9e5e689722a5f6e6c8",
+  "parent_rows_preserved": 1767,
+  "increment_objects_verified_local": 36,
+  "parent_objects_read": 0,
+  "locked_sample_objects_read": 0,
+  "status": "remote_increment_pass",
+  "remote_objects_verified": 36,
+  "prefix_objects_expected": 36,
+  "prefix_objects_verified": 36,
+  "prefix_objects_verified_before": 36,
+  "prefix_objects_verified_after": 36,
+  "errors": []
+}

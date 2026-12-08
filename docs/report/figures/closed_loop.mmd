@@ -1,0 +1,19 @@
+flowchart LR
+  U["用户 / 标注员"] -->|上传图片| WEB["Gradio（待完成）"]
+  U -->|API 调用| API["FastAPI /api/v1"]
+  WEB --> API
+  API --> INF["推理适配<br/>V0 原生 YOLOv8n + PP-OCRv5_mobile_rec"]
+  INF --> MODEL["模型产物<br/>MinIO"]
+  API --> SNAP["预测快照<br/>MinIO + PostgreSQL"]
+  API --> FB["反馈服务<br/>dedup / Idempotency-Key"]
+  FB --> DB["PostgreSQL<br/>objects / feedback_index / idempotency"]
+  FB --> WK["独立 Worker<br/>SKIP LOCKED"]
+  WK -->|公开 REST API| LS["Label Studio<br/>外部服务"]
+  LS --> A["成员 A<br/>标注 / manifest / split"]
+  A --> DS["DatasetVersion<br/>不可变 manifest"]
+  DS --> B["成员 B<br/>训练 / 评估"]
+  B --> REG["ModelVersion<br/>组件级规格 + 三元组"]
+  REG --> GATE["AdmissionReport / policy<br/>仅 val"]
+  GATE --> DEP["Deployment<br/>active / rollback"]
+  DEP --> INF
+  DEP --> AUD["DeploymentEvent<br/>append-only"]

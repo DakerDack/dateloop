@@ -1,0 +1,14 @@
+{
+  "schema_version": "v1",
+  "deployment_id": "dep_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3",
+  "model_id": "mdl_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3",
+  "status": "active",
+  "previous_deployment_id": null,
+  "admission_report_uri": "s3://dateloop-models/mdl_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3/admission_report.json",
+  "admission_policy_version": "admission-v1",
+  "traffic_ratio": 100,
+  "activated_at": "2026-11-04T10:05:00Z",
+  "operator": "C",
+  "reason": "V0 baseline",
+  "created_at": "2026-11-04T10:00:00Z"
+}

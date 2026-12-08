@@ -1,0 +1,29 @@
+{
+  "schema_version": "v1",
+  "dataset_id": "ds_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3",
+  "dataset_alias": "expdate-v0-2026-11",
+  "parent_dataset_id": null,
+  "manifest_uri": "s3://dateloop-datasets/ds_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3/manifest.json",
+  "manifest_sha256": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "candidate_pool_manifest_uri": "s3://dateloop-datasets/ds_01J8Z3K4Q5R6S7T8V9W0X1Y2Z3/candidate_pool.json",
+  "candidate_pool_manifest_sha256": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+  "counts": {
+    "total": 100,
+    "train": 70,
+    "val": 15,
+    "locked_test": 10,
+    "candidate_pool": 5
+  },
+  "source_composition": {
+    "initial_self_capture": 80,
+    "public_dataset": 15,
+    "online_feedback": 5,
+    "synthetic": 0
+  },
+  "split_policy_version": "split-v1",
+  "label_config_version": "ls-date-v1",
+  "frozen": true,
+  "created_by": "A",
+  "created_at": "2026-11-04T10:00:00Z",
+  "notes": null
+}

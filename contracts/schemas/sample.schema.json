@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dateloop.local/schemas/sample.schema.json",
+  "title": "DateLoop Sample",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "sample_id",
+    "image_uri",
+    "image_sha256",
+    "width",
+    "height",
+    "mime",
+    "source",
+    "split",
+    "created_at"
+  ],
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/SchemaVersion"
+    },
+    "sample_id": {
+      "$ref": "common.schema.json#/$defs/SampleId"
+    },
+    "image_uri": {
+      "$ref": "common.schema.json#/$defs/S3Uri"
+    },
+    "image_sha256": {
+      "$ref": "common.schema.json#/$defs/Sha256"
+    },
+    "width": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "height": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "mime": {
+      "$ref": "common.schema.json#/$defs/Mime"
+    },
+    "source": {
+      "$ref": "common.schema.json#/$defs/Source"
+    },
+    "source_ref": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "group_id": {
+      "oneOf": [
+        {
+          "$ref": "common.schema.json#/$defs/GroupId"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "split": {
+      "$ref": "common.schema.json#/$defs/Split"
+    },
+    "privacy_flags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true
+    },
+    "created_at": {
+      "$ref": "common.schema.json#/$defs/DateTime"
+    }
+  },
+  "description": "One original image and its source/split metadata."
+}

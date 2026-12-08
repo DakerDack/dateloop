@@ -1,0 +1,183 @@
+name: dateloop
+
+services:
+  postgres:
+    # Pinned digest for postgres:16-alpine
+    image: postgres@sha256:0cefaabd882e42bcb2a2f3dc56d3ce4770560ba62fd7f197f1a2e008fd5731ab
+    container_name: dateloop-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-dateloop}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dateloop_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-dateloop}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-dateloop} -d ${POSTGRES_DB:-dateloop}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - dateloop
+
+  minio:
+    # Pinned MinIO RELEASE.2025-09-07T16-13-09Z
+    image: minio/minio@sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e
+    container_name: dateloop-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-dateloop}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-dateloop_dev_password}
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - miniodata:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9000/minio/health/live || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - dateloop
+
+  label-studio:
+    # Pinned Label Studio 1.23.2 (image label)
+    image: heartexlabs/label-studio@sha256:afcc516a22775a39d0d66f4c2ddc95d01be3e3d3862b21fcf4f9de34b4ad4e12
+    container_name: dateloop-label-studio
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8081:8080"
+    volumes:
+      - lsdata:/label-studio/data
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8080/health')\" || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    networks:
+      - dateloop
+
+  migrate:
+    build:
+      context: ../apps/api
+      dockerfile: Dockerfile
+    container_name: dateloop-migrate
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-dateloop}:${POSTGRES_PASSWORD:-dateloop_dev_password}@postgres:5432/${POSTGRES_DB:-dateloop}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+    networks:
+      - dateloop
+
+  api:
+    build:
+      context: ../apps/api
+      dockerfile: Dockerfile
+    container_name: dateloop-api
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-dateloop}:${POSTGRES_PASSWORD:-dateloop_dev_password}@postgres:5432/${POSTGRES_DB:-dateloop}
+      STORE_BACKEND: ${STORE_BACKEND:-postgres}
+      MINIO_ENDPOINT: minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-dateloop}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-dateloop_dev_password}
+      MINIO_SECURE: "false"
+      MINIO_BUCKET: ${MINIO_BUCKET:-dateloop}
+      LABEL_STUDIO_URL: http://label-studio:8080
+      LABEL_STUDIO_API_TOKEN: ${LABEL_STUDIO_API_TOKEN:-}
+      LABEL_STUDIO_PROJECT_ID: ${LABEL_STUDIO_PROJECT_ID:-1}
+      MEDIA_BASE_URL: ${MEDIA_BASE_URL:-http://localhost:8080}
+      MEDIA_SIGNING_SECRET: ${MEDIA_SIGNING_SECRET:-dev-media-secret}
+      WORKER_ENABLED: ${WORKER_ENABLED:-true}
+      WORKER_INTERVAL_SEC: ${WORKER_INTERVAL_SEC:-3}
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-dev-internal-token}
+      ADMIN_API_TOKEN: ${ADMIN_API_TOKEN:-dev-admin-token}
+      ADMISSION_POLICY_PATH: /app/configs/admission_policy.json
+    volumes:
+      - ../configs:/app/configs:ro
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - dateloop
+
+  web:
+    build:
+      context: ../apps/web
+      dockerfile: Dockerfile
+      args:
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
+    container_name: dateloop-web
+    restart: unless-stopped
+    environment:
+      API_BASE_URL: http://api:8080
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-dev-internal-token}
+      ADMIN_API_TOKEN: ${ADMIN_API_TOKEN:-dev-admin-token}
+      LABEL_STUDIO_URL: http://localhost:8081
+    ports:
+      - "127.0.0.1:7860:7860"
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - dateloop
+
+  worker:
+    build:
+      context: ../apps/api
+      dockerfile: Dockerfile
+    container_name: dateloop-worker
+    restart: unless-stopped
+    command: ["python", "-m", "app.worker_main"]
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-dateloop}:${POSTGRES_PASSWORD:-dateloop_dev_password}@postgres:5432/${POSTGRES_DB:-dateloop}
+      MINIO_ENDPOINT: minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-dateloop}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-dateloop_dev_password}
+      MINIO_SECURE: "false"
+      MINIO_BUCKET: ${MINIO_BUCKET:-dateloop}
+      LABEL_STUDIO_URL: http://label-studio:8080
+      LABEL_STUDIO_API_TOKEN: ${LABEL_STUDIO_API_TOKEN:-}
+      LABEL_STUDIO_PROJECT_ID: ${LABEL_STUDIO_PROJECT_ID:-1}
+      MEDIA_BASE_URL: ${MEDIA_BASE_URL:-http://localhost:8080}
+      MEDIA_SIGNING_SECRET: ${MEDIA_SIGNING_SECRET:-dev-media-secret}
+      WORKER_INTERVAL_SEC: ${WORKER_INTERVAL_SEC:-3}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      label-studio:
+        condition: service_started
+    networks:
+      - dateloop
+
+volumes:
+  pgdata:
+  miniodata:
+  lsdata:
+
+networks:
+  dateloop:
+    name: dateloop-net

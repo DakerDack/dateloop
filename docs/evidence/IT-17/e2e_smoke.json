@@ -1,0 +1,162 @@
+{
+  "run_id": "e2e-20261106T112714Z-5400aa",
+  "started_at": "2026-11-06T11:27:14.353094+00:00",
+  "finished_at": "2026-11-06T11:27:42.158608+00:00",
+  "api_url": "http://localhost:8080",
+  "passed": true,
+  "steps": [
+    {
+      "step": "health/ready",
+      "status": "pass",
+      "http": 200,
+      "detail": {
+        "metadata_store": "postgres",
+        "persistence": "postgres"
+      }
+    },
+    {
+      "step": "feedback/stats baseline",
+      "status": "info",
+      "http": 200,
+      "detail": {
+        "pending": 0,
+        "syncing": 0,
+        "converted": 9,
+        "confirmed": 3,
+        "failed": 0,
+        "rejected": 0,
+        "by_error_type": {
+          "wrong_character": 5,
+          "glare": 4
+        },
+        "avg_priority": 2.3820802083934294
+      }
+    },
+    {
+      "step": "predict",
+      "status": "pass",
+      "http": 201,
+      "detail": {
+        "snapshot_id": "snap_D84B37D5EDF242A9AB267454F5",
+        "model_id": "mdl_AB1AE64A9EF74E028F8700F727",
+        "deployment_id": "dep_62E0596E7E55481AB6761AE928",
+        "simulated": true,
+        "normalized_date": "2026-11-04"
+      }
+    },
+    {
+      "step": "prediction snapshot read-back",
+      "status": "pass",
+      "http": 200,
+      "detail": {
+        "snapshot_id": "snap_D84B37D5EDF242A9AB267454F5"
+      }
+    },
+    {
+      "step": "feedback/correct",
+      "status": "pass",
+      "http": 201,
+      "detail": {
+        "feedback_id": "fb_AB3390E51A6E4DAC898E0D56F6",
+        "status": "confirmed",
+        "priority": 0.0,
+        "ls_task_id": null
+      }
+    },
+    {
+      "step": "feedback/error",
+      "status": "pass",
+      "http": 201,
+      "detail": {
+        "feedback_id": "fb_9CA8849B934B46C4AAD7B77160",
+        "status": "pending",
+        "priority": 4.0
+      }
+    },
+    {
+      "step": "feedback/worker conversion",
+      "status": "pass",
+      "detail": {
+        "feedback_id": "fb_9CA8849B934B46C4AAD7B77160",
+        "status": "converted",
+        "ls_task_id": "15"
+      }
+    },
+    {
+      "step": "feedback/stats",
+      "status": "pass",
+      "http": 200,
+      "detail": {
+        "before": {
+          "pending": 0,
+          "syncing": 0,
+          "converted": 9,
+          "confirmed": 3,
+          "failed": 0,
+          "rejected": 0,
+          "by_error_type": {
+            "wrong_character": 5,
+            "glare": 4
+          },
+          "avg_priority": 2.3820802083934294
+        },
+        "after": {
+          "pending": 0,
+          "syncing": 0,
+          "converted": 10,
+          "confirmed": 4,
+          "failed": 0,
+          "rejected": 0,
+          "by_error_type": {
+            "wrong_character": 6,
+            "glare": 4
+          },
+          "avg_priority": 2.3274973214800823
+        },
+        "delta": {
+          "confirmed": 1,
+          "converted": 1
+        }
+      }
+    },
+    {
+      "step": "admission/policy",
+      "status": "pass",
+      "http": 200,
+      "detail": {
+        "policy_version": "admission-draft-v1",
+        "status": "draft",
+        "min_sample_count": null,
+        "thresholds": {
+          "min_detection_map50": null,
+          "min_ocr_exact_match": null,
+          "max_ocr_cer": null,
+          "max_p95_latency_ms": null,
+          "max_size_bytes": null
+        }
+      }
+    },
+    {
+      "step": "deployments/switch draft rejection",
+      "status": "pass",
+      "http": 409,
+      "detail": {
+        "http": 409,
+        "code": "ADMISSION_POLICY_UNCONFIGURED",
+        "report_uri": "s3://dateloop/e2e/e2e-20261106T112714Z-5400aa/admission_report.json"
+      }
+    },
+    {
+      "step": "run",
+      "status": "pass",
+      "detail": "all steps passed"
+    }
+  ],
+  "ids": {
+    "snapshot_id": "snap_D84B37D5EDF242A9AB267454F5",
+    "correct_feedback_id": "fb_AB3390E51A6E4DAC898E0D56F6",
+    "error_feedback_id": "fb_9CA8849B934B46C4AAD7B77160",
+    "ls_task_id": "15",
+    "model_id": "mdl_AB1AE64A9EF74E028F8700F727"
+  }
+}

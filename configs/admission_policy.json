@@ -1,0 +1,16 @@
+{
+  "schema_version": "v1",
+  "policy_version": "admission-draft-v1",
+  "status": "draft",
+  "min_sample_count": null,
+  "thresholds": {
+    "min_detection_map50": null,
+    "min_ocr_exact_match": null,
+    "max_ocr_cer": null,
+    "max_p95_latency_ms": null,
+    "max_size_bytes": null
+  },
+  "description": "Repository default stays draft until B formally approves the active V0 thresholds. Local test config: configs/admission_policy.v0-local.json.",
+  "created_at": "2026-11-06T00:00:00Z",
+  "notes": "Do not ship active by default; B final approval required."
+}

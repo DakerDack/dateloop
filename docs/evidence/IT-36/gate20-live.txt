@@ -1,0 +1,65 @@
+DateLoop Gate #20 — V0 native 真机回归（C 侧）
+时间：2026-11-28（本地）
+代码：3e862d9
+环境：Windows 11 + Docker Desktop（PG/MinIO/Label Studio）+ conda `dateloop-native`（CPU）
+进程：native API 127.0.0.1:8090；Gradio 127.0.0.1:7861（容器指向 8090）
+数据：正式 V0 已注册模型；权重只在仓库外私有目录
+
+1) readiness
+GET /health/ready -> 200
+{"status":"ok","checks":{
+  "database":"ok","object_store":"ok","label_studio":"ok",
+  "model":"mdl_01M81ACH39HKQ5QFW7G242K7TG",
+  "metadata_store":"postgres","worker":"ok","persistence":"postgres",
+  "inference":"native:ok"}}
+
+2) 真实商品图 predict（API）
+POST /api/v1/predict (multipart, 正式 V0 val 商品图) -> 201
+snapshot_id=snap_DEB7A9740D9E4A91BAF558447F
+model_id=mdl_01M81ACH39HKQ5QFW7G242K7TG
+deployment_id=dep_82694A51707D4358861A549134
+simulated=false
+latency_ms=495.1（暖请求；启动后首次约 11.3 s）
+detections=1  ocr=["2019.08.18"]
+parse_status=success  normalized_date=2019-08-18  date_format=YYYY-MM-DD
+
+3) active model 与实际权重绑定
+GET /api/v1/models/mdl_01M81ACH39HKQ5QFW7G242K7TG
+detector    weights_sha256=sha256:40bf77563a81…（截断）
+recognizer  weights_sha256=sha256:031f6e22d7ba…（截断）
+本地实际文件 SHA-256 与上述值逐字节一致（完整值仅私密留档）。
+native adapter 启动时以 artifact_manifest 的 model_id + 权重 SHA 校验后加载；
+predict 返回的 model_id/deployment_id 与 active deployment 一致。
+
+4) 不可加载目标 switch
+active_before=dep_82694A51707D4358861A549134
+POST /api/v1/deployments/switch -> 503
+{"code":"MODEL_RUNTIME_UNAVAILABLE","message":"target model cannot be loaded: artifact manifest model_id mismatch", ...}
+active_after=dep_82694A51707D4358861A549134
+结论：503，deployment 指针未移动。
+
+5) 不可加载目标 rollback
+POST /api/v1/deployments/rollback -> 503
+{"code":"MODEL_RUNTIME_UNAVAILABLE","message":"rollback target cannot be loaded: artifact manifest model_id mismatch", ...}
+active_after=dep_82694A51707D4358861A549134 / mdl_01M81ACH39HKQ5QFW7G242K7TG
+结论：503，deployment 指针未移动。
+审计：/deployments/audit 仍为 3 条历史事件，失败探针未产生 success 事件。
+
+6) 失败后不回退 Mock
+再次 POST /api/v1/predict（同一商品图）-> 201
+model_id=mdl_01M81ACH39HKQ5QFW7G242K7TG
+deployment_id=dep_82694A51707D4358861A549134
+simulated=false
+parse_status=success  normalized_date=2019-08-18
+
+7) Gradio 7861 真实链路
+上传同一商品图 -> 识别，页面显示：
+model / deployment: mdl_01M81ACH39HKQ5QFW7G242K7TG / dep_82694A51707D4358861A549134
+归一化日期: 2019-08-18；解析状态: success；OCR: 2019.08.18
+simulated=False：当前为真实 native 模型结果。
+截图：docs/evidence/IT-36/ui-native-gate20.png（商品图区域已模糊，完整截图仅私密留档）。
+
+范围与边界：
+- 只有一份真实 V0 权重；本轮未做两份不同真实权重的成功切换。
+- rollback 目标为 Mock deployment，按 fail-closed 设计返回 503，不以 Mock 冒充 native。
+- 未读取 locked_test，未改动数据集/权重；仓库默认 admission policy 仍为 draft。

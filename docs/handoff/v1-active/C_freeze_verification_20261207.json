@@ -1,0 +1,42 @@
+{
+  "schema_version": "dateloop-v1-freeze-verification-c-v1",
+  "verified_at": "2026-12-07T05:00:00Z",
+  "verified_by": "C",
+  "status": "PASS",
+  "dataset_id": "ds_01M85SK7S187B6B4PNNRJG722S",
+  "parent_dataset_id": "ds_01M7Z8YXMFND3K9ZVA0MRFZ4F8",
+  "dataset_version_sha256": "sha256:876c5cfc56655e84c17be415987aea4fd68f5595be6b52ece6b94eb33cb45dac",
+  "freeze_receipt_sha256": "sha256:fca1700cfc8e1e841f908a42f340a9f173a535ef83e6c8224a355c9a6c030920",
+  "release_sha256_file_sha256": "sha256:f6b82a55fe9a62802c6cf7665f16e6d8fcf9ac9bcfff47aebe036bef018c50ce",
+  "frozen": true,
+  "counts": {
+    "candidate_pool": 0,
+    "locked_test": 177,
+    "total": 1775,
+    "train": 1421,
+    "val": 177
+  },
+  "manifest_sha256": "sha256:9527649c8c88e2d65b1a9553e80ad55577af52374de02e6fd633b8ef77abb0ab",
+  "manifest_bytes_sha256": "sha256:9527649c8c88e2d65b1a9553e80ad55577af52374de02e6fd633b8ef77abb0ab",
+  "locked_test_list_sha256": "sha256:4520f46983e5b28c92bab0ee7833002845109c5380d8dab077a84451c5b6330b",
+  "locked_test_list_bytes_sha256": "sha256:4520f46983e5b28c92bab0ee7833002845109c5380d8dab077a84451c5b6330b",
+  "locked_test_rows": 177,
+  "parent_version_sha256": "sha256:37bace073cae1f1d78567cf74abd2f017bccd8e9f011fda944f9a80a3736747a",
+  "parent_manifest_sha256": "sha256:0c164ca989a7ea437145dc7833d64154545c4d8b89d375c38cf81c4472b52602",
+  "parent_lock_sha256": "sha256:0d1eb050b299376e565fe8a93140dbe8ade01453708119fe001e598778168189",
+  "c_gate2_report_sha256": "sha256:75514e73596d3e7832e6b41f5d394457b5bd51f3f746c75b3099b595ae451ad0",
+  "training_binding_sha256": "sha256:fa54b48dcb61359170bea4b00c715aefb1eb8a229646a70b5c78b5cf2377ec78",
+  "release_sha256_checks": "2/2 OK",
+  "schema_valid_against_pr19_contracts": true,
+  "only_frozen_changed_from_draft": true,
+  "github_blobs": {
+    "dataset_version.json": "0d669e253c924aa7ba93ef811fe4e6229568c4db",
+    "freeze_receipt.json": "0384a0cb8de6bf382b311225d67a2804b797bf3b",
+    "release.sha256": "ff3c833fd67a057716aff1a9914ffff94849be8f"
+  },
+  "registration_performed": false,
+  "deployment_switched": false,
+  "admission_changed": false,
+  "locked_sample_objects_read": 0,
+  "note": "C independent freeze verification; no registration, admission or switch."
+}
