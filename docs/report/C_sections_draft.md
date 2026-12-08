@@ -1,20 +1,38 @@
 # DateLoop 报告 C 侧章节草稿（在线系统、反馈回流与部署）
 
-> 状态：草稿 v0.3（2026-11-22）
+> 状态：草稿 v0.5（2026-12-08，最终验收状态）
 > 作者：成员 C
 > 边界：本文件只覆盖 C 负责/主笔的“系统设计（架构、数据流、数据契约、反馈链路、部署与回滚）”“在线服务与反馈回流”“讨论与局限”。数据与冷启动由 A 主笔，模型进化与归因由 B 主笔。
-> 原则：**已实现/未实现严格区分**。Docker API 默认仍是 Mock（`simulated=true`）；真实 V0 已注册、准入，并通过 `INFERENCE_BACKEND=native` 返回 `simulated=false`；C-side val、切换/回滚、真实 UI/E2E 均有证据。模型轻量化尚未完成；正式指标采用 B 的 val 与 C 侧独立复评，不填 Mock 数字。
+> 原则：**已实现/未实现严格区分**。Docker API 默认仍是 Mock（`simulated=true`）；真实 V0 已注册、准入，V1 已正式冻结并在 B 条件式批准下完成本地非 active 注册；真实推理通过 `INFERENCE_BACKEND=native` 返回 `simulated=false`。默认 `configs/admission_policy.json` 仍为 draft；外部生产部署未授权；模型轻量化仍未完成。
 
-**关键数字（2026-11-22）**
+**关键数字（2026-12-08）**
 
 | 项目 | 结果 |
 | --- | --- |
-| 测试 | 62 契约 + 69 API/单测 = 131 |
-| 正式数据 Gate 2 | 7,289 对象逐字节 SHA、1,767 行、0 错误 |
-| C-side val | 177 图 / 191 GT / 203 预测 / 186 匹配 / 164 完全匹配 / 140 整图全对 |
-| 准入 | `admission-v1` active；真实模型 registered、switch/rollback 成功 |
-| CPU 延迟 | p50 347.44 ms / p95 664.03 ms |
-| native API | `/predict` `simulated=false`；暖请求约 537 ms |
+| 测试 | 55 契约 + 107 API/单测 = **162** |
+| V0 正式数据 Gate 2 | 7,289 对象逐字节 SHA、1,767 行、0 错误 |
+| V1 Active 增量 Gate 2 | 36/36 远端 GET+SHA；prefix GET 前后 36/36；父 1,767 行；locked_test 读取 0 |
+| V0 C-side val | 177 图 / 191 GT / 164 E2E 完全匹配 / 140 整图全对 |
+| V1 Active val | **169/191 E2E** / 143 整图全对；mAP50 0.98772；OCR GT-crop 183/191、CER 0.004343 |
+| 正式注册 | V1 `mdl_08DDEGSSG1A…`，`status=registered`；admission 本地 demo `passed`；默认 policy draft |
+| 真实切换 | V0→V1→V0 API+DB+native+UI **PASS**；最终 active V0；V1 deployments `rolled_back` |
+| CPU 延迟 | V0 p95 664 ms；V1 p95 **612.3 ms**（本机 CPU, batch1, warmup5, 30 runs） |
+| 反馈闭环 | API + Gradio UI → worker → LS task 19/20 → review/correct；rtask synced；未重训 |
+
+### 最终验收状态（2026-12-08）
+
+| 验收项 | 状态 | 证据 |
+| --- | --- | --- |
+| V0 数据 Gate 2 | PASS | `docs/evidence/IT-24/` |
+| V0 native 真机 + fail-closed | PASS | `docs/evidence/IT-36/` |
+| V1 数据冻结 + strict Gate 2 | PASS（A 补签父版、C 复核） | `docs/evidence/IT-48/`、`docs/handoff/v1-active/` |
+| V1 模型 staging/双目录/API 失败路径 | PASS（B 技术接受） | `docs/evidence/IT-46`、`IT-47`、`IT-50` |
+| V1 条件式本地注册 + admission evaluator | PASS | `C_local_registration_receipt_20261207.json` |
+| V0→V1→V0 实机切换/回滚 | PASS（B 确认 `SWITCH_E2E`） | `C_switch_e2e_receipt_20261207.json` |
+| API/UI/DB 反馈闭环 | PASS（未重训） | `C_feedback_loop_20261208.json` |
+| 默认 admission policy | **仍 draft** | `configs/admission_policy.json` |
+| 外部生产部署 | **未授权** | — |
+| 模型轻量化 | **未做** | 无对照数字，不填估算 |
 
 ---
 
@@ -88,7 +106,7 @@ model_versions.config_hash + git_commit + weights_sha256 -> 重放评估
 - **准入报告绑定**：AdmissionReport 绑定 `model_id`、`dataset_id`、`component_weights`，`eval_split=val`、`sample_count>=1`；`registered` 必须有 passed 准入；
 - **锁定测试集隔离**：`ValMetrics.eval_split=val`，`TestMetrics.eval_split=locked_test`；契约测试明确拒绝把 `locked_test` 用于准入；
 - **manifest 拆分**：已标注 train/val/locked_test 一个 manifest（强制 `group_id`/`image_uri`/`annotation_uri`），候选池单独 manifest，物理上防止候选池污染训练/准入；
-- **契约机器化**：`scripts/generate_contracts.py` 从单一来源生成 14 个 JSON Schema、14 个示例和 OpenAPI draft；131 个测试（62 契约 + 31 API + 38 适配器/manifest/annotation 单测）覆盖枚举、坐标、必填、组件、正确反馈、准入策略、旧 payload 迁移、manifest 泄漏与 ref。
+- **契约机器化**：`scripts/generate_contracts.py` 从单一来源生成 14 个 JSON Schema、14 个示例和 OpenAPI draft；**162 个测试（55 契约 + 107 API/单测）**覆盖枚举、坐标、必填、组件、正确反馈、准入策略、旧 payload 迁移、manifest 泄漏、per-model 目录与 fail-closed 路径。
 - **旧数据可迁移**：Alembic `0002` 数据迁移为 v0.3 之前持久化的 model payload 补 `pad_stage`（detector→`pixel_domain`、recognizer→`normalized_tensor`），避免升级后 `/predict` 因旧对象校验失败而 500；迁移在本地 Compose 实测可重复执行且可 downgrade/upgrade 往返。
 - **平台 ID 与标注哈希交接**：`review_id` 仅作追溯，正式 `sample_id`/`annotation_id` 由 A 首次发布时一次性生成并冻结 mapping，C 校验格式、唯一性与跨版本稳定；`validate_manifest.py --annotations-dir` 按 `sample_id + boxes + ocr + label_config_version` 重算 `annotation_sha256`，可在上传前离线发现缺失或篡改。
 
@@ -123,7 +141,7 @@ model_versions.config_hash + git_commit + weights_sha256 -> 重放评估
 
 切换采用“不可变模型对象 + 锁内原子替换 active 引用”：在途请求继续持有旧模型，切换不中断；数据库只维护一个 active 部署。回滚读取 `previous_deployment_id`，校验产物后原子替换，并追加 `deployment_events` 审计。锁定测试集不参与任何准入判断。
 
-早期用 dummy 权重/准入报告验证过 switch/rollback（`IT-07`）；本轮在真实 V0 上完成准入、注册与切换/回滚：C-side val 177 张与 B 逐项一致（186/191 匹配、164/191 完全匹配、140/177 整图全对），策略 `admission-v1` 激活，真实 ModelVersion `registered`，switch → rollback → switch 均成功并写入审计（`IT-28`）。31 个 API 测试覆盖 draft 策略拒绝、阈值缺失拒绝、低于阈值拒绝；**轻量化与最终报告仍需收尾**。
+早期用 dummy 权重/准入报告验证过 switch/rollback（`IT-07`）；V0 在真实权重上完成准入、注册与切换/回滚（`IT-28`）。V1 阶段进一步完成：per-model 受控目录与缓存重验（`IT-44`、`IT-50`）、V1 正式冻结（`IT-53`）、条件式本地注册与真实 admission evaluator（`IT-57`）、与 **V0→V1→V0 实机 switch/rollback**（API+DB+native+UI，`IT-58`；B 确认 `SWITCH_E2E=PASS`）。V1 val：E2E 169/191、整图 143/177；mAP50 0.98772；OCR GT-crop 183/191、CER 0.004343。**默认 admission policy 仍 draft，外部生产未授权；轻量化未做**。
 
 ### 3.7 存储、迁移与可复现
 
@@ -259,16 +277,26 @@ Label Studio 1.23.2，公开 REST API；实测 `Authorization: Token`、组织 l
 | `docs/evidence/IT-28/` | C-side 177 图 val、admission active、真实模型注册/切换/回滚 |
 | `docs/evidence/IT-29/` | API native `/predict` 与真实 Gradio 截图 |
 | `docs/evidence/IT-30/` | 真实模型一键 E2E（反馈→worker→stats） |
+| `docs/evidence/IT-36/` | V0 native 真机 + 权重绑定 + 503 + 无 Mock 回退 |
+| `docs/evidence/IT-42/` | 日期解析扩展（DMY/两位年份）+ 146 tests |
+| `docs/evidence/IT-46/` | V1 staging 兼容性对账 + 不注册 native smoke |
+| `docs/evidence/IT-47/` | 双真实模型目录加载隔离 + 失败回归 |
+| `docs/evidence/IT-48/` | V0 补签签收 + V1 严格 Gate 2 |
+| `docs/evidence/IT-50/` | API per-model 解析/缓存/失败路径测试 |
+| `docs/handoff/v1-active/C_freeze_verification_20261207.json` | V1 正式冻结 C 独立复核 |
+| `docs/handoff/v1-active/C_local_registration_receipt_20261207.json` | 条件式本地注册 + 真实 admission evaluator |
+| `docs/handoff/v1-active/C_switch_e2e_receipt_20261207.json` | V0→V1→V0 API+DB+native+UI 切换/回滚 |
+| `docs/handoff/v1-active/C_feedback_loop_20261208.json` | API+UI→LS review/correct→DB rtask 反馈闭环 |
 
 ## 附录 B：AI 协作清单（C 侧）
 
 | 模块 | 工具 | 生成方式 | 人工核验 | 结果 |
 | --- | --- | --- | --- | --- |
-| 契约/生成器 | Claude Code | 生成 schema/示例/测试 | 62 契约测试；B 评审 | 已实现，待 v1 冻结 |
-| API/worker | Claude Code | 生成路由/store/worker | 31 API 测试；Compose + native E2E | 已实现 |
+| 契约/生成器 | Claude Code | 生成 schema/示例/测试 | 55 契约测试；B 评审 | 已实现 |
+| API/worker | Claude Code | 生成路由/store/worker | 107 API/单测；Compose + native E2E | 已实现 |
 | PG/Alembic | Claude Code | 生成 store/迁移 | 重启持久化；0001+0002 数据迁移 | 已实现 |
-| 推理适配器 | Claude Code | 接入 B reference pipeline | 20 适配器单测；真实 val 单样本 | 已实现（CPU） |
-| 准入/部署 | Claude Code | policy/报告/注册/切换 | C-side 177 图与 B 一致；switch/rollback | 已实现 |
-| 数据共享 | Claude Code | HTTPS MinIO、A/B 权限、Gate 2 | 7,289 对象逐字节 SHA | 已实现 |
-| CI/冒烟 | Claude Code | workflow、E2E、真实 UI 演示 | 131 测试；CI 多次 success | 已实现 |
-| 报告/图示 | Claude Code | 基于证据整理 | 人工核对数字与状态 | 草稿 v0.3 |
+| 推理适配器 | Claude Code | 接入 B reference pipeline；per-model 目录 | 12 路径/缓存测试；真实 V0/V1 load | 已实现（CPU） |
+| 准入/部署 | Claude Code | policy/报告/注册/切换 | 真实 evaluator；V0→V1→V0 API+DB+UI | 已实现（本机演示） |
+| 数据共享 | Claude Code | HTTPS MinIO、A/B 权限、Gate 2 | 7,289 对象 + V1 36/36 | 已实现 |
+| CI/冒烟 | Claude Code | workflow、E2E、真实 UI/反馈演示 | 162 测试；CI success | 已实现 |
+| 报告/图示 | Claude Code | 基于证据整理 | 人工核对数字与状态 | 草稿 v0.5 |
