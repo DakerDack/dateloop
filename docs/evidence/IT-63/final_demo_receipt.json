@@ -1,0 +1,38 @@
+{
+  "schema_version": "dateloop-v1-final-demo-c-v1",
+  "date": "2026-12-08",
+  "status": "PASS",
+  "scope": "final local course demo per runbook v0.6",
+  "before": {
+    "model_id": "mdl_01M81ACH39HKQ5QFW7G242K7TG",
+    "deployment_id": "dep_82694A51707D4358861A549134",
+    "simulated": false,
+    "date": "2019-08-18",
+    "screenshot": "docs/evidence/IT-63/final-demo-v0.png"
+  },
+  "switch_v1": {
+    "http": 200,
+    "deployment_id": "dep_894376AAFF3743199A444C57A2",
+    "model_id": "mdl_08DDEGSSG1AW2J9WHCX443VFAJ",
+    "previous_deployment_id": "dep_82694A51707D4358861A549134",
+    "screenshot": "docs/evidence/IT-63/final-demo-v1.png"
+  },
+  "rollback_v0": {
+    "http": 200,
+    "deployment_id": "dep_82694A51707D4358861A549134",
+    "model_id": "mdl_01M81ACH39HKQ5QFW7G242K7TG",
+    "status": "active",
+    "screenshot": "docs/evidence/IT-63/final-demo-v0-after.png"
+  },
+  "ui": {
+    "v0": "model/deployment V0; simulated=False",
+    "v1": "model/deployment V1; simulated=False",
+    "v0_after": "model/deployment V0; simulated=False"
+  },
+  "final_active": "V0 dep_82694A51707D4358861A549134",
+  "v1_deployment_status": "rolled_back",
+  "default_policy_active": false,
+  "demo_policy": "configs/admission_policy.v1-demo-active.json",
+  "locked_sample_objects_read": 0,
+  "note": "Final UI demo only; no external deployment, no retraining."
+}
