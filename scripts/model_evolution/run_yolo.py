@@ -1,0 +1,246 @@
+"""DateLoop YOLO训练与评估入口。
+
+记录数据版本、训练配置、代码提交和模型权重哈希。
+正式实验只使用已冻结的数据版本。
+"""
+
+import argparse
+import hashlib
+import json
+import re
+import subprocess
+from datetime import datetime, timezone
+from pathlib import Path
+
+import yaml
+
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def sha256_file(path):
+    """流式计算文件SHA256，避免加载大型模型到内存。"""
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def git_output(*args):
+    return subprocess.check_output(
+        ["git", *args],
+        cwd=ROOT,
+        text=True
+    ).strip()
+
+
+def resolve_path(value):
+    if not value:
+        return None
+    path = Path(value)
+    return path if path.is_absolute() else ROOT / path
+
+
+def load_protocol(path):
+    with open(path, encoding="utf-8") as f:
+        config = yaml.safe_load(f)
+
+    if not isinstance(config, dict):
+        raise ValueError("实验配置必须是YAML对象")
+
+    return config
+
+
+def check_protocol(config):
+    """检查配置与数据就绪情况，不启动模型。"""
+    dataset = config.get("dataset", {})
+    problems = []
+
+    if config.get("status") != "frozen":
+        problems.append("实验协议尚未冻结")
+
+    if not dataset.get("version"):
+        problems.append("缺少数据集版本")
+
+    for key in ("manifest", "yolo_yaml"):
+        path = resolve_path(dataset.get(key))
+        if path is None or not path.is_file():
+            problems.append(f"缺少数据文件: {key}")
+
+    return problems
+
+
+def metrics_to_dict(metrics):
+    """提取可跨轮比较的检测指标。"""
+    return {
+        "precision": float(metrics.box.mp),
+        "recall": float(metrics.box.mr),
+        "map50": float(metrics.box.map50),
+        "map50_95": float(metrics.box.map),
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--config", required=True)
+    parser.add_argument(
+        "--mode", choices=["train", "eval"], default="train"
+    )
+    parser.add_argument("--weights")
+    parser.add_argument(
+        "--split", choices=["val", "test"], default="val"
+    )
+    parser.add_argument("--final-test", action="store_true")
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args()
+
+    config_path = resolve_path(args.config)
+    config = load_protocol(config_path)
+    problems = check_protocol(config)
+
+    print("===== DATELOOP YOLO PREFLIGHT =====")
+    print("Experiment:", config.get("experiment_id"))
+    print("Dataset version:", config.get("dataset", {}).get("version"))
+    print("Status:", config.get("status"))
+    print("Problems:", problems)
+
+    if args.check:
+        print("PREFLIGHT:", "READY" if not problems else "PENDING")
+        return
+
+    if problems:
+        raise RuntimeError("实验数据或协议尚未就绪")
+
+    if args.split == "test":
+        if args.mode != "eval" or not args.final_test:
+            raise RuntimeError(
+                "锁定测试集只能通过显式最终评价模式访问"
+            )
+
+    if args.mode == "eval" and not args.weights:
+        raise ValueError("独立评价必须通过--weights指定模型")
+
+    if git_output("status", "--porcelain"):
+        raise RuntimeError("工作区不干净，请先提交代码和配置")
+
+    from ultralytics import YOLO
+
+    run_id = config["experiment_id"]
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+", run_id):
+        raise ValueError("experiment_id包含非法字符")
+
+    run_dir = ROOT / "outputs/model_evolution" / run_id
+    name = "train" if args.mode == "train" else f"eval_{args.split}"
+    target = run_dir / name
+
+    if target.exists():
+        raise FileExistsError(
+            f"实验目录已存在，禁止覆盖历史结果: {target}"
+        )
+
+    dataset = config["dataset"]
+    data_yaml = resolve_path(dataset["yolo_yaml"])
+    manifest = resolve_path(dataset["manifest"])
+
+    # 所有正式实验均记录完整来源信息
+    record = {
+        "experiment_id": run_id,
+        "mode": args.mode,
+        "split": "val" if args.mode == "train" else args.split,
+        "dataset_version": dataset["version"],
+        "dataset_manifest_sha256": sha256_file(manifest),
+        "dataset_yaml_sha256": sha256_file(data_yaml),
+        "config_sha256": sha256_file(config_path),
+        "git_commit": git_output("rev-parse", "HEAD"),
+        "started_at": datetime.now(timezone.utc).isoformat(),
+        "status": "running",
+    }
+
+    target.mkdir(parents=True, exist_ok=False)
+    (target / "config_snapshot.yaml").write_bytes(
+        config_path.read_bytes()
+    )
+
+    meta_file = target / "run_metadata.json"
+
+    def save_record():
+        meta_file.write_text(
+            json.dumps(record, indent=2, ensure_ascii=False),
+            encoding="utf-8"
+        )
+
+    save_record()
+
+    try:
+        train_cfg = config["training"]
+
+        if args.mode == "train":
+            model = YOLO(config["model"]["initial_weights"])
+
+            model.train(
+                data=str(data_yaml),
+                epochs=train_cfg["epochs"],
+                patience=train_cfg["patience"],
+                imgsz=train_cfg["imgsz"],
+                batch=train_cfg["batch"],
+                workers=train_cfg["workers"],
+                device=train_cfg["device"],
+                seed=train_cfg["seed"],
+                deterministic=True,
+                project=str(run_dir),
+                name="train",
+                exist_ok=True,
+            )
+
+            weights = target / "weights" / "best.pt"
+            if not weights.is_file():
+                raise FileNotFoundError("训练完成但未找到best.pt")
+
+            record["weights_sha256"] = sha256_file(weights)
+            record["weights_path"] = str(weights)
+
+            # 训练后仅在验证集上评价，不访问锁定测试集
+            model = YOLO(str(weights))
+            eval_name = "post_train_val"
+
+        else:
+            weights = resolve_path(args.weights)
+            if not weights.is_file():
+                raise FileNotFoundError(weights)
+
+            record["weights_sha256"] = sha256_file(weights)
+            record["weights_path"] = str(weights)
+            model = YOLO(str(weights))
+            eval_name = f"metrics_{args.split}"
+
+        metrics = model.val(
+            data=str(data_yaml),
+            split="val" if args.mode == "train" else args.split,
+            imgsz=train_cfg["imgsz"],
+            batch=train_cfg["batch"],
+            device=train_cfg["device"],
+            project=str(target),
+            name=eval_name,
+            exist_ok=False,
+        )
+
+        record["metrics"] = metrics_to_dict(metrics)
+        record["status"] = "completed"
+        record["finished_at"] = datetime.now(
+            timezone.utc
+        ).isoformat()
+
+        save_record()
+        print(json.dumps(record["metrics"], indent=2))
+        print("YOLO RUN: PASS")
+
+    except Exception as exc:
+        record["status"] = "failed"
+        record["error"] = str(exc)
+        save_record()
+        raise
+
+
+if __name__ == "__main__":
+    main()

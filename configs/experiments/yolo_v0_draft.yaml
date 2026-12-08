@@ -1,0 +1,22 @@
+experiment_id: yolo-v0
+status: draft
+
+dataset:
+  version: null
+  manifest: null
+  yolo_yaml: null
+
+model:
+  initial_weights: yolov8n.pt
+
+training:
+  seed: 42
+  epochs: 50
+  patience: 15
+  imgsz: 640
+  batch: 8
+  workers: 2
+  device: 0
+
+evaluation:
+  split: val

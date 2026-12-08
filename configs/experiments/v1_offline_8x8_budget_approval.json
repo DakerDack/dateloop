@@ -1,0 +1,48 @@
+{
+  "schema_version": "b-v1-offline-budget-approval-v1",
+  "round_id": "V1",
+  "status": "budget_approved_pool_not_frozen",
+  "approved_by": "B user",
+  "approval_date": "2026-11-23",
+  "experiment_type": "offline_group_disjoint_exploratory_comparison",
+  "feedback_source": "offline",
+  "feedback_score": 0,
+  "selection": {
+    "active_strategy": "uncertainty_diversity",
+    "control_strategy": "random_from_remaining_groups",
+    "budget_unit": "one_image_per_independent_source_group",
+    "groups_per_arm": 8,
+    "images_per_arm": 8,
+    "total_images": 16,
+    "minimum_eligible_independent_groups": 16,
+    "random_seed": 42,
+    "require_zero_group_overlap": true,
+    "selection_order": "active_first_random_on_remaining_groups",
+    "causal_effect_claim_allowed": false
+  },
+  "data_source": {
+    "current_scope": "19_group_review_only",
+    "formal_pool_frozen": false,
+    "may_use_for_offline_smoke": true,
+    "may_select_formal_arms": false,
+    "may_train_v1": false
+  },
+  "required_before_formal_selection": [
+    "A final photo license and provenance review; preserve attribution/share-alike where applicable",
+    "A and B final cross-check of source-group disjointness, exclude list, V0 duplication/leakage and candidate hashes",
+    "A human labeling protocol and available reviewer capacity documented",
+    "A/B versioned candidate pool freeze and B frozen experiment protocol with immutable SHA",
+    "B V0 exact checkpoint and manifest bound to new extraction metadata"
+  ],
+  "required_before_training": [
+    "B recorded 8+8 group-disjoint selection using seed 42",
+    "A real human annotation and independent review of selected images",
+    "per-arm annotation time and GT-date region counts recorded",
+    "same model initialization training hyperparameters and fair compute budget across arms"
+  ],
+  "restricted_data": [
+    "locked_test excluded from candidate selection, training and tuning",
+    "source images and per-sample features remain private; no public GitHub upload"
+  ],
+  "notes": "This document records explicit user approval of the 8+8 budget only, not A/C production or model admission authorization. Original A package receipts remain unchanged."
+}
