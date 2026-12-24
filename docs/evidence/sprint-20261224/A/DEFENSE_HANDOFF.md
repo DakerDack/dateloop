@@ -40,17 +40,23 @@ B 已完成 [独立 OCR VAL](https://github.com/DakerDack/dateloop/issues/28#iss
 
 **截至此回执，V1 Active 在共同 VAL 的两个端到端准确性指标均最佳。** V2/V3 并非每轮单调提升；四代评估全部完成，最终候选冻结、锁定测试及课程报告仍由 B 负责。B 回执中 locked_test object reads=0；A 不访问锁定测试对象。真实在线反馈入训数仍为 0，G2 真人计时未实测，冷启动训练未见新结果。历史三页 PDF 保留原快照，以本索引的最新事实为准。
 
+## C 最终复合演示与 UI 验收更新（22:36）
+
+已核对 [C #25 回执](https://github.com/DakerDack/dateloop/issues/25#issuecomment-8036238417) 与固定提交的 [IT-65 实机 JSON](https://github.com/DakerDack/dateloop/blob/099c6801ec6a39bcf8fab2c1a16293772bea1e00/docs/evidence/IT-65/composite_demo_receipt.json)。C 报告在同一 native API/worker/Label Studio 演示中：正确反馈 confirmed、无 LS task（确认数 7→8）；错误反馈 converted、已人工复核；V0→V1→V0 三次真实预测；非法模型切换 HTTP 503 且 active 指针不变；冷重启后仍为 V0、readiness=native:ok、模拟=false。最终 V0，locked_test 对象读取 0。此前的 IT-64 未覆盖正确反馈/冷重启，现由 IT-65 补齐；A 仅核对已存回执，不声称另一次实机复演。
+
+main `afc109819dd5253b11c1b768b41c5306ae455aa9` 两项 Actions 均 completed/success：[CI](https://github.com/DakerDack/dateloop/actions/runs/51604804733)、[B loader-smoke preflight](https://github.com/DakerDack/dateloop/actions/runs/51604804705)。C 更新 README/页面说明并复核 [换图清除旧 snapshot 回归测试](https://github.com/DakerDack/dateloop/blob/afc109819dd5253b11c1b768b41c5306ae455aa9/tests/unit/test_web_snapshot_reset.py)（2 项；默认 Docker Mock 与准入 draft 限制保留）。复合演示与该具体 UX 修复可记 PASS，不将 CI 当作额外真实演示，也不推及尚未证明的所有 P0/P1 指标。锁定测试仍等待 B/C 专用 runner 等门禁，A 已交 [冻结元数据](LOCKED_TEST_METADATA_HANDOFF_20261224.md) 并在 [#28 同步条件授权](https://github.com/DakerDack/dateloop/issues/28#issuecomment-8036400002)，未解封。最终报告仍待 B 统一汇总。
+
 ## 当前验收边界（#25）
 
 | 项目 | 当前证据 |
 |---|---|
 | 真实 native 识别、错误反馈转 LS、人审、切 V1、回滚 V0 | 单次连续演示 PASS；最终 active V0，[C 连续回执](https://github.com/DakerDack/dateloop/blob/12bccc2ccacb13637febd25d58df7feef7e3037c/docs/evidence/IT-64/continuous_demo_receipt.json) |
-| 同一轮冷重启与故障恢复、正确反馈落库且不创建 LS | 上述回执未覆盖，不能写成整体 P0 PASS |
+| 同一轮正确反馈不建 LS、无效切换 fail-closed、冷重启恢复 V0 | IT-65 复合演示回执 PASS，见 22:36 更新；不把未覆盖的其他 P0 项标 PASS |
 | V1 冻结与注册 | 已完成独立回执；本地 native 可演示，不再写成“仅 Mock”或“V1 未冻结”。Docker 默认 Mock 仍是限制 |
 | 模型端到端对照 | 历史配对实验 B 同一 VAL V0/Active/Random 原文准确区域 164/169/159（191 GT），正确整图 140/143/137（177）；Active vs V0、Active vs Random 的逐图 McNemar p=0.677639、0.237885，均不显著。参见 [B 实验回执](https://github.com/DakerDack/dateloop/issues/28#issuecomment-8030094278)。四代统一 VAL 见 22:06 更新，V1 最佳 |
 | C 独立重放与轻量化 | C native 170/191、144/177，与 B 配对实现不同，不能替换 B 数字。ONNX detector 单独更快、体积更大、全链路更慢；是负结果，不宣称模型压缩胜利。[C 实测回执](https://github.com/DakerDack/dateloop/issues/29#issuecomment-8029442024) |
 | G2 / 冷启动训练结果 | 24 图角色包、10/50 图子集已就绪；真人计时 0，冷启动训练结果待 B；不能填估计值 |
-| 最终报告与锁定测试 | 待 B 统一汇总；仅在 VAL 冻结模型、阈值、协议后进行一次正式 locked_test，不据测试回调参数 |
+| 最终报告与锁定测试 | V1 Active 已冻结为唯一候选；A 已交数据元信息与有条件授权；仍须验证专用 runner、安全通道及读取审计，未解封。待 B 统一报告 |
 
 PDF SHA-256: `b4c58f750b5c34cd195295b7f74fcc514672ecb4f8a0d2cb876413baa350f32e`（上传后重新下载，字节哈希一致）。
 
