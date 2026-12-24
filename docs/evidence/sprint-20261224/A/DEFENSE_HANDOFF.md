@@ -6,7 +6,7 @@
 
 - [A 三页答辩 PDF（已逐页复检）](https://github.com/DakerDack/dateloop/releases/download/data-a-train-v2-v3-20261224/DateLoop_A_defense_20261224_reviewed.pdf)：系统设计流程图、同口径 V0/Active/Random 对照、下一轮训练和当前限制。
 - [A 数据交接与 AI 协作记录](README.md)，[V2/V3/冷启动私有附件](https://github.com/DakerDack/dateloop/releases/tag/data-a-train-v2-v3-20261224)。
-- B 已核验 V2/V3 ZIP 外部与内部 SHA，并实际组装 5,002 / 5,014 个 train/VAL 文件：[B 组装回执](https://github.com/DakerDack/dateloop/issues/28#issuecomment-8031200131)。B 已于 20:05 报告 V2 双模型训练完成，A 侧数据血缘核对见下节。V3 训练、独立 OCR 验证、统一端到端评价及最终锁定测试尚无可引用结果。固定 VAL 177 图、191 个区域；训练图 V2 1,425、V3 1,429。增量来自已复核历史 Random 对照的 8 个独立训练组，非新增真实在线反馈；两条纠正已审核但实际入训 0。
+- B 已核验 V2/V3 ZIP 外部与内部 SHA，并实际组装 5,002 / 5,014 个 train/VAL 文件：[B 组装回执](https://github.com/DakerDack/dateloop/issues/28#issuecomment-8031200131)。B 已于 20:05 报告 V2 双模型训练完成，A 侧数据血缘核对见下节。随后 B 完成 V3 训练、独立 OCR 与共同端到端 VAL；参见下方 22:06 更新。最终锁定测试仍待完成。固定 VAL 177 图、191 个区域；训练图 V2 1,425、V3 1,429。增量来自已复核历史 Random 对照的 8 个独立训练组，非新增真实在线反馈；两条纠正已审核但实际入训 0。
 
 ## V2 训练回执与 A 数据血缘确认（20:42）
 
@@ -21,7 +21,24 @@
 | OCR 训练日志 | best epoch 30、val acc 0.9738219385、norm_edit_dis 0.9972513090；run metadata 未填充正式 metrics，尚需固定 VAL 独立预测与评价 |
 | V1 Active 对照 | mAP50 0.98772、mAP50–95 0.86117；V2 分别下降约 0.34、1.54 个百分点，不宣称改善 |
 
-**A 侧确认范围：** 仅确认 B 回执所引用的数据版本与 A 冻结记录一致，不代替 B 对私密权重与训练日志的实机核验。两个 V2 训练 run 已有 B 的完成证据；保持固定 VAL 177 图/191 区域，待 B 完成 V3 训练、独立 OCR 与统一端到端验证后再填写同口径结论。V2/V3 新增组来源、真实在线反馈入训 0 及锁定测试未读取的边界不变。现有三页 A 答辩 PDF 保留原生成时点，后续进展以本节为准；最终报告由 B 汇总。
+**A 侧确认范围：** 仅确认 B 回执所引用的数据版本与 A 冻结记录一致，不代替 B 对私密权重与训练日志的实机核验。两个 V2 训练 run 已有 B 的完成证据；保持固定 VAL 177 图/191 区域，待 B 完成 V3 训练、独立 OCR 与统一端到端验证后再填写同口径结论。V2/V3 新增组来源、真实在线反馈入训 0 及锁定测试未读取的边界不变。现有三页 A 答辩 PDF 保留原生成时点，后续进展以 22:06 更新为准；最终报告由 B 汇总。
+
+## V3 与四代统一 VAL：A 数据交付核对（22:06）
+
+B 已报告 [V3 双模型训练完成](https://github.com/DakerDack/dateloop/issues/28#issuecomment-8033664249)。A 冻结记录与 B 回执中的 V3 dataset_id `ds_01MAKR1KY7SFDXAK71V7EX26CP`、manifest SHA-256 `eae370e69037010c192a2e9145c221147bc70a6e646ae0bc8656e6b18c26ef6e` 完全一致；B 核对了 V2 初始化权重链路。B 的 [全量 VAL 等价校验](https://github.com/DakerDack/dateloop/issues/28#issuecomment-8034516156) 证实 V0/V2/V3 177 个 VAL sample_id、图像与标注 SHA、URI 全部相同（缺失/新增/不匹配均为 0）。A 仅交叉核对 GitHub 回执，不代替 B 实机权重核验。
+
+B 已完成 [独立 OCR VAL](https://github.com/DakerDack/dateloop/issues/28#issuecomment-8033730232)：V2 183/191（95.81%），CER 0.00542888165（10/1842 字符错误）；V3 186/191（97.38%），CER 0.002714440825（5/1842）。V3 的独立 OCR 指标改善，但不等于端到端成绩改善，也不能证明增量样本的因果优势。
+
+[B 四代统一真实 E2E VAL 回执](https://github.com/DakerDack/dateloop/issues/28#issuecomment-8035372417) 与 [汇总工件校验](https://github.com/DakerDack/dateloop/issues/28#issuecomment-8035431031)：均采用 V0 Gate1 固定 177 图/191 GT、IoU=.50、det_conf=.25、imgsz=640、crop_padding=0、pipeline `b-raw-date-pipeline-v0.1`。
+
+| 版本 | 匹配区域 /191 | E2E 原文精确 /191 | 完全正确整图 /177 |
+|---|---:|---:|---:|
+| V0 | 186 | 164（85.86%） | 140（79.10%） |
+| V1 Active | 188 | 169（88.48%） | 143（80.79%） |
+| V2 | 188 | 167（87.43%） | 133（75.14%） |
+| V3 | 187 | 166（86.91%） | 135（76.27%） |
+
+**截至此回执，V1 Active 在共同 VAL 的两个端到端准确性指标均最佳。** V2/V3 并非每轮单调提升；四代评估全部完成，最终候选冻结、锁定测试及课程报告仍由 B 负责。B 回执中 locked_test object reads=0；A 不访问锁定测试对象。真实在线反馈入训数仍为 0，G2 真人计时未实测，冷启动训练未见新结果。历史三页 PDF 保留原快照，以本索引的最新事实为准。
 
 ## 当前验收边界（#25）
 
@@ -30,7 +47,7 @@
 | 真实 native 识别、错误反馈转 LS、人审、切 V1、回滚 V0 | 单次连续演示 PASS；最终 active V0，[C 连续回执](https://github.com/DakerDack/dateloop/blob/12bccc2ccacb13637febd25d58df7feef7e3037c/docs/evidence/IT-64/continuous_demo_receipt.json) |
 | 同一轮冷重启与故障恢复、正确反馈落库且不创建 LS | 上述回执未覆盖，不能写成整体 P0 PASS |
 | V1 冻结与注册 | 已完成独立回执；本地 native 可演示，不再写成“仅 Mock”或“V1 未冻结”。Docker 默认 Mock 仍是限制 |
-| 模型端到端对照 | B 同一 VAL V0/Active/Random 原文准确区域 164/169/159（191 GT），正确整图 140/143/137（177）；Active vs V0、Active vs Random 的逐图 McNemar p=0.677639、0.237885，均不显著。参见 [B 实验回执](https://github.com/DakerDack/dateloop/issues/28#issuecomment-8030094278) |
+| 模型端到端对照 | 历史配对实验 B 同一 VAL V0/Active/Random 原文准确区域 164/169/159（191 GT），正确整图 140/143/137（177）；Active vs V0、Active vs Random 的逐图 McNemar p=0.677639、0.237885，均不显著。参见 [B 实验回执](https://github.com/DakerDack/dateloop/issues/28#issuecomment-8030094278)。四代统一 VAL 见 22:06 更新，V1 最佳 |
 | C 独立重放与轻量化 | C native 170/191、144/177，与 B 配对实现不同，不能替换 B 数字。ONNX detector 单独更快、体积更大、全链路更慢；是负结果，不宣称模型压缩胜利。[C 实测回执](https://github.com/DakerDack/dateloop/issues/29#issuecomment-8029442024) |
 | G2 / 冷启动训练结果 | 24 图角色包、10/50 图子集已就绪；真人计时 0，冷启动训练结果待 B；不能填估计值 |
 | 最终报告与锁定测试 | 待 B 统一汇总；仅在 VAL 冻结模型、阈值、协议后进行一次正式 locked_test，不据测试回调参数 |
