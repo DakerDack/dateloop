@@ -162,6 +162,13 @@ def submit_feedback(snapshot_id, verdict, error_labels, corrected_text, comment)
         return "反馈异常：`{}`".format(str(exc)[:500]), refresh_stats()
 
 
+def reset_prediction(image):
+    """Clear stale snapshot/result when the uploaded image changes or is removed."""
+    if image is None:
+        return None, "图片已清空，请上传图片后重新识别。", None, ""
+    return None, "图片已更换，旧结果与旧快照已清除；请重新点击“识别”。", None, ""
+
+
 def refresh_stats():
     try:
         with httpx.Client(timeout=15.0) as client:
@@ -357,6 +364,11 @@ with gr.Blocks(title="DateLoop") as demo:
         predict_btn.click(
             predict, inputs=[image_in], outputs=[image_out, info, snapshot_state]
         )
+        image_in.change(
+            reset_prediction,
+            inputs=[image_in],
+            outputs=[image_out, info, snapshot_state, feedback_status],
+        )
         feedback_btn.click(
             submit_feedback,
             inputs=[snapshot_state, verdict, error_types, corrected_text, comment],
@@ -367,9 +379,9 @@ with gr.Blocks(title="DateLoop") as demo:
 
     with gr.Tab("部署管理"):
         gr.Markdown(
-            "用于演示模型版本切换/回滚。**切换需要真实 admission report + policy**；"
-            "当前仅有 Mock/dummy 数据，正式演示前请用 B 的模型与指标。"
-            "仓库默认策略为 `draft`，此时后端会拒绝切换。"
+            "用于本机课程演示的模型版本切换/回滚。**切换需要真实 admission report + policy**；"
+            "本机 native 演示使用 `configs/admission_policy.v1-demo-active.json`，仓库默认策略仍为 `draft`。"
+            "Docker API 默认仍为 Mock；请勿把 Mock 结果当作真实模型性能。"
         )
         policy_info = gr.Markdown("等待加载…")
         deploy_info = gr.Markdown("等待加载…")
@@ -398,10 +410,12 @@ with gr.Blocks(title="DateLoop") as demo:
         gr.Markdown(
             "- API 文档：`/docs`（API 容器 8080）\n"
             "- Label Studio：`{}`\n"
-            "- 当前限制：推理 Mock；Gradio 已完成；真实模型/轻量化/正式指标待 B；\n"
+            "- 当前状态：Docker API 默认 Mock；native API（8090）提供真实 V0/V1，当前 active 为 V0；"
+            "V1 已注册但 deployment 为 rolled_back；默认 admission policy 仍 `draft`；\n"
+            "- ONNX detector 轻量化对比无压缩/精度收益（mAP/E2E 略降、体积更大、全链路未更快），详见 `docs/evidence/IT-64/`；\n"
             "- 正确反馈以 `is_correct=true` 持久化为 `confirmed`，不创建 Label Studio 任务；"
             "有误反馈会创建 Label Studio 任务。\n"
-            "- 准入策略默认 `draft`，切换会被拒绝；B 提供 val 阈值后才可改 `active`。\n"
+            "- 准入策略默认 `draft`，默认配置下切换会被拒绝；本机课程演示使用独立 demo-active 副本。\n"
             "- 签名媒体 URL TTL 1h；过期后需重新创建任务。".format(LABEL_STUDIO_URL)
         )
 
