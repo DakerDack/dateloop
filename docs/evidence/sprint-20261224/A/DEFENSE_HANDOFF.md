@@ -27,7 +27,7 @@
 
 | 项目 | 当前证据 |
 |---|---|
-| 真实 native 识别、错误反馈转 LS、人审、切 V1、回滚 V0 | 单次连续演示 PASS；最终 active V0，[C 连续回执](../../IT-64/continuous_demo_receipt.json) |
+| 真实 native 识别、错误反馈转 LS、人审、切 V1、回滚 V0 | 单次连续演示 PASS；最终 active V0，[C 连续回执](https://github.com/DakerDack/dateloop/blob/12bccc2ccacb13637febd25d58df7feef7e3037c/docs/evidence/IT-64/continuous_demo_receipt.json) |
 | 同一轮冷重启与故障恢复、正确反馈落库且不创建 LS | 上述回执未覆盖，不能写成整体 P0 PASS |
 | V1 冻结与注册 | 已完成独立回执；本地 native 可演示，不再写成“仅 Mock”或“V1 未冻结”。Docker 默认 Mock 仍是限制 |
 | 模型端到端对照 | B 同一 VAL V0/Active/Random 原文准确区域 164/169/159（191 GT），正确整图 140/143/137（177）；Active vs V0、Active vs Random 的逐图 McNemar p=0.677639、0.237885，均不显著。参见 [B 实验回执](https://github.com/DakerDack/dateloop/issues/28#issuecomment-8030094278) |
