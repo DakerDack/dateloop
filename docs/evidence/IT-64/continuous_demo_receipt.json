@@ -1,0 +1,136 @@
+{
+  "schema_version": "dateloop-issue29-continuous-demo-v1",
+  "date": "2026-12-24",
+  "status": "PASS",
+  "before": {
+    "model_id": "mdl_01M81ACH39HKQ5QFW7G242K7TG",
+    "deployment_id": "dep_82694A51707D4358861A549134",
+    "predict_model_id": "mdl_01M81ACH39HKQ5QFW7G242K7TG",
+    "simulated": false,
+    "ocr": [
+      "4.09.2022"
+    ]
+  },
+  "feedback": {
+    "feedback_id": "fb_F70367A213194672A006CB4B20",
+    "status": "converted",
+    "ls_task_id": "19",
+    "annotation_id": 3,
+    "result": "missing_character -> 04.09.2022"
+  },
+  "switch": {
+    "http": 200,
+    "deployment_id": "dep_5A4EC4941D654123918C55E169",
+    "model_id": "mdl_08DDEGSSG1AW2J9WHCX443VFAJ",
+    "predict_model_id": "mdl_08DDEGSSG1AW2J9WHCX443VFAJ",
+    "simulated": false
+  },
+  "rollback": {
+    "http": 200,
+    "deployment_id": "dep_82694A51707D4358861A549134",
+    "model_id": "mdl_01M81ACH39HKQ5QFW7G242K7TG",
+    "predict_model_id": "mdl_01M81ACH39HKQ5QFW7G242K7TG",
+    "simulated": false
+  },
+  "final_active": [
+    {
+      "schema_version": "v1",
+      "deployment_id": "dep_62E0596E7E55481AB6761AE928",
+      "model_id": "mdl_AB1AE64A9EF74E028F8700F727",
+      "status": "retired",
+      "previous_deployment_id": null,
+      "admission_report_uri": null,
+      "admission_policy_version": null,
+      "traffic_ratio": 100.0,
+      "activated_at": "2026-11-22T11:33:41.520218Z",
+      "operator": "C-mock",
+      "reason": "mock baseline; replace at G1",
+      "created_at": "2026-11-04T15:50:38.054452Z"
+    },
+    {
+      "schema_version": "v1",
+      "deployment_id": "dep_91CCDDD1AA0B463DA6027F6EC4",
+      "model_id": "mdl_01M81ACH39HKQ5QFW7G242K7TG",
+      "status": "rolled_back",
+      "previous_deployment_id": "dep_62E0596E7E55481AB6761AE928",
+      "admission_report_uri": "s3://dateloop-models/models/mdl_01M81ACH39HKQ5QFW7G242K7TG/admission_report.json",
+      "admission_policy_version": "admission-v1",
+      "traffic_ratio": 100.0,
+      "activated_at": "2026-11-22T11:33:28.890795Z",
+      "operator": "C",
+      "reason": "V0 formal admission: Gate 1/2 passed, C-side val matched B, policy admission-v1 active",
+      "created_at": "2026-11-22T11:33:28.890795Z"
+    },
+    {
+      "schema_version": "v1",
+      "deployment_id": "dep_82694A51707D4358861A549134",
+      "model_id": "mdl_01M81ACH39HKQ5QFW7G242K7TG",
+      "status": "active",
+      "previous_deployment_id": "dep_62E0596E7E55481AB6761AE928",
+      "admission_report_uri": "s3://dateloop-models/models/mdl_01M81ACH39HKQ5QFW7G242K7TG/admission_report.json",
+      "admission_policy_version": "admission-v1",
+      "traffic_ratio": 100.0,
+      "activated_at": "2026-12-24T10:12:15.990618Z",
+      "operator": "C",
+      "reason": "V0 formal admission: Gate 1/2 passed, C-side val matched B, policy admission-v1 active",
+      "created_at": "2026-11-22T11:33:41.851233Z"
+    },
+    {
+      "schema_version": "v1",
+      "deployment_id": "dep_24D1C2362E4B4FB88F9DC8D18E",
+      "model_id": "mdl_08DDEGSSG1AW2J9WHCX443VFAJ",
+      "status": "rolled_back",
+      "previous_deployment_id": "dep_82694A51707D4358861A549134",
+      "admission_report_uri": "s3://dateloop-models/models/mdl_08DDEGSSG1AW2J9WHCX443VFAJ/admission_report_passed.json",
+      "admission_policy_version": "admission-v1-candidate-20261207",
+      "traffic_ratio": 100.0,
+      "activated_at": "2026-12-07T11:50:19.014976Z",
+      "operator": "C",
+      "reason": "B-approved local course-demo switch",
+      "created_at": "2026-12-07T11:50:19.014976Z"
+    },
+    {
+      "schema_version": "v1",
+      "deployment_id": "dep_4E075A226DF741DF8C8952DF6D",
+      "model_id": "mdl_08DDEGSSG1AW2J9WHCX443VFAJ",
+      "status": "rolled_back",
+      "previous_deployment_id": "dep_82694A51707D4358861A549134",
+      "admission_report_uri": "s3://dateloop-models/models/mdl_08DDEGSSG1AW2J9WHCX443VFAJ/admission_report_passed.json",
+      "admission_policy_version": "admission-v1-candidate-20261207",
+      "traffic_ratio": 100.0,
+      "activated_at": "2026-12-07T11:52:15.798018Z",
+      "operator": "C",
+      "reason": "UI linkage check",
+      "created_at": "2026-12-07T11:52:15.798018Z"
+    },
+    {
+      "schema_version": "v1",
+      "deployment_id": "dep_894376AAFF3743199A444C57A2",
+      "model_id": "mdl_08DDEGSSG1AW2J9WHCX443VFAJ",
+      "status": "rolled_back",
+      "previous_deployment_id": "dep_82694A51707D4358861A549134",
+      "admission_report_uri": "s3://dateloop-models/models/mdl_08DDEGSSG1AW2J9WHCX443VFAJ/admission_report_passed.json",
+      "admission_policy_version": "admission-v1-candidate-20261207",
+      "traffic_ratio": 100.0,
+      "activated_at": "2026-12-08T13:31:09.053807Z",
+      "operator": "C",
+      "reason": "final course demo",
+      "created_at": "2026-12-08T13:31:09.053807Z"
+    },
+    {
+      "schema_version": "v1",
+      "deployment_id": "dep_5A4EC4941D654123918C55E169",
+      "model_id": "mdl_08DDEGSSG1AW2J9WHCX443VFAJ",
+      "status": "rolled_back",
+      "previous_deployment_id": "dep_82694A51707D4358861A549134",
+      "admission_report_uri": "s3://dateloop-models/models/mdl_08DDEGSSG1AW2J9WHCX443VFAJ/admission_report_passed.json",
+      "admission_policy_version": "admission-v1-candidate-20261207",
+      "traffic_ratio": 100.0,
+      "activated_at": "2026-12-24T10:12:14.268544Z",
+      "operator": "C",
+      "reason": "issue29 continuous demo",
+      "created_at": "2026-12-24T10:12:14.268544Z"
+    }
+  ],
+  "locked_sample_objects_read": 0
+}
