@@ -1,0 +1,36 @@
+{
+  "schema_version": "dateloop-issue29-replay-c-v1",
+  "date": "2026-12-24",
+  "status": "PASS",
+  "model": {
+    "model_id": "mdl_08DDEGSSG1AW2J9WHCX443VFAJ",
+    "model_status": "registered",
+    "dataset_id": "ds_01M85SK7S187B6B4PNNRJG722S",
+    "dataset_frozen": true,
+    "config_hash": "sha256:da5c5f102259d327c5b071266b90c4b1382f290d153f973a23125bfab776a3cc",
+    "git_commit": "eb5785f7192fcc9f9841524903a40032ae2f4113",
+    "detector_sha256": "sha256:d2251653d5b1350e708c6316af3166045b16ca7d4dc5978f0b2c5145c060a9f9",
+    "recognizer_sha256": "sha256:7b84aecb00654070ef1f072d24f1434b10ed83d1e20e036b3db004efab70badc"
+  },
+  "val": {
+    "manifest_sha256": "sha256:0c164ca989a7ea437145dc7833d64154545c4d8b89d375c38cf81c4472b52602",
+    "split": "val",
+    "images": 177,
+    "gt_regions": 191,
+    "locked_test_read": false
+  },
+  "command": "E:/anaconda/envs/dateloop-native/python.exe eval_val_replay.py --mode native --out native_v1_replay.json",
+  "result": {
+    "matched_regions_iou50": 188,
+    "raw_exact_regions": 170,
+    "e2e_raw_exact_rate": 0.8900523560209425,
+    "fully_correct_images_strict": 144,
+    "per_image_report_sha256": "sha256:9ea2710e253d53c747c02f94361eb774043fdd2084eb5b86e3bcd14a3c8bbbe3"
+  },
+  "comparison_to_B_aggregate": {
+    "B_raw_exact": 169,
+    "B_fully_correct": 143,
+    "note": "C independent replay got +1 region/+1 image; matching uses greedy IoU one-to-one and exact raw text; not a claim of changed model weights"
+  },
+  "locked_sample_objects_read": 0
+}
