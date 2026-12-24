@@ -22,18 +22,19 @@ npx @mermaid-js/mermaid-cli -i figures/switch_rollback.mmd -o figures/switch_rol
 
 > 提交前确认图片清晰、字号可读；报告正文 ≤20 页，C 章节以图/表优先。
 
-## 当前写作边界
+## 当前状态摘要（2026-12-24）
 
-**已实现（可写）：**
-- 闭环架构、数据流、契约 v0.2、反馈去重/幂等、独立 worker、PG 持久化、Alembic、签名媒体、准入/切换/回滚（dummy 流程验证）、镜像固定/凭据隔离；
-- Gradio 基础版（上传/框/OCR/反馈/统计/部署管理，`docs/evidence/IT-13`）。
+**已实现并有本机证据：**
+- 闭环架构、数据流、契约 v0.3、反馈去重/幂等、独立 worker、PG 持久化、Alembic、签名媒体、准入/切换/回滚；
+- 真实 YOLO/PP-OCR native 推理（`simulated=false`）、per-model 受控目录与 SHA 绑定、V0/V1 真实切换/回滚（最终 active V0）；
+- 正确/有误反馈持久化、API/UI→worker→Label Studio 回流与人工 review/correct；
+- V0/V1 数据冻结、V1 条件式本地注册；报告/runbook 已更新到最终数字。
 
-**未完成（必须标注，不得写成已完成）：**
-- “正确”反馈未持久化；Gradio 生产级认证未做；
-- 真实 YOLO/PP-OCR 推理（当前 Mock `simulated=true`）；
-- 模型轻量化/ONNX；
-- 正式模型指标/延迟/体积（待 B）；
-- A 的 manifest/split/label config（v1 未冻结）。
+**仍未完成/限制（不得写成已完成）：**
+- Docker API 默认仍为 Mock；Gradio 生产级认证未做；
+- 默认 `configs/admission_policy.json` 仍为 `draft`，仅本机教学演示使用独立 demo-active 副本；
+- ONNX detector 轻量化实验未获得压缩/整体提速收益（`docs/evidence/IT-64/`）；
+- 外部生产部署未授权；locked_test 未读取；课程报告终稿由 B 统一整合。
 
 ## 与 A/B 章节的接口
 
