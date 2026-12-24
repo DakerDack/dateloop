@@ -1,0 +1,26 @@
+experiment_id: v3-evolution-r01-ocr
+status: draft
+dataset:
+  version: null
+  manifest: null
+  data_dir: null
+  train_list: null
+  val_list: null
+model:
+  source_config: configs/rec/PP-OCRv5/PP-OCRv5_mobile_rec.yml
+  pretrained_weights: null
+training:
+  seed: 42
+  epochs: 30
+  batch_size: 8
+  eval_batch_size: 8
+  workers: 2
+evaluation:
+  split: val
+  metrics:
+  - exact_match
+  - cer
+reproducibility:
+  require_clean_git: true
+  require_source_commit: true
+  require_pretrained_hash: true
