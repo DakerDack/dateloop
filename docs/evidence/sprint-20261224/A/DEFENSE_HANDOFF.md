@@ -6,7 +6,22 @@
 
 - [A 三页答辩 PDF（已逐页复检）](https://github.com/DakerDack/dateloop/releases/download/data-a-train-v2-v3-20261224/DateLoop_A_defense_20261224_reviewed.pdf)：系统设计流程图、同口径 V0/Active/Random 对照、下一轮训练和当前限制。
 - [A 数据交接与 AI 协作记录](README.md)，[V2/V3/冷启动私有附件](https://github.com/DakerDack/dateloop/releases/tag/data-a-train-v2-v3-20261224)。
-- B 已核验 V2/V3 ZIP 外部与内部 SHA，并实际组装 5,002 / 5,014 个 train/VAL 文件：[B 组装回执](https://github.com/DakerDack/dateloop/issues/28#issuecomment-8031200131)。V2/V3 模型训练、验证及最终锁定测试尚无可引用结果。固定 VAL 177 图、191 个区域；训练图 V2 1,425、V3 1,429。增量来自已复核历史 Random 对照的 8 个独立训练组，非新增真实在线反馈；两条纠正已审核但实际入训 0。
+- B 已核验 V2/V3 ZIP 外部与内部 SHA，并实际组装 5,002 / 5,014 个 train/VAL 文件：[B 组装回执](https://github.com/DakerDack/dateloop/issues/28#issuecomment-8031200131)。B 已于 20:05 报告 V2 双模型训练完成，A 侧数据血缘核对见下节。V3 训练、独立 OCR 验证、统一端到端评价及最终锁定测试尚无可引用结果。固定 VAL 177 图、191 个区域；训练图 V2 1,425、V3 1,429。增量来自已复核历史 Random 对照的 8 个独立训练组，非新增真实在线反馈；两条纠正已审核但实际入训 0。
+
+## V2 训练回执与 A 数据血缘确认（20:42）
+
+根据 [A 冻结交接](https://github.com/DakerDack/dateloop/issues/27#issuecomment-8029061216) 与 [B 训练回执](https://github.com/DakerDack/dateloop/issues/28#issuecomment-8032302722) 逐字段核对：
+
+| 核对项 | 结果 |
+|---|---|
+| dataset_id | 两侧均为 `ds_01MAKQQ1B6SVJZG9M6HR3QZESM`，一致 |
+| manifest SHA-256 | 两侧均为 `172d56b80a40349679c608b47d3e6ee9a30a686932cae734def2a3fded5bbcc7`，一致 |
+| 训练状态 | B 报告 `v2-evolution-r01-yolo` 与 `v2-evolution-r01-ocr` 均 completed，best 权重存在且 SHA 与 metadata 匹配 |
+| YOLO 训练验证指标 | precision 0.9296905968、recall 0.9476439791、mAP50 0.9843513176、mAP50–95 0.8457352338 |
+| OCR 训练日志 | best epoch 30、val acc 0.9738219385、norm_edit_dis 0.9972513090；run metadata 未填充正式 metrics，尚需固定 VAL 独立预测与评价 |
+| V1 Active 对照 | mAP50 0.98772、mAP50–95 0.86117；V2 分别下降约 0.34、1.54 个百分点，不宣称改善 |
+
+**A 侧确认范围：** 仅确认 B 回执所引用的数据版本与 A 冻结记录一致，不代替 B 对私密权重与训练日志的实机核验。两个 V2 训练 run 已有 B 的完成证据；保持固定 VAL 177 图/191 区域，待 B 完成 V3 训练、独立 OCR 与统一端到端验证后再填写同口径结论。V2/V3 新增组来源、真实在线反馈入训 0 及锁定测试未读取的边界不变。现有三页 A 答辩 PDF 保留原生成时点，后续进展以本节为准；最终报告由 B 汇总。
 
 ## 当前验收边界（#25）
 
