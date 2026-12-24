@@ -1,0 +1,21 @@
+# B locked_test final E2E: single-use runner and A approval protocol
+
+**Status: code and synthetic smoke only. Real locked_test has NOT run; no test objects have been released.**
+
+The final candidate is V1 Active, selected using the frozen 177-image/191-GT VAL. The final test is 177 images / 177 independent groups (195 OCR locations per A's frozen metadata), and is **not** used for tuning. The runner reuses the existing `match_boxes`, `reviewed_targets`, `crop_xyxy`, and real YOLO/PP-OCRv5 backends, with confidence 0.25, IoU 0.5, imgsz 640, and padding 0. Detection is CPU due to the actual V100/PyTorch CC mismatch; OCR is Paddle GPU (`cuda:0`) after a successful V100 smoke. There is no test-object download implementation in this runner.
+
+## Before A grants final access
+
+1. Review `scripts/model_evolution/eval_locked_test_once.py` and run `python -m pytest tests/test_eval_locked_test_once.py -q` using *only synthetic fixtures*. These exercise preflight without test objects, A authorization/hash rejection, group leakage rejection, predicted-crop E2E, one-time claim and read audit, failure-consumes-claim semantics.
+2. Fix the runner **before** A issues authorization, then freeze the Git commit and SHA-256 of the runner file. Any subsequent change invalidates A's authorization.
+3. A retains the frozen V0 dataset metadata: dataset ID `ds_01M7Z8YXMFND3K9ZVA0MRFZ4F8`, manifest SHA `0c164ca...52602`, locked_test_list SHA `0d1eb050...168189`, test group count 177. Verify the corresponding private full files and group identity (the runner does this in metadata-only preflight).
+4. The operator privately constructs `approval.json` with **exactly** the keys/values returned by `auth_fields()` in the frozen runner; A reviews and signs off on that exact file hash and controlled test data transfer. **Only A may issue the final authorization.** `status=approved` by itself is not evidence of A approval: the independent SHA-256 must be communicated by A outside the runner and checked using `--expected-approval-sha256`.
+5. A's controlled one-time, read-only release stages the approved objects outside Git under `/workspace/private_dateloop/final_locked_test/<dataset_id>/`, with byte-identical `manifest.json`, `locked_test_list.json`, `yolo/images/locked_test/...` and `annotations/...`. If that private channel is unavailable, report BLOCKED; do not use VAL snapshot or upload raw assets to GitHub.
+
+## Final execution (only AFTER explicit A release)
+
+All commands require the same `--snapshot`, `--out`, `--approval`, `--expected-approval-sha256`, `--yolo-weights`, `--yolo-metadata`, `--ocr-weights`, `--ocr-metadata`, `--ocr-config`, `--paddleocr-source`. Use V1 Active **official** weights and metadata, not OCR recovery weights. No auto-retry. First `--stage preflight` validates immutable metadata and both weights without reading a single test image/annotation; `--stage detect` claims `/workspace/private_dateloop/final_test_state/locked_test_once.json` exclusively *before* the first image/annotation read; `--stage recognize` only continues that claimed run and writes `e2e_locked_test_report.json` with its access counts. Detection and recognition must run in the matching YOLO and OCR venvs, respectively.
+
+Outputs/guard/predicted crops/row-level text remain under `/workspace/private_dateloop` and never enter Git. If any stage fails, keep its one-time claim and error evidence and **do not retry** without an explicit new A decision. The audit counts attempted image and annotation file reads; staging/download audit must be supplied independently by A. Publish only aggregated metrics, exact artifact SHA-256, runner commit, permission hash and redacted access counters. Never report VAL figures as TEST.
+
+**Review limitations:** synthetic mocks do not demonstrate true test performance. The explicit A authorization and private object release are not available yet. This code does not cryptographically authenticate the author's identity; reliance is on the independently A-communicated approval SHA and controlled transfer. This code must receive C/B technical review before any locked object access.
