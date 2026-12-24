@@ -1,0 +1,77 @@
+{
+  "schema_version": "dateloop-issue29-lightweight-c-v1",
+  "date": "2026-12-24",
+  "status": "PARTIAL_NO_COMPRESSION_WIN",
+  "model": "V1 detector exported to ONNX; OCR unchanged",
+  "export": {
+    "source": "V1 detector best.pt",
+    "format": "ONNX opset 12, imgsz 640, dynamic=False, CPU",
+    "onnx_sha256": "sha256:25202142626e882e6152c38209800840e3dc47aa170453d4f69619acd8c9cdf1"
+  },
+  "accuracy": {
+    "native_baseline_B": {
+      "matched_regions": 188,
+      "raw_exact_regions": 169,
+      "gt_regions": 191,
+      "fully_correct_images": 143,
+      "val_images": 177,
+      "mAP50": 0.9877235905414982,
+      "mAP50_95": 0.8611737325617007
+    },
+    "native_C_replay": {
+      "matched_regions": 188,
+      "raw_exact_regions": 170,
+      "fully_correct_images_strict": 144
+    },
+    "onnx_C_replay": {
+      "matched_regions": 188,
+      "raw_exact_regions": 169,
+      "fully_correct_images_strict": 143
+    },
+    "onnx_mAP": {
+      "mAP50": 0.9788066997296796,
+      "mAP50_95": 0.8559309992686363
+    },
+    "match_scope": "same 177 frozen V0 VAL images / 191 GT regions; IoU 0.5; no locked_test"
+  },
+  "latency": {
+    "detector_only": {
+      "frames": 30,
+      "warmup": 5,
+      "runs": 30,
+      "native": {
+        "p50_ms": 141.8,
+        "p95_ms": 164.1,
+        "mean_ms": 140.9
+      },
+      "onnx": {
+        "p50_ms": 36.5,
+        "p95_ms": 55.9,
+        "mean_ms": 39.2
+      }
+    },
+    "full_pipeline_replay": {
+      "native": {
+        "p50_ms": 689.6,
+        "p95_ms": 1336.6,
+        "mean_ms": 839.6
+      },
+      "onnx": {
+        "p50_ms": 745.8,
+        "p95_ms": 1546.3,
+        "mean_ms": 916.7
+      }
+    },
+    "device": "CPU Intel Core Ultra 7 155H",
+    "note": "full pipeline includes shared OCR; same 177 images, single process"
+  },
+  "size": {
+    "detector_pt_bytes": 6485098,
+    "detector_onnx_bytes": 12746187,
+    "detector_change_pct": 96.5,
+    "total_model_dir_pt_bytes": 140500937,
+    "total_model_dir_onnx_bytes": 146762026,
+    "total_change_pct": 4.46
+  },
+  "conclusion": "ONNX detector-only inference is faster on CPU, but ONNX is larger (+96.5% detector, +4.46% total), mAP50 drops 0.0089, E2E raw exact is 169/191 (vs C native replay 170/191; equal to B aggregate 169/191), and full-pipeline latency in this run is not lower. No compression or accuracy win claimed."
+}
