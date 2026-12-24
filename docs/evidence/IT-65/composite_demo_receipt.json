@@ -1,0 +1,57 @@
+{
+  "schema_version": "dateloop-issue25-composite-c-v1",
+  "date": "2026-12-24",
+  "status": "PASS",
+  "before": {
+    "active": "mdl_01M81ACH39HKQ5QFW7G242K7TG",
+    "predict_model": "mdl_01M81ACH39HKQ5QFW7G242K7TG",
+    "simulated": false,
+    "ocr": [
+      "4.09.2022"
+    ]
+  },
+  "correct_feedback": {
+    "feedback_id": "fb_0370FBBA147F47C2A37E11ECC9",
+    "status": "confirmed",
+    "ls_task_id": null,
+    "confirmed_before": 7,
+    "confirmed_after": 8
+  },
+  "wrong_feedback": {
+    "feedback_id": "fb_491FA0A417AC45BAA2E2F85067",
+    "status": "converted",
+    "ls_task_id": "21",
+    "annotation_id": 4,
+    "corrected_text": "2019.08.18"
+  },
+  "switch_v1": {
+    "http": 200,
+    "deployment_id": "dep_38FB39D0E1F24238BE131509F8",
+    "model_id": "mdl_08DDEGSSG1AW2J9WHCX443VFAJ",
+    "predict_model": "mdl_08DDEGSSG1AW2J9WHCX443VFAJ",
+    "simulated": false
+  },
+  "rollback_v0": {
+    "http": 200,
+    "deployment_id": "dep_82694A51707D4358861A549134",
+    "model_id": "mdl_01M81ACH39HKQ5QFW7G242K7TG",
+    "predict_model": "mdl_01M81ACH39HKQ5QFW7G242K7TG",
+    "simulated": false
+  },
+  "fail_closed": {
+    "http": 503,
+    "code": "MODEL_RUNTIME_UNAVAILABLE",
+    "pointer_unchanged": true
+  },
+  "final_active": "dep_82694A51707D4358861A549134",
+  "locked_sample_objects_read": 0,
+  "cold_restart": {
+    "active_model_id": "mdl_01M81ACH39HKQ5QFW7G242K7TG",
+    "active_deployment_id": "dep_82694A51707D4358861A549134",
+    "readiness": "native:ok",
+    "predict_model_id": "mdl_01M81ACH39HKQ5QFW7G242K7TG",
+    "simulated": false,
+    "normalized_date": "2019-08-18",
+    "http": 201
+  }
+}
