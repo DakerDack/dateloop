@@ -374,7 +374,7 @@ def test_runtime_probe_preserves_venv_python_symlink(tmp_path, monkeypatch):
     def fake_run(command, **kwargs):
         calls.append(command[0])
         if command[1] == "-c":
-            marker = ("DATELOOP_YOLO_RUNTIME=" if command[0] == str(launcher)
+            marker = ("DATELOOP_YOLO_RUNTIME=" if "DATELOOP_YOLO_RUNTIME=" in command[2]
                       else "DATELOOP_OCR_RUNTIME=")
             payload = marker + json.dumps({
                 "device": "cpu" if marker.startswith("DATELOOP_YOLO") else "gpu:0",
