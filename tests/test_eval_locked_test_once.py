@@ -361,6 +361,35 @@ def test_atomic_state_update_ignores_stale_fixed_tmp(tmp_path):
     assert stale.read_text(encoding="utf-8") == "stale crash residue"
 
 
+def test_runtime_probe_preserves_venv_python_symlink(tmp_path, monkeypatch):
+    target = tmp_path / "base-python"
+    target.write_text("synthetic executable", encoding="utf-8")
+    target.chmod(0o755)
+    venv_bin = tmp_path / "venv" / "bin"
+    venv_bin.mkdir(parents=True)
+    launcher = venv_bin / "python"
+    launcher.symlink_to(target)
+
+    calls = []
+    def fake_run(command, **kwargs):
+        calls.append(command[0])
+        if command[1] == "-c":
+            marker = ("DATELOOP_YOLO_RUNTIME=" if command[0] == str(launcher)
+                      else "DATELOOP_OCR_RUNTIME=")
+            payload = marker + json.dumps({
+                "device": "cpu" if marker.startswith("DATELOOP_YOLO") else "gpu:0",
+                "matmul_shape": [128, 128],
+            })
+            return SimpleNamespace(returncode=0, stdout=payload, stderr="")
+        return SimpleNamespace(returncode=0, stdout="synthetic==1\\n", stderr="")
+
+    monkeypatch.setattr(once.subprocess, "run", fake_run)
+    receipt = once.runtime_environment_receipt(launcher, launcher)
+    assert calls[0] == str(launcher)
+    assert receipt["yolo"]["interpreter"] == str(launcher.absolute())
+    assert receipt["ocr"]["interpreter"] == str(launcher.absolute())
+
+
 def test_runtime_receipt_records_both_venvs_and_kernel_smokes(tmp_path, monkeypatch):
     yolo = tmp_path / "yolo-python"
     ocr = tmp_path / "ocr-python"
@@ -370,7 +399,7 @@ def test_runtime_receipt_records_both_venvs_and_kernel_smokes(tmp_path, monkeypa
 
     def fake_run(command, **kwargs):
         if command[1] == "-c":
-            if command[0] == str(yolo.resolve()):
+            if command[0] == str(yolo.absolute()):
                 payload = "DATELOOP_YOLO_RUNTIME=" + json.dumps({
                     "torch": "synthetic", "device": "cpu", "matmul_shape": [128, 128]
                 })
