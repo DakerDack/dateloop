@@ -185,6 +185,13 @@ def test_runtime_environment_mismatch_fails_before_detect_claim(tmp_path, monkey
     assert not (once.PRIVATE_ROOT / "final_test_state/locked_test_once.json").exists()
 
 
+def test_code_identity_records_clean_commit_and_all_imported_sources():
+    identity = once.code_identity()
+    assert len(identity["git_commit_sha"]) == 40
+    assert set(identity["code_file_sha256"]) == set(once.CODE_PATHS)
+    assert all(len(value) == 64 for value in identity["code_file_sha256"].values())
+
+
 def test_code_commit_or_imported_source_change_rejected(tmp_path, monkeypatch):
     args, _, _ = fixture(tmp_path, monkeypatch)
     monkeypatch.setattr(once, "code_identity", lambda: {
