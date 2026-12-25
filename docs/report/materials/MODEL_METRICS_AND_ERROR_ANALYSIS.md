@@ -90,6 +90,6 @@ V0→V1 Active：missed GT 减少 2，matched text error 减少 3，extra predic
 - [B V3 训练回执](https://github.com/DakerDack/dateloop/issues/28#issuecomment-8033664249)
 - [B V2/V3 OCR 独立 VAL](https://github.com/DakerDack/dateloop/issues/28#issuecomment-8033730232)
 - [B V1 Active/Random 逐图配对回执](https://github.com/DakerDack/dateloop/issues/28#issuecomment-8030094278)
-- [C 独立重放与轻量化对照](../evidence/IT-64/README.md)
+- [C 独立重放与轻量化对照](../../evidence/IT-64/README.md)
 
 机器可读表格见 model_metrics.csv 与 error_breakdown.csv。
