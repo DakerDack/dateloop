@@ -42,6 +42,9 @@ jobs:
       - name: Data review and release tests
         run: python -m unittest discover -s tests/data -q
 
+      - name: Course code completion tests
+        run: python -m pytest tests/test_summarize_four_gen_val.py tests/test_build_course_ledger.py tests/test_prepare_cold_start_10_50.py tests/test_package_course_source.py -q
+
       - name: Validate example manifests
         run: |
           python scripts/validate_manifest.py contracts/examples/manifest.json
