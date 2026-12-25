@@ -12,7 +12,9 @@ import hashlib
 import io
 import json
 import os
+import stat
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -221,6 +223,23 @@ def resolve_ocr_dictionary(config_path: Path, paddleocr_source: Path) -> Path:
     return dictionary
 
 
+def process_identity() -> dict:
+    return {
+        "executable": os.path.abspath(sys.executable),
+        "prefix": os.path.abspath(sys.prefix),
+        "base_prefix": os.path.abspath(sys.base_prefix),
+    }
+
+
+def check_stage_interpreter(args, role: str) -> None:
+    launcher = os.path.abspath(os.fspath(getattr(args, role + "_python").expanduser()))
+    current = process_identity()
+    if (current["executable"] != launcher
+            or current["prefix"] != str(Path(launcher).parent.parent)
+            or current["prefix"] == current["base_prefix"]):
+        raise E2EError(role + " stage must run under its declared virtual environment")
+
+
 def runtime_environment_receipt(yolo_python: Path, ocr_python: Path) -> dict:
     """Exercise CPU Torch/Ultralytics and the actual Paddle CUDA kernel before test access."""
     yolo_script = "\n".join([
@@ -228,6 +247,7 @@ def runtime_environment_receipt(yolo_python: Path, ocr_python: Path) -> dict:
         "x=torch.randn([128,128],device='cpu'); y=torch.matmul(x,x); shape=list(y.numpy().shape)",
         "assert shape == [128,128]",
         "print('DATELOOP_YOLO_RUNTIME='+json.dumps({'python':sys.version.split()[0],"
+        "'executable':sys.executable,'prefix':sys.prefix,'base_prefix':sys.base_prefix,"
         "'torch':torch.__version__,'ultralytics':ultralytics.__version__,"
         "'device':'cpu','matmul_shape':shape},sort_keys=True))",
     ])
@@ -238,6 +258,7 @@ def runtime_environment_receipt(yolo_python: Path, ocr_python: Path) -> dict:
         "x=paddle.randn([128,128]); y=paddle.matmul(x,x); shape=list(y.numpy().shape)",
         "assert shape == [128,128] and paddle.get_device() == 'gpu:0'",
         "print('DATELOOP_OCR_RUNTIME='+json.dumps({'python':sys.version.split()[0],"
+        "'executable':sys.executable,'prefix':sys.prefix,'base_prefix':sys.base_prefix,"
         "'paddle':paddle.__version__,'cuda_build':True,'device':paddle.get_device(),"
         "'matmul_shape':shape},sort_keys=True))",
     ])
@@ -258,6 +279,14 @@ def runtime_environment_receipt(yolo_python: Path, ocr_python: Path) -> dict:
                  if line.startswith(marker)]
         if len(lines) != 1:
             raise E2EError(label + " runtime preflight returned no unique receipt")
+        info = json.loads(lines[0])
+        if (info.get("executable") != str(interpreter)
+                or info.get("prefix") != str(interpreter.parent.parent)
+                or not info.get("base_prefix") or info["base_prefix"] == info["prefix"]):
+            raise E2EError(label + " probe did not run in its declared virtual environment")
+        if str(interpreter) == os.path.abspath(sys.executable):
+            if any(info[k] != v for k, v in process_identity().items()):
+                raise E2EError(label + " probe identity differs from the running process")
         packages = subprocess.run(
             [str(interpreter), "-m", "pip", "freeze", "--all"],
             capture_output=True, text=True, timeout=120, check=False,
@@ -268,14 +297,17 @@ def runtime_environment_receipt(yolo_python: Path, ocr_python: Path) -> dict:
             "interpreter": str(interpreter),
             "interpreter_sha256": sha_file(interpreter),
             "package_inventory_sha256": digest(packages.stdout.encode("utf-8")),
-            "probe": json.loads(lines[0]),
+            "probe": info,
         }
 
-    return {
-        "schema_version": "dateloop-locked-test-runtime-v1",
+    receipt = {
+        "schema_version": "dateloop-locked-test-runtime-v2",
         "yolo": probe(yolo_python, yolo_script, "DATELOOP_YOLO_RUNTIME=", "YOLO"),
         "ocr": probe(ocr_python, ocr_script, "DATELOOP_OCR_RUNTIME=", "OCR"),
     }
+    if receipt["yolo"]["probe"]["prefix"] == receipt["ocr"]["probe"]["prefix"]:
+        raise E2EError("YOLO and OCR must use distinct virtual environments")
+    return receipt
 
 
 def candidate_inputs(args) -> Path:
@@ -489,9 +521,8 @@ def preflight(args) -> tuple[Path, Path, list[dict], str]:
         if digest_json(runtime) != approval["runtime_environment_sha256"]:
             raise E2EError("YOLO/OCR runtime environment differs from A-approved receipt")
     rows = frozen_test_rows(snapshot)  # METADATA ONLY, no image/GT object reads
-    state_file = private / "final_test_state" / "locked_test_once.json"
-    if args.stage == "preflight" and state_file.exists():
-        raise E2EError("one-time final test was already claimed")
+    if args.stage in ("preflight", "detect"):
+        check_snapshot_metadata(snapshot, rows, output)
     args.ocr_dictionary = dictionary
     args.approval_fields = approval
     return snapshot, output, rows, args.expected_approval_sha256
@@ -557,14 +588,58 @@ def object_path(snapshot: Path, uri: str, required_prefix: str) -> Path:
     relative = uri[len(base):]
     if "\\" in relative or any(p in ("", ".", "..") for p in relative.split("/")):
         raise E2EError("unsafe locked_test object path")
-    raw_path = snapshot / relative
-    if raw_path.is_symlink():
-        raise E2EError("locked_test object must not be a symlink")
-    path = raw_path.resolve()
-    if not path.is_relative_to(snapshot):
-        raise E2EError("authorized test object unavailable")
-    require_read_only(path, "locked_test object")
+    path = snapshot
+    for part in relative.split("/"):
+        path = path / part
+        try:
+            info = path.lstat()
+        except OSError as exc:
+            raise E2EError("required locked_test path unavailable") from exc
+        if stat.S_ISLNK(info.st_mode):
+            raise E2EError("locked_test path must not contain symlinks")
+    if not stat.S_ISREG(info.st_mode) or info.st_mode & 0o222:
+        raise E2EError("locked_test object must be a read-only regular file")
+    if not os.access(path, os.R_OK):
+        raise E2EError("locked_test object is not readable by the runner")
     return path
+
+
+def check_snapshot_metadata(snapshot: Path, rows: list, output: Path) -> dict:
+    """Check all paths before a claim. Never open or hash an image or annotation."""
+    state = PRIVATE_ROOT.resolve() / "final_test_state"
+    for path in (state / "locked_test_once.json", state / "locked_test_recognize_once.claim", output):
+        if path.exists() or path.is_symlink():
+            raise E2EError("one-time claim or output already exists")
+    seen = set()
+    parents = {snapshot, snapshot.parent}
+    counts = {"image": 0, "annotation": 0}
+    for row in rows:
+        for kind, prefix, limit in (
+            ("image", "yolo/images/locked_test/", 50_000_000),
+            ("annotation", "annotations/", 10_000_000),
+        ):
+            path = object_path(snapshot, row[kind + "_uri"], prefix)
+            info = path.lstat()
+            if path in seen or not 0 < info.st_size <= limit:
+                raise E2EError("duplicate or invalid locked_test object metadata")
+            seen.add(path)
+            parents.update(p for p in path.parents if p.is_relative_to(snapshot))
+            counts[kind] += 1
+    for directory in parents:
+        info = directory.lstat()
+        if not stat.S_ISDIR(info.st_mode) or info.st_mode & 0o222:
+            raise E2EError("locked_test directory must be a non-symlink read-only directory")
+        if os.access(directory, os.W_OK):
+            raise E2EError("runner has write access to the locked_test directory")
+    if counts != {"image": IMAGE_COUNT, "annotation": IMAGE_COUNT}:
+        raise E2EError("locked_test object count mismatch")
+    return {
+        "status": "passed", "dataset_id": DATASET_ID,
+        "manifest_sha256": MANIFEST_SHA, "locked_test_list_sha256": LOCK_LIST_SHA,
+        "read_only_images": counts["image"], "read_only_annotations": counts["annotation"],
+        "read_only_directories": len(parents),
+        "image_object_reads": 0, "annotation_object_reads": 0, "claims_present": False,
+    }
 
 
 def read_object(path: Path, state_path: Path, state: dict, kind: str, limit: int) -> bytes:
@@ -837,7 +912,7 @@ def stage_recognize(args, out: Path, approval_sha: str) -> None:
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--stage", choices=("runtime-smoke", "approval-template",
-        "val-smoke-detect", "val-smoke-recognize", "preflight", "detect", "recognize"),
+        "val-smoke-detect", "val-smoke-recognize", "snapshot-check", "preflight", "detect", "recognize"),
         required=True)
     parser.add_argument("--snapshot", type=Path)
     parser.add_argument("--out", type=Path)
@@ -861,6 +936,17 @@ def main(argv=None):
                          ensure_ascii=False, indent=2))
         return
 
+    if args.stage == "snapshot-check":
+        if args.snapshot is None or args.out is None:
+            parser.error("snapshot-check requires --snapshot and --out")
+        private = PRIVATE_ROOT.resolve()
+        snapshot = private_path(args.snapshot, private / "final_locked_test")
+        output = private_path(args.out, private / "evaluations")
+        receipt = check_snapshot_metadata(snapshot, frozen_test_rows(snapshot), output)
+        receipt["code_identity"] = code_identity()
+        print(json.dumps(receipt, ensure_ascii=False, indent=2))
+        return
+
     candidate_required = (
         "yolo_weights", "yolo_metadata", "ocr_weights", "ocr_metadata",
         "ocr_config", "paddleocr_source", "yolo_python", "ocr_python",
@@ -868,6 +954,9 @@ def main(argv=None):
     missing = [name for name in candidate_required if getattr(args, name) is None]
     if missing:
         parser.error("missing required candidate/runtime arguments: " + ", ".join(missing))
+
+    role = "ocr" if args.stage in ("recognize", "val-smoke-recognize") else "yolo"
+    check_stage_interpreter(args, role)
 
     if args.stage == "approval-template":
         template, runtime = approval_template(args)
