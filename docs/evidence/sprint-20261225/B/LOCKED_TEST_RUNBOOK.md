@@ -116,21 +116,34 @@ Only after A issues the final approval SHA may A stage the byte-identical frozen
 
 It must contain the exact manifest.json, locked_test_list.json, 177 yolo/images/locked_test/... files and 177 annotations/... files. Files must be regular and read-only (no write permission bits). A separately records the private transfer/staging audit and confirms the initial test-object access count is zero. Do not upload test data to GitHub.
 
-Set the same COMMON_ARGS above, plus:
+Define a separate final-test argument array. Do not reuse the VAL smoke snapshot or output path:
 
 ~~~bash
+FINAL_SNAPSHOT=/workspace/private_dateloop/final_locked_test/ds_01M7Z8YXMFND3K9ZVA0MRFZ4F8
 APPROVAL=/workspace/private_dateloop/final_test_authorizations/approval.json
 APPROVAL_SHA256='<A independently communicated 64-character SHA-256>'
 FINAL_OUT=/workspace/private_dateloop/evaluations/locked-test-v1-active-once-r01
+
+FINAL_COMMON_ARGS=(
+  --snapshot "$FINAL_SNAPSHOT"
+  --out "$FINAL_OUT"
+  --yolo-weights "$YOLO_WEIGHTS"
+  --yolo-metadata "$YOLO_META"
+  --ocr-weights "$OCR_WEIGHTS"
+  --ocr-metadata "$OCR_META"
+  --ocr-config "$OCR_CONFIG"
+  --paddleocr-source "$PADDLEOCR_SOURCE"
+  --yolo-python "$YOLO_PY"
+  --ocr-python "$OCR_PY"
+)
 ~~~
 
 Then run the metadata-only preflight in the YOLO venv:
 
 ~~~bash
 "$YOLO_PY" scripts/model_evolution/eval_locked_test_once.py \
-  --stage preflight "\${COMMON_ARGS[@]}" \
-  --approval "$APPROVAL" --expected-approval-sha256 "$APPROVAL_SHA256" \
-  --out "$FINAL_OUT"
+  --stage preflight "\${FINAL_COMMON_ARGS[@]}" \
+  --approval "$APPROVAL" --expected-approval-sha256 "$APPROVAL_SHA256"
 ~~~
 
 Expected output is LOCKED TEST METADATA/PERMISSION PREFLIGHT: PASS (0 test objects read). This verifies approval, full source identity, V1 artifacts, dictionary, both runtime environments, frozen manifest/list membership, 177 groups, and read-only metadata. It does not open any test image or annotation.
