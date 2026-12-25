@@ -112,7 +112,7 @@ def locate_views(extracted):
             "source ZIP must contain exactly one train_10 and one train_50 view")
     require(found["train_10"].parent == found["train_50"].parent,
             "train_10 and train_50 must share the same A-frozen package root")
-    return found[10] if 10 in found else found["train_10"], found["train_50"]
+    return found["train_10"], found["train_50"]
 
 
 def manifest_index(manifest_doc):
