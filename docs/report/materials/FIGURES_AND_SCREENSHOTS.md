@@ -22,7 +22,11 @@ IT-63 的三张截图来自本机 native V0/V1/V0 演示，商品图区域已模
 
 说明：可用于展示真实模型切换前、V1 active、回滚后 V0；截图日期 2026-12-08。最新连续复合演示 IT-65 有结构化 JSON 回执，但没有在该目录提供新的 UI 截图。
 
-## 3. 其他截图的使用边界
+## 3. 其他可用图示材料
+
+- A 组已复核的三页答辩 PDF： [DateLoop_A_defense_20261224_reviewed.pdf](https://github.com/DakerDack/dateloop/releases/download/data-a-train-v2-v3-20261224/DateLoop_A_defense_20261224_reviewed.pdf)。该 PDF 是辅助答辩材料快照，不是最终课程报告；如引用其图表，应以本素材包中的最新四代 VAL 数据与 IT-65 状态为准。
+
+## 4. 其他截图的使用边界
 
 - IT-17：早期 UI/反馈/统计页面，部分属于 Mock 阶段。若使用，图注必须注明早期交互/Mock 展示，不可称为 native 真实模型识别。
 - IT-28：部署页历史截图，不应覆盖 IT-65 的最终状态。
