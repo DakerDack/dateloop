@@ -149,8 +149,9 @@ def test_reject_changed_val_labels(tmp_path):
 
 def test_reject_training_sample_not_in_parent_train(tmp_path):
     small, large, manifest = build_views(tmp_path)
-    manifest["rows"] = [row for row in manifest["rows"]
-                        if row["sample_id"] != "train-sample-0000"]
+    for row in manifest["rows"]:
+        if row["sample_id"] == "train-sample-0000":
+            row["image_sha256"] = "sha256:" + digest(b"not-a-parent-train-image")
     with pytest.raises(ValueError, match="not a member of frozen V0 train"):
         check_nested(small, large, manifest)
 
