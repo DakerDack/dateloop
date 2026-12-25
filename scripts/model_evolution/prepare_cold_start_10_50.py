@@ -134,8 +134,8 @@ def manifest_index(manifest_doc):
         require(isinstance(row.get("group_id"), str) and row["group_id"],
                 "parent manifest row has no group_id")
         by_split[row["split"]][image_sha] = row
-    require(len(by_split["train"]) == 1421,
-            "V0 parent manifest must contain exactly 1421 train images")
+    require(len(by_split["train"]) == 1413,
+            "V0 parent manifest must contain exactly 1413 train images")
     require(len(by_split["val"]) == EXPECTED["val_images"],
             "V0 parent manifest must contain exactly 177 VAL images")
     return by_split
