@@ -1,30 +1,37 @@
 #!/usr/bin/env python3
-"""Prepare or execute real 10/50-image cold-start YOLO + OCR experiments.
+"""Prepare or execute A-frozen 10/50-image cold-start YOLO + OCR experiments.
 
-A supplies the private, reviewed train_10 and train_50 train/val views.
-Default mode performs preflight and emits immutable configs only. --execute
-runs the existing training backends, never reads locked_test, and requires a
-clean Git worktree and independently verified training artifacts.
+The source ZIP, V0 parent manifest, train/VAL membership, group isolation and
+YOLO label bytes are pinned to A's 2026-12-24 handoff. Default mode only
+preflights and writes configs. --execute explicitly starts real training.
+Never reads locked_test objects.
 """
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
-import re
+import shutil
 import subprocess
-import sys
 from pathlib import Path
+import re
 
 import yaml
 
 try:
-    from .check_handoff import check_package
+    from .check_handoff import check_package, safe_extract_zip
 except ImportError:
-    from check_handoff import check_package
+    from check_handoff import check_package, safe_extract_zip
 
-DATASET_ID = re.compile(r"^ds_[0-9A-HJKMNP-TV-Z]{26}$")
+DATASET_ID = "ds_01M7Z8YXMFND3K9ZVA0MRFZ4F8"
+PARENT_MANIFEST_SHA256 = "0c164ca989a7ea437145dc7833d64154545c4d8b89d375c38cf81c4472b52602"
+SOURCE_ARCHIVE_SHA256 = "712430535d83ee9e0f808c0d003ab0fd0467a99ac34fa84e9d6c80d359f37cbb"
 ROOT = Path(__file__).resolve().parents[2]
+EXPECTED = {
+    "train_10_images": 10, "train_10_regions": 12,
+    "train_50_images": 50, "train_50_regions": 56,
+    "val_images": 177, "val_regions": 191,
+}
 
 
 def require(ok, message):
@@ -40,22 +47,30 @@ def filehash(path):
     return digest.hexdigest()
 
 
+def stable_hash(value):
+    raw = json.dumps(value, ensure_ascii=False, sort_keys=True,
+                     separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(raw).hexdigest()
+
+
 def filemap(directory, pattern):
     require(directory.is_dir(), f"missing directory: {directory}")
-    return {
-        p.name: filehash(p)
-        for p in sorted(directory.glob(pattern))
-        if p.is_file() and not p.is_symlink()
-    }
+    result = {}
+    for p in sorted(directory.glob(pattern)):
+        if p.is_symlink():
+            raise ValueError(f"symlink not allowed: {p}")
+        if p.is_file():
+            result[p.name] = filehash(p)
+    return result
 
 
 def image_map(view, split):
     folder = view / "yolo" / "images" / split
     require(folder.is_dir(), f"missing YOLO {split} images")
-    files = [p for p in folder.iterdir() if p.is_file()
-             and p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")]
+    files = [p for p in folder.iterdir()
+             if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")]
     require(not any(p.is_symlink() for p in files), "symlink image not allowed")
-    return {p.name: filehash(p) for p in files}
+    return {p.name: filehash(p) for p in sorted(files) if p.is_file()}
 
 
 def ocr_list(view, split):
@@ -69,34 +84,164 @@ def ocr_list(view, split):
         filename = (view / "ocr" / rel).resolve(strict=True)
         require(filename.is_relative_to((view / "ocr" / "images").resolve())
                 and filename.is_file(), "OCR crop escapes the train/val view")
+        require(not filename.is_symlink(), "OCR crop symlink is not allowed")
         rows[rel] = (text, filehash(filename))
     return rows
 
 
-def check_nested(small, large):
-    """Confirm the 10-image view is a bytewise subset of 50, VAL identical."""
-    a, b = image_map(small, "train"), image_map(large, "train")
-    require(len(a) == 10 and len(b) == 50, "expected exactly 10 and 50 train images")
-    require(all(b.get(name) == digest for name, digest in a.items()),
-            "10-image train set is not contained in 50-image set")
-    for split in ("val",):
-        require(image_map(small, split) == image_map(large, split),
-                "VAL image membership/bytes differ between views")
-        require(filemap(small / "yolo" / "labels" / split, "*.txt") ==
-                filemap(large / "yolo" / "labels" / split, "*.txt"),
-                "VAL YOLO labels differ between views")
-        require(ocr_list(small, split) == ocr_list(large, split),
-                "VAL OCR references differ between views")
+def label_regions(view, split):
+    total = 0
+    directory = view / "yolo" / "labels" / split
+    require(directory.is_dir(), f"missing YOLO labels/{split}")
+    for p in sorted(directory.glob("*.txt")):
+        require(not p.is_symlink(), "YOLO label symlink is not allowed")
+        total += sum(1 for line in p.read_text(encoding="utf-8").splitlines()
+                     if line.strip())
+    return total
+
+
+def locate_views(extracted):
+    found = {}
+    for config in extracted.rglob("yolo/data.yaml"):
+        view = config.parent.parent
+        if view.name in ("train_10", "train_50"):
+            if view.name in found:
+                raise ValueError(f"duplicate {view.name} view in source ZIP")
+            found[view.name] = view
+    require(set(found) == {"train_10", "train_50"},
+            "source ZIP must contain exactly one train_10 and one train_50 view")
+    require(found["train_10"].parent == found["train_50"].parent,
+            "train_10 and train_50 must share the same A-frozen package root")
+    return found[10] if 10 in found else found["train_10"], found["train_50"]
+
+
+def manifest_index(manifest_doc):
+    require(manifest_doc.get("dataset_id") == DATASET_ID,
+            "parent manifest is not the A-frozen V0 dataset")
+    rows = manifest_doc.get("rows")
+    require(isinstance(rows, list), "parent manifest has no rows array")
+    by_split = {"train": {}, "val": {}}
+    for row in rows:
+        if row.get("split") not in by_split:
+            continue
+        image_sha = row.get("image_sha256", "")
+        if isinstance(image_sha, str) and image_sha.startswith("sha256:"):
+            image_sha = image_sha[7:]
+        require(re.fullmatch(r"[0-9a-f]{64}", image_sha) is not None,
+                "parent manifest contains an invalid image SHA")
+        require(image_sha not in by_split[row["split"]],
+                "duplicate image SHA in parent manifest split")
+        require(isinstance(row.get("group_id"), str) and row["group_id"],
+                "parent manifest row has no group_id")
+        by_split[row["split"]][image_sha] = row
+    require(len(by_split["train"]) == 1421,
+            "V0 parent manifest must contain exactly 1421 train images")
+    require(len(by_split["val"]) == EXPECTED["val_images"],
+            "V0 parent manifest must contain exactly 177 VAL images")
+    return by_split
+
+
+def check_nested(small, large, manifest_doc):
+    """Bind A's exact package to V0 train groups and the frozen 177/191 VAL."""
+    small_images = image_map(small, "train")
+    large_images = image_map(large, "train")
+    small_val = image_map(small, "val")
+    large_val = image_map(large, "val")
+
+    require(len(small_images) == EXPECTED["train_10_images"],
+            "A handoff must contain exactly 10 train images")
+    require(len(large_images) == EXPECTED["train_50_images"],
+            "A handoff must contain exactly 50 train images")
+    require(all(large_images.get(name) == digest
+                for name, digest in small_images.items()),
+            "10-image train set is not a bytewise subset of 50-image train set")
+
+    train_index, val_index = manifest_index(manifest_doc)
+    small_rows, large_rows = [], []
+    for label, images, target in (
+        ("train_10", small_images, small_rows),
+        ("train_50", large_images, large_rows),
+    ):
+        for name, digest in images.items():
+            row = train_index.get(digest)
+            require(row is not None,
+                    f"{label} image {name} is not a member of frozen V0 train")
+            target.append(row)
+
+    small_groups = [row["group_id"] for row in small_rows]
+    large_groups = [row["group_id"] for row in large_rows]
+    require(len(set(small_groups)) == len(small_groups),
+            "10-image view contains repeated training groups")
+    require(len(set(large_groups)) == len(large_groups),
+            "50-image view contains repeated training groups")
+    require(set(small_groups).issubset(set(large_groups)),
+            "10-image training groups are not a subset of 50-image groups")
+
+    # Label files are part of A's archive-pinned source bytes and are also
+    # checked across the nested views, so a shared 10-image label cannot drift.
+    small_labels = filemap(small / "yolo" / "labels" / "train", "*.txt")
+    large_labels = filemap(large / "yolo" / "labels" / "train", "*.txt")
+    require(all(large_labels.get(name) == digest
+                for name, digest in small_labels.items()),
+            "10-image YOLO training labels are not bytewise identical in 50-image view")
+    require(set(small_labels) == {Path(n).stem + ".txt" for n in small_images},
+            "10-image YOLO training labels do not match image membership")
+    require(set(large_labels) == {Path(n).stem + ".txt" for n in large_images},
+            "50-image YOLO training labels do not match image membership")
+
+    require(small_val == large_val,
+            "VAL image membership/bytes differ between views")
+    expected_val = set(val_index)
+    require(set(small_val.values()) == expected_val,
+            "cold-start VAL is not exactly the frozen V0 VAL membership")
+    small_val_labels = filemap(small / "yolo" / "labels" / "val", "*.txt")
+    large_val_labels = filemap(large / "yolo" / "labels" / "val", "*.txt")
+    require(small_val_labels == large_val_labels,
+            "VAL YOLO labels differ between views")
+
     short_ocr, long_ocr = ocr_list(small, "train"), ocr_list(large, "train")
     require(all(long_ocr.get(key) == value for key, value in short_ocr.items()),
-            "10-image OCR train list is not a subset of 50-image OCR train list")
+            "10-image OCR train list/crops are not a bytewise subset of 50-image view")
+    val_ocr_small, val_ocr_large = ocr_list(small, "val"), ocr_list(large, "val")
+    require(val_ocr_small == val_ocr_large,
+            "VAL OCR references/crops differ between views")
+
+    counts = {
+        "train_10_image_count": len(small_images),
+        "train_10_region_count": label_regions(small, "train"),
+        "train_50_image_count": len(large_images),
+        "train_50_region_count": label_regions(large, "train"),
+        "val_image_count": len(small_val),
+        "val_region_count": label_regions(small, "val"),
+        "val_ocr_crop_count": len(val_ocr_small),
+        "train_10_group_count": len(set(small_groups)),
+        "train_50_group_count": len(set(large_groups)),
+    }
+    require(counts["train_10_region_count"] == EXPECTED["train_10_regions"],
+            "10-image YOLO train labels must contain exactly 12 regions")
+    require(counts["train_50_region_count"] == EXPECTED["train_50_regions"],
+            "50-image YOLO train labels must contain exactly 56 regions")
+    require(counts["val_image_count"] == EXPECTED["val_images"],
+            "fixed VAL must contain exactly 177 images")
+    require(counts["val_region_count"] == EXPECTED["val_regions"],
+            "fixed VAL YOLO labels must contain exactly 191 regions")
+    require(counts["val_ocr_crop_count"] == EXPECTED["val_regions"],
+            "fixed VAL OCR must contain exactly 191 crops")
     return {
-        "train_10_image_count": len(a), "train_50_image_count": len(b),
-        "val_image_count": len(image_map(small, "val")),
-        "train_10_image_sha256": hashlib.sha256(
-            json.dumps(a, sort_keys=True).encode()).hexdigest(),
-        "train_50_image_sha256": hashlib.sha256(
-            json.dumps(b, sort_keys=True).encode()).hexdigest(),
+        **counts,
+        "train_10_image_membership_sha256": stable_hash(small_images),
+        "train_50_image_membership_sha256": stable_hash(large_images),
+        "train_10_group_ids_sha256": stable_hash(sorted(set(small_groups))),
+        "train_50_group_ids_sha256": stable_hash(sorted(set(large_groups))),
+        "train_10_yolo_labels_sha256": stable_hash(small_labels),
+        "train_50_yolo_labels_sha256": stable_hash(large_labels),
+        "val_image_membership_sha256": stable_hash(small_val),
+        "val_yolo_labels_sha256": stable_hash(small_val_labels),
+        "val_ocr_crops_sha256": stable_hash({
+            key: {"text_sha256": hashlib.sha256(value[0].encode()).hexdigest(),
+                  "crop_sha256": value[1]}
+            for key, value in sorted(val_ocr_small.items())
+        }),
     }
 
 
@@ -111,9 +256,9 @@ def config_for(view, *, dataset_version, manifest, yolo_weights,
         },
         "model": {"initial_weights": str(yolo_weights)},
         "training": {
-            "seed": seed, "epochs": yolo_epochs, "patience": max(1, min(10, yolo_epochs)),
-            "imgsz": 640, "batch": 8, "workers": 2,
-            "device": "cpu",  # Cloud Studio V100 incompatible with current torch CUDA
+            "seed": seed, "epochs": yolo_epochs,
+            "patience": max(1, min(10, yolo_epochs)),
+            "imgsz": 640, "batch": 8, "workers": 2, "device": "cpu",
         },
         "evaluation": {"split": "val"},
     }
@@ -130,13 +275,14 @@ def config_for(view, *, dataset_version, manifest, yolo_weights,
             "pretrained_weights": str(ocr_weights),
         },
         "training": {
-            "seed": seed, "epochs": ocr_epochs, "batch_size": 8,
-            "eval_batch_size": 8, "workers": 2,
+            "seed": seed, "epochs": ocr_epochs,
+            "batch_size": 8, "eval_batch_size": 8, "workers": 2,
         },
         "evaluation": {"split": "val", "metrics": ["exact_match", "cer"]},
-        "reproducibility": {"require_clean_git": True,
-                            "require_source_commit": True,
-                            "require_pretrained_hash": True},
+        "reproducibility": {
+            "require_clean_git": True, "require_source_commit": True,
+            "require_pretrained_hash": True,
+        },
     }
     return yolo, ocr
 
@@ -144,29 +290,23 @@ def config_for(view, *, dataset_version, manifest, yolo_weights,
 def prepare(args):
     root = args.private_root.resolve(strict=True)
     require(root.is_dir(), "private root must be a directory")
-    source = args.views.resolve(strict=True)
-    require(source.is_relative_to(root), "views must be located inside private root")
-    views = {}
-    for size in (10, 50):
-        view = (source / f"train_{size}").resolve(strict=True)
-        require(view.is_dir() and view.is_relative_to(root),
-                f"private train_{size} view unavailable")
-        report = check_package(view)
-        require(report["status"] == "passed" and
-                report["counts"]["train_images"] == size,
-                f"train_{size} package preflight failed: {report['issues']}")
-        views[size] = view
+    archive = args.source_archive.resolve(strict=True)
+    require(archive.is_file() and archive.is_relative_to(root),
+            "A source archive must be an existing file inside private root")
+    actual_archive_sha = filehash(archive)
+    require(actual_archive_sha == SOURCE_ARCHIVE_SHA256,
+            "A cold-start source archive SHA-256 mismatch")
 
-    nested = check_nested(views[10], views[50])
-    require(isinstance(args.dataset_version, str) and
-            DATASET_ID.fullmatch(args.dataset_version) is not None,
-            "source dataset ID must be a real ds_... identifier")
     manifest = args.parent_manifest.resolve(strict=True)
     require(manifest.is_file() and manifest.is_relative_to(root),
             "parent manifest must be an existing private file")
+    actual_manifest_sha = filehash(manifest)
+    require(actual_manifest_sha == PARENT_MANIFEST_SHA256,
+            "V0 parent manifest SHA-256 mismatch")
     manifest_doc = json.loads(manifest.read_text(encoding="utf-8"))
-    require(manifest_doc.get("dataset_id") == args.dataset_version,
-            "dataset ID does not match parent manifest")
+    require(manifest_doc.get("dataset_id") == DATASET_ID,
+            "parent manifest is not the A-frozen V0 dataset")
+
     require(args.yolo_epochs > 0 and args.ocr_epochs > 0 and args.seed >= 0,
             "invalid training seed/epochs")
     weights = []
@@ -178,61 +318,83 @@ def prepare(args):
     out = args.out.resolve()
     require(out.is_relative_to(root) and not out.exists(),
             "output must be a NEW directory under private root")
-    configs = {}
-    for size, view in views.items():
-        yolo, ocr = config_for(view, dataset_version=args.dataset_version,
-                               manifest=manifest, yolo_weights=weights[0],
-                               ocr_weights=weights[1], seed=args.seed,
-                               yolo_epochs=args.yolo_epochs,
-                               ocr_epochs=args.ocr_epochs, size=size)
-        configs[size] = (yolo, ocr)
-
-    # No training is launched unless the caller explicitly passes --execute.
     out.mkdir(parents=True)
-    commands = []
-    for size, (yolo, ocr) in configs.items():
-        for kind, cfg in (("yolo", yolo), ("ocr", ocr)):
-            target = out / f"coldstart_{size}_{kind}.yaml"
-            with target.open("x", encoding="utf-8") as stream:
-                yaml.safe_dump(cfg, stream, allow_unicode=True, sort_keys=False)
-            executable = args.yolo_python if kind == "yolo" else args.ocr_python
-            script = ROOT / "scripts" / "model_evolution" / f"run_{kind}.py"
-            commands.append([str(executable), str(script), "--config", str(target)])
-    receipt = {
-        "schema_version": "dateloop-coldstart-10-50-plan-v1",
-        "status": "prepared_not_trained", "eval_split": "val",
-        "locked_test_object_reads": 0,
-        "dataset_version": args.dataset_version,
-        "parent_manifest_sha256": filehash(manifest),
-        "initial_weights_sha256": {
-            "yolo": filehash(weights[0]), "ocr": filehash(weights[1])},
-        "nested_views": nested,
-        "configs_sha256": {p.name: filehash(p) for p in out.glob("*.yaml")},
-        "commands": commands,
-        "note": "Preparation does not constitute cold-start training/evaluation evidence.",
-    }
-    (out / "preflight_receipt.json").write_text(
-        json.dumps(receipt, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
-    )
-    if args.execute:
-        require(args.yolo_python.is_file() and args.ocr_python.is_file(),
-                "missing two training Python interpreters")
-        for command in commands:
-            subprocess.run(command, cwd=ROOT, check=True)
-        receipt["status"] = "training_commands_completed_verify_run_metadata"
-        (out / "preflight_receipt.json").write_text(
-            json.dumps(receipt, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
-        )
-    print("COLD START PREPARE:", "EXECUTION COMPLETED" if args.execute else "PASS (NO TRAINING)")
-    print("PRIVATE PLAN:", out)
+    try:
+        extracted = out / "source_views"
+        extracted.mkdir()
+        safe_extract_zip(archive, extracted)
+        view10, view50 = locate_views(extracted)
+        views = {10: view10, 50: view50}
+        for size, view in views.items():
+            report = check_package(view)
+            require(report["status"] == "passed" and
+                    report["counts"]["train_images"] == size,
+                    f"train_{size} package preflight failed: {report['issues']}")
+
+        nested = check_nested(views[10], views[50], manifest_doc)
+        configs = {}
+        commands = []
+        for size, view in views.items():
+            yolo, ocr = config_for(
+                view, dataset_version=DATASET_ID, manifest=manifest,
+                yolo_weights=weights[0], ocr_weights=weights[1], seed=args.seed,
+                yolo_epochs=args.yolo_epochs, ocr_epochs=args.ocr_epochs, size=size,
+            )
+            configs[size] = (yolo, ocr)
+            for kind, cfg in (("yolo", yolo), ("ocr", ocr)):
+                target = out / f"coldstart_{size}_{kind}.yaml"
+                with target.open("x", encoding="utf-8") as stream:
+                    yaml.safe_dump(cfg, stream, allow_unicode=True, sort_keys=False)
+                executable = args.yolo_python if kind == "yolo" else args.ocr_python
+                script = ROOT / "scripts" / "model_evolution" / f"run_{kind}.py"
+                commands.append([str(executable), str(script), "--config", str(target)])
+
+        receipt = {
+            "schema_version": "dateloop-coldstart-10-50-plan-v2",
+            "status": "prepared_not_trained", "eval_split": "val",
+            "locked_test_object_reads": 0,
+            "dataset_version": DATASET_ID,
+            "source_archive_sha256": actual_archive_sha,
+            "parent_manifest_sha256": actual_manifest_sha,
+            "initial_weights_sha256": {
+                "yolo": filehash(weights[0]), "ocr": filehash(weights[1]),
+            },
+            "nested_views": nested,
+            "configs_sha256": {
+                p.name: filehash(p) for p in sorted(out.glob("coldstart_*.yaml"))
+            },
+            "commands": commands,
+            "note": "A-frozen source archive and V0 train/VAL membership verified. Preparation does not constitute cold-start training evidence.",
+        }
+        receipt_path = out / "preflight_receipt.json"
+        with receipt_path.open("x", encoding="utf-8") as stream:
+            json.dump(receipt, stream, indent=2, ensure_ascii=False)
+            stream.write("\n")
+
+        if args.execute:
+            require(args.yolo_python.is_file() and args.ocr_python.is_file(),
+                    "missing two training Python interpreters")
+            for command in commands:
+                subprocess.run(command, cwd=ROOT, check=True)
+            receipt["status"] = "training_commands_completed_verify_run_metadata"
+            with receipt_path.open("w", encoding="utf-8") as stream:
+                json.dump(receipt, stream, indent=2, ensure_ascii=False)
+                stream.write("\n")
+        print("COLD START PREPARE:",
+              "EXECUTION COMPLETED" if args.execute else "PASS (NO TRAINING)")
+        print("PRIVATE PLAN:", out)
+    except Exception:
+        shutil.rmtree(out, ignore_errors=True)
+        raise
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--private-root", type=Path, default=Path("/workspace/private_dateloop"))
-    p.add_argument("--views", type=Path, required=True)
-    p.add_argument("--parent-manifest", type=Path, required=True)
-    p.add_argument("--dataset-version", required=True)
+    p.add_argument("--source-archive", type=Path, required=True,
+                   help="A's exact private 10/50 train-only ZIP")
+    p.add_argument("--parent-manifest", type=Path, required=True,
+                   help="exact frozen V0 parent manifest")
     p.add_argument("--yolo-weights", type=Path, required=True)
     p.add_argument("--ocr-weights", type=Path, required=True)
     p.add_argument("--yolo-python", type=Path,
