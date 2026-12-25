@@ -9,11 +9,11 @@ Fixed inference contract: YOLO CPU (V100 CC 7.0 is unsupported by the installed 
 ## 1. Code gates added in this revision
 
 - Approval binds the immutable repository commit and SHA-256 of the locked-test runner, VAL evaluator, real backend adapters, and reference pipeline.
-- Approval binds the actual OCR dictionary SHA-256 and a runtime receipt for both venvs. The receipt includes interpreter binary SHA, package-inventory SHA, Python/framework versions, CPU Torch matmul, and Paddle CUDA matmul on gpu:0.
+- Approval binds the actual OCR dictionary SHA-256 and the runtime v2 receipt for both venvs. The receipt includes sys.executable, sys.prefix, sys.base_prefix, launcher and interpreter binary SHA, package-inventory SHA, Python/framework versions, CPU Torch matmul, and Paddle CUDA matmul on gpu:0. Each stage checks its own venv before starting. The launcher path is preserved even if both venvs link to the same base executable.
 - The OCR dictionary must resolve to a regular file inside the clean, pinned PaddleOCR source checkout (b03f46425e8ff4442b268ce449e3eef758146cd4).
 - preflight and detect verify the approved runtime before any locked image/annotation read. recognize first creates its own permanent O_EXCL claim, then rechecks runtime; failure consumes the recognition claim.
 - The state guard uses mode 0600 files in a mode 0700 state directory. State updates use unique temporary files, fsync, and atomic replacement.
-- The manifest, locked-test list, images, and annotations must be regular read-only files. The detector and final report bind the same code, dictionary, and runtime identities.
+- The manifest, locked-test list, images, and annotations must be regular read-only files. The snapshot and its directories must be read-only to the runner. The detector and final report bind the same code, dictionary, and runtime identities.
 - Final report requires exactly 177 image reads and 177 annotation reads, and exactly 177 evaluated rows. Any failure leaves the permanent guard in place.
 
 ## 2. Synthetic CI tests
@@ -104,7 +104,7 @@ PY
 sha256sum /workspace/private_dateloop/final_test_authorizations/approval.json
 ~~~
 
-Send A the complete approval-template.json (or its runtime_receipt and exact approval object), VAL smoke receipt, new PR head, and the independently computed approval.json SHA-256. Do not self-authorize. A must independently inspect the commit, all source/dependency/dictionary hashes, runtime receipt, private directory policy, and the zero initial object-access audit, then issue the approval SHA outside the runner. A's earlier conditional authorization is not the final approval.
+Send A the complete approval-template.json (or its runtime_receipt and exact approval object), VAL smoke receipt, new PR head, and the independently computed approval.json SHA-256 through the private channel. Include an independent audit of the initial access count and persistent guard location. A verifies the commit, all source/dependency/dictionary hashes, runtime receipt and access policy. A communicates the approval SHA independently. Earlier conditional authorization does not grant access.
 
 ## 5. A-controlled release and metadata-only preflight
 
@@ -138,7 +138,16 @@ FINAL_COMMON_ARGS=(
 )
 ~~~
 
-Then run the metadata-only preflight in the YOLO venv:
+For an already authorized, staged snapshot, the operator can collect a separate metadata receipt without providing the approval hash. This stage reads only the two metadata files and checks all 354 object paths with stat/lstat and an effective permission check. It neither claims a run nor opens a sample. Keep this receipt with the independent transfer audit.
+
+~~~bash
+"$YOLO_PY" scripts/model_evolution/eval_locked_test_once.py \
+  --stage snapshot-check --snapshot "$FINAL_SNAPSHOT" --out "$FINAL_OUT"
+~~~
+
+Expect 177 read-only images, 177 read-only annotations, zero object reads and no existing claim. The receipt counts this check only. The separate storage/transfer audit must establish prior access history. If the snapshot is absent or the permission checks fail, stop before the claim.
+
+Then run the authorized preflight in the YOLO venv:
 
 ~~~bash
 "$YOLO_PY" scripts/model_evolution/eval_locked_test_once.py \
@@ -146,7 +155,7 @@ Then run the metadata-only preflight in the YOLO venv:
   --approval "$APPROVAL" --expected-approval-sha256 "$APPROVAL_SHA256"
 ~~~
 
-Expected output is LOCKED TEST METADATA/PERMISSION PREFLIGHT: PASS (0 test objects read). This verifies approval, full source identity, V1 artifacts, dictionary, both runtime environments, frozen manifest/list membership, 177 groups, and read-only metadata. It does not open any test image or annotation.
+Expected output is LOCKED TEST METADATA/PERMISSION PREFLIGHT: PASS (0 test objects read). This verifies approval, full source identity, V1 artifacts, dictionary, both runtime environments, frozen manifest/list membership, 177 groups, and all read-only object paths. Detect repeats the checks before claiming the single run.
 
 ## 6. Exactly one formal detect → recognize run
 
@@ -169,3 +178,4 @@ The locked_test_once.json and locked_test_recognize_once.claim guards are perman
 All crops, row-level text, original images, annotations, state files, and detailed reports stay under /workspace/private_dateloop and never enter Git. Publish only redacted aggregate metrics, report SHA-256, commit, approval SHA, and independently reconciled transfer/read counters.
 
 **Current gate:** code review + CI + synthetic tests + real VAL backend smoke + runtime/dictionary/source identity + A's independent final approval + private read-only release must all pass. Until then, final locked_test remains NOT RUN.
+

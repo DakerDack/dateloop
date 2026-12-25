@@ -63,6 +63,25 @@ def fixture(tmp_path, monkeypatch):
         )}]})
     for frozen in (img, ann, manifest, membership):
         frozen.chmod(0o444)
+    # The CI process can run as root, and Windows does not enforce POSIX directory
+    # modes. Simulate a read-only mount for the synthetic snapshot directories.
+    original_access = once.os.access
+    original_lstat = Path.lstat
+    def readonly_directory(path):
+        return path == snap.parent or path.is_relative_to(snap)
+    def fake_access(path, mode):
+        if mode == once.os.W_OK and readonly_directory(Path(path)):
+            return False
+        return original_access(path, mode)
+    def fake_lstat(path):
+        info = original_lstat(path)
+        if readonly_directory(path) and once.stat.S_ISDIR(info.st_mode):
+            attrs = list(info)
+            attrs[0] &= ~0o222
+            return once.os.stat_result(attrs)
+        return info
+    monkeypatch.setattr(once.os, "access", fake_access)
+    monkeypatch.setattr(Path, "lstat", fake_lstat)
     monkeypatch.setattr(once, "MANIFEST_SHA", sha(manifest))
     monkeypatch.setattr(once, "LOCK_LIST_SHA", sha(membership))
 
@@ -140,11 +159,73 @@ def fixture(tmp_path, monkeypatch):
 
 def test_preflight_never_opens_test_objects(tmp_path, monkeypatch):
     args, _, _ = fixture(tmp_path, monkeypatch)
-    (args.snapshot / "yolo/images/locked_test/test.png").unlink()
-    (args.snapshot / "annotations/ann_test.json").unlink()
+    protected = {args.snapshot / "yolo/images/locked_test/test.png",
+                 args.snapshot / "annotations/ann_test.json"}
+    original = Path.open
+    def guarded_open(path, *a, **kw):
+        assert path not in protected, "preflight opened a protected object"
+        return original(path, *a, **kw)
+    monkeypatch.setattr(Path, "open", guarded_open)
     snap, out, rows, approval = once.preflight(args)
     assert len(rows) == 1 and approval == args.expected_approval_sha256
     assert not (once.PRIVATE_ROOT / "final_test_state/locked_test_once.json").exists()
+
+
+@pytest.mark.parametrize("stage", ["preflight", "detect"])
+@pytest.mark.parametrize("relative", ["yolo/images/locked_test/test.png", "annotations/ann_test.json"])
+@pytest.mark.parametrize("problem", ["missing", "writable"])
+def test_preclaim_requires_every_object(tmp_path, monkeypatch, stage, relative, problem):
+    args, _, _ = fixture(tmp_path, monkeypatch)
+    args.stage = stage
+    path = args.snapshot / relative
+    path.chmod(0o644)
+    if problem == "missing":
+        path.unlink()
+    with pytest.raises(once.E2EError, match="unavailable|read-only"):
+        once.preflight(args)
+    assert not (once.PRIVATE_ROOT / "final_test_state").exists()
+    assert not args.out.exists()
+
+
+def test_metadata_only_receipt_needs_no_approval_or_claim(tmp_path, monkeypatch, capsys):
+    args, _, _ = fixture(tmp_path, monkeypatch)
+    args.approval.unlink()
+    monkeypatch.setattr(once, "read_object", lambda *a: pytest.fail("object read"))
+    once.main(["--stage", "snapshot-check", "--snapshot", str(args.snapshot), "--out", str(args.out)])
+    result = json.loads(capsys.readouterr().out)
+    assert result["read_only_images"] == result["read_only_annotations"] == 1
+    assert result["image_object_reads"] == result["annotation_object_reads"] == 0
+    assert not result["claims_present"]
+    assert not (once.PRIVATE_ROOT / "final_test_state").exists()
+    assert not args.out.exists()
+
+
+def test_writable_directory_is_rejected_before_claim(tmp_path, monkeypatch):
+    args, _, _ = fixture(tmp_path, monkeypatch)
+    args.stage = "detect"
+    original = once.os.access
+    def writable(path, mode):
+        if path == args.snapshot / "annotations" and mode == once.os.W_OK:
+            return True
+        return original(path, mode)
+    monkeypatch.setattr(once.os, "access", writable)
+    with pytest.raises(once.E2EError, match="write access"):
+        once.preflight(args)
+    assert not (once.PRIVATE_ROOT / "final_test_state").exists()
+
+
+def test_current_process_must_match_the_stage_venv(tmp_path, monkeypatch):
+    args, _, _ = fixture(tmp_path, monkeypatch)
+    identity = {"executable": str(args.yolo_python),
+                "prefix": str(args.yolo_python.parent.parent),
+                "base_prefix": str(tmp_path / "base-python")}
+    monkeypatch.setattr(once, "process_identity", lambda: identity)
+    once.check_stage_interpreter(args, "yolo")
+    with pytest.raises(once.E2EError, match="declared virtual environment"):
+        once.check_stage_interpreter(args, "ocr")
+    identity["prefix"] = identity["base_prefix"]
+    with pytest.raises(once.E2EError, match="declared virtual environment"):
+        once.check_stage_interpreter(args, "yolo")
 
 
 def test_preflight_rejects_writable_frozen_metadata(tmp_path, monkeypatch):
@@ -369,6 +450,9 @@ def test_runtime_probe_preserves_venv_python_symlink(tmp_path, monkeypatch):
     venv_bin.mkdir(parents=True)
     launcher = venv_bin / "python"
     launcher.symlink_to(target)
+    other = tmp_path / "ocr" / "bin" / "python"
+    other.parent.mkdir(parents=True)
+    other.symlink_to(target)
 
     calls = []
     def fake_run(command, **kwargs):
@@ -377,6 +461,8 @@ def test_runtime_probe_preserves_venv_python_symlink(tmp_path, monkeypatch):
             marker = ("DATELOOP_YOLO_RUNTIME=" if "DATELOOP_YOLO_RUNTIME=" in command[2]
                       else "DATELOOP_OCR_RUNTIME=")
             payload = marker + json.dumps({
+                "executable": command[0], "prefix": str(Path(command[0]).parent.parent),
+                "base_prefix": str(tmp_path / "base"),
                 "device": "cpu" if marker.startswith("DATELOOP_YOLO") else "gpu:0",
                 "matmul_shape": [128, 128],
             })
@@ -384,16 +470,20 @@ def test_runtime_probe_preserves_venv_python_symlink(tmp_path, monkeypatch):
         return SimpleNamespace(returncode=0, stdout="synthetic==1\\n", stderr="")
 
     monkeypatch.setattr(once.subprocess, "run", fake_run)
-    receipt = once.runtime_environment_receipt(launcher, launcher)
+    receipt = once.runtime_environment_receipt(launcher, other)
     assert calls[0] == str(launcher)
     assert receipt["yolo"]["interpreter"] == str(launcher.absolute())
-    assert receipt["ocr"]["interpreter"] == str(launcher.absolute())
+    assert receipt["ocr"]["interpreter"] == str(other.absolute())
+    assert receipt["yolo"]["interpreter_sha256"] == receipt["ocr"]["interpreter_sha256"]
+    with pytest.raises(once.E2EError, match="distinct virtual environments"):
+        once.runtime_environment_receipt(launcher, launcher)
 
 
 def test_runtime_receipt_records_both_venvs_and_kernel_smokes(tmp_path, monkeypatch):
-    yolo = tmp_path / "yolo-python"
-    ocr = tmp_path / "ocr-python"
+    yolo = tmp_path / "yolo" / "bin" / "python"
+    ocr = tmp_path / "ocr" / "bin" / "python"
     for path in (yolo, ocr):
+        path.parent.mkdir(parents=True)
         path.write_text("synthetic executable", encoding="utf-8")
         path.chmod(0o755)
 
@@ -401,10 +491,14 @@ def test_runtime_receipt_records_both_venvs_and_kernel_smokes(tmp_path, monkeypa
         if command[1] == "-c":
             if command[0] == str(yolo.absolute()):
                 payload = "DATELOOP_YOLO_RUNTIME=" + json.dumps({
+                    "executable": command[0], "prefix": str(yolo.parent.parent),
+                    "base_prefix": str(tmp_path / "base"),
                     "torch": "synthetic", "device": "cpu", "matmul_shape": [128, 128]
                 })
             else:
                 payload = "DATELOOP_OCR_RUNTIME=" + json.dumps({
+                    "executable": command[0], "prefix": str(ocr.parent.parent),
+                    "base_prefix": str(tmp_path / "base"),
                     "paddle": "synthetic", "cuda_build": True,
                     "device": "gpu:0", "matmul_shape": [128, 128]
                 })
@@ -415,4 +509,7 @@ def test_runtime_receipt_records_both_venvs_and_kernel_smokes(tmp_path, monkeypa
     receipt = once.runtime_environment_receipt(yolo, ocr)
     assert receipt["yolo"]["probe"]["device"] == "cpu"
     assert receipt["ocr"]["probe"]["device"] == "gpu:0"
+    assert receipt["yolo"]["probe"]["prefix"] == str(yolo.parent.parent)
+    assert receipt["ocr"]["probe"]["executable"] == str(ocr)
     assert len(once.digest_json(receipt)) == 64
+
