@@ -20,7 +20,7 @@ from PIL import Image
 
 try:
     from .eval_real_v0_two_venvs import (
-        sha_file, match_boxes, reviewed_targets, E2EError,
+        sha_file, match_boxes, reviewed_targets, frozen_val_rows, E2EError,
         IOU_THRESHOLD, DETECT_CONFIDENCE, DETECT_IMGSZ, SOURCE_COMMIT,
     )
     from .real_backends import UltralyticsDateDetector, PaddleOcrCheckpointRecognizer
@@ -28,7 +28,7 @@ try:
         CROP_PREPROCESS_VERSION, RAW_OCR_POSTPROCESS_VERSION)
 except ImportError:
     from eval_real_v0_two_venvs import (
-        sha_file, match_boxes, reviewed_targets, E2EError,
+        sha_file, match_boxes, reviewed_targets, frozen_val_rows, E2EError,
         IOU_THRESHOLD, DETECT_CONFIDENCE, DETECT_IMGSZ, SOURCE_COMMIT,
     )
     from real_backends import UltralyticsDateDetector, PaddleOcrCheckpointRecognizer
@@ -316,6 +316,142 @@ def approval_template(args) -> tuple[dict, dict]:
     dictionary = candidate_inputs(args)
     runtime = runtime_environment_receipt(args.yolo_python, args.ocr_python)
     return auth_fields(sha_file(dictionary), digest_json(runtime)), runtime
+
+
+def val_image_path(snapshot: Path, row: dict) -> Path:
+    base = f"s3://dateloop-data/datasets/{DATASET_ID}/"
+    uri = row.get("image_uri")
+    prefix = "yolo/images/val/"
+    if not isinstance(uri, str) or not uri.startswith(base + prefix):
+        raise E2EError("backend smoke may read only frozen VAL image objects")
+    relative = uri[len(base):]
+    if "\\" in relative or any(part in ("", ".", "..") for part in relative.split("/")):
+        raise E2EError("unsafe VAL image object path")
+    path = (snapshot / relative).resolve()
+    if not path.is_relative_to(snapshot) or not path.is_file():
+        raise E2EError("frozen VAL image unavailable")
+    if sha_file(path) != row["image_sha256"].removeprefix("sha256:"):
+        raise E2EError("frozen VAL image SHA mismatch")
+    return path
+
+
+def stage_val_smoke_detect(args, snapshot: Path, out: Path, rows: list[dict]) -> None:
+    if out.exists():
+        raise FileExistsError("VAL backend smoke output exists; use a new private run directory")
+    out.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    os.chmod(out.parent, 0o700)
+    out.mkdir(parents=True, exist_ok=False, mode=0o700)
+    (out / "predicted_crops").mkdir(mode=0o700)
+    detector = UltralyticsDateDetector(
+        args.yolo_weights, device="cpu",
+        confidence=DETECT_CONFIDENCE, imgsz=DETECT_IMGSZ,
+    )
+    selected = None
+    for row in rows:
+        image_path = val_image_path(snapshot, row)
+        with Image.open(image_path) as image:
+            rgb = image.convert("RGB")
+        predictions = detector.detect(rgb)
+        if predictions:
+            entries = []
+            for index, prediction in enumerate(predictions):
+                crop, rect = crop_xyxy(rgb, prediction["xyxy"], padding=0)
+                relative = f"predicted_crops/crop_{index:03d}.png"
+                crop.save(out / relative)
+                entries.append({
+                    "crop": relative,
+                    "crop_sha256": sha_file(out / relative),
+                    "xyxy": prediction["xyxy"],
+                    "crop_xyxy": rect,
+                    "confidence": prediction["confidence"],
+                })
+            selected = {"sample_id": row["sample_id"], "predictions": entries}
+            break
+    if selected is None:
+        raise E2EError("real YOLO backend produced no predicted VAL crop for OCR smoke")
+    report = {
+        "schema_version": "dateloop-real-backend-val-smoke-v1",
+        "status": "detector_completed",
+        "eval_split": "val",
+        "dataset_id": DATASET_ID,
+        "manifest_sha256": MANIFEST_SHA,
+        "code_identity": args.approval_fields["code_identity"],
+        "runtime_environment_sha256": args.approval_fields["runtime_environment_sha256"],
+        "yolo_weights_sha256": YOLO_SHA,
+        "pipeline_version": PIPELINE_VERSION,
+        "iou_threshold": IOU_THRESHOLD,
+        "det_confidence": DETECT_CONFIDENCE,
+        "imgsz": DETECT_IMGSZ,
+        "crop_padding": 0,
+        "val_images_scanned": rows.index(next(r for r in rows if r["sample_id"] == selected["sample_id"])) + 1,
+        "predicted_regions": len(selected["predictions"]),
+        "row": selected,
+        "locked_test_object_reads": 0,
+    }
+    with (out / "val_smoke_detector.json").open("x", encoding="utf-8") as f:
+        json.dump(report, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+    print(json.dumps({k: v for k, v in report.items() if k != "row"}, ensure_ascii=False, indent=2))
+    print("REAL YOLO VAL BACKEND SMOKE: PASS")
+
+
+def stage_val_smoke_recognize(args, out: Path) -> None:
+    detector_path = out / "val_smoke_detector.json"
+    detector_sha = sha_file(detector_path)
+    detector = read_dict(detector_path)
+    if (detector.get("status") != "detector_completed"
+            or detector.get("eval_split") != "val"
+            or detector.get("dataset_id") != DATASET_ID
+            or detector.get("manifest_sha256") != MANIFEST_SHA
+            or detector.get("locked_test_object_reads") != 0
+            or detector.get("yolo_weights_sha256") != YOLO_SHA
+            or detector.get("code_identity") != args.approval_fields["code_identity"]
+            or detector.get("runtime_environment_sha256") != args.approval_fields["runtime_environment_sha256"]):
+        raise E2EError("VAL backend smoke detector receipt invalid")
+    ocr = PaddleOcrCheckpointRecognizer(
+        args.ocr_weights, config=args.ocr_config,
+        dictionary=args.ocr_dictionary, paddleocr_source=args.paddleocr_source,
+        device="cuda:0",
+    )
+    results = []
+    for prediction in detector["row"]["predictions"]:
+        relative = Path(prediction["crop"])
+        crop_path = (out / relative).resolve()
+        if (relative.is_absolute() or not crop_path.is_relative_to(out / "predicted_crops")
+                or not crop_path.is_file()
+                or sha_file(crop_path) != prediction["crop_sha256"]):
+            raise E2EError("VAL smoke predicted crop is missing or mutated")
+        with Image.open(crop_path) as crop:
+            text, confidence = ocr.recognize(crop.convert("RGB"))
+        results.append({
+            "crop_sha256": prediction["crop_sha256"],
+            "raw_text": text,
+            "ocr_confidence": confidence,
+        })
+    if not results:
+        raise E2EError("VAL smoke did not exercise the real OCR backend")
+    report = {
+        "schema_version": "dateloop-real-backend-val-smoke-report-v1",
+        "status": "passed",
+        "eval_split": "val",
+        "dataset_id": DATASET_ID,
+        "manifest_sha256": MANIFEST_SHA,
+        "detector_stage_sha256": detector_sha,
+        "code_identity": args.approval_fields["code_identity"],
+        "runtime_environment_sha256": args.approval_fields["runtime_environment_sha256"],
+        "yolo_weights_sha256": YOLO_SHA,
+        "ocr_weights_sha256": OCR_SHA,
+        "ocr_dictionary_sha256": args.approval_fields["ocr_dictionary_sha256"],
+        "predicted_crops_recognized": len(results),
+        "results": results,
+        "locked_test_object_reads": 0,
+        "note": "Real YOLO CPU predictions were cropped and passed to real PaddleOCR GPU. VAL smoke only; no locked_test access or accuracy claim.",
+    }
+    with (out / "val_backend_smoke_report.json").open("x", encoding="utf-8") as f:
+        json.dump(report, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+    print(json.dumps({k: v for k, v in report.items() if k != "results"}, ensure_ascii=False, indent=2))
+    print("REAL YOLO -> PREDICTED CROP -> PADDLE OCR VAL SMOKE: PASS")
 
 
 def preflight(args) -> tuple[Path, Path, list[dict], str]:
