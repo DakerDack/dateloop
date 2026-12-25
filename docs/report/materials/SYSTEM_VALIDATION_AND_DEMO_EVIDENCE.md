@@ -14,11 +14,11 @@ DateLoop 的业务流程为：包装图片上传 → 日期区域检测 → OCR 
 - YOLO + PaddleOCR：日期区域检测与字符识别。
 
 系统架构、时序和状态机的 Mermaid 源码：
-- ../architecture/closed_loop.md
-- ../report/figures/closed_loop.mmd
-- ../report/figures/feedback_flow.mmd
-- ../report/figures/switch_rollback.mmd
-- ../demo/runbook.md
+- ../../architecture/closed_loop.md
+- ../figures/closed_loop.mmd
+- ../figures/feedback_flow.mmd
+- ../figures/switch_rollback.mmd
+- ../../demo/runbook.md
 
 ## 2. 关键工程设计证据
 
