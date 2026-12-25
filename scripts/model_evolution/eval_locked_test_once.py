@@ -49,8 +49,8 @@ OCR_META_SHA = "4111410215524af2fed4e352215f41735dc8ba9c739d31949dfd1224ea6aef19
 IMAGE_COUNT = GROUP_COUNT = 177
 GT_REGION_COUNT = 195
 PRIVATE_ROOT = Path("/workspace/private_dateloop")
-AUTH_SCHEMA = "dateloop-final-test-once-approval-v1"
-STATE_SCHEMA = "dateloop-final-test-once-audit-v1"
+AUTH_SCHEMA = "dateloop-final-test-once-approval-v2"
+STATE_SCHEMA = "dateloop-final-test-once-audit-v2"
 
 
 def digest(data: bytes) -> str:
@@ -581,6 +581,7 @@ def stage_detect(args, snapshot: Path, out: Path, rows: list, approval_sha: str)
         os.chmod(out.parent, 0o700)
         out.mkdir(parents=True, exist_ok=False, mode=0o700)
         (out / "predicted_crops").mkdir(mode=0o700)
+        check_file(args.yolo_weights, YOLO_SHA, "V1 YOLO weights")
         detector = UltralyticsDateDetector(args.yolo_weights, device="cpu",
             confidence=DETECT_CONFIDENCE, imgsz=DETECT_IMGSZ)
         records = []
@@ -623,8 +624,10 @@ def stage_detect(args, snapshot: Path, out: Path, rows: list, approval_sha: str)
             matched += sum(x is not None for x in assignments)
             records.append({"sample_id": row["sample_id"], "gt_count": len(gt_boxes),
                 "predictions": entries})
-        if regions != GT_REGION_COUNT:
-            raise E2EError("locked_test GT count does not match frozen A count")
+        if (regions != GT_REGION_COUNT
+                or state["image_object_reads"] != IMAGE_COUNT
+                or state["annotation_object_reads"] != IMAGE_COUNT):
+            raise E2EError("locked_test image/annotation/GT read counts differ from frozen contract")
         report = {
             "schema_version": "dateloop-locked-test-detector-v1", "status": "detector_completed",
             "eval_split": "locked_test", "dataset_id": DATASET_ID,
@@ -703,7 +706,13 @@ def stage_recognize(args, out: Path, approval_sha: str) -> None:
                 or doc.get("imgsz") != DETECT_IMGSZ
                 or doc.get("crop_padding") != 0
                 or doc.get("pipeline_version") != PIPELINE_VERSION
+                or doc.get("locked_test_list_sha256") != LOCK_LIST_SHA
                 or doc.get("yolo_weights_sha256") != YOLO_SHA
+                or doc.get("yolo_metadata_sha256") != YOLO_META_SHA
+                or doc.get("ocr_weights_sha256") != OCR_SHA
+                or doc.get("ocr_metadata_sha256") != OCR_META_SHA
+                or doc.get("ocr_config_sha256") != OCR_CFG_SHA
+                or doc.get("paddleocr_source_commit") != SOURCE_COMMIT
                 or doc.get("code_identity") != args.approval_fields["code_identity"]
                 or doc.get("ocr_dictionary_sha256") != args.approval_fields["ocr_dictionary_sha256"]
                 or doc.get("runtime_environment_sha256") != args.approval_fields["runtime_environment_sha256"]):
@@ -714,6 +723,8 @@ def stage_recognize(args, out: Path, approval_sha: str) -> None:
         state["status"] = "recognize_running"
         save_state(state_path, state)
         dictionary = args.ocr_dictionary
+        check_file(args.ocr_weights, OCR_SHA, "V1 OCR weights")
+        check_file(args.ocr_config, OCR_CFG_SHA, "V1 OCR config")
         check_file(dictionary, args.approval_fields["ocr_dictionary_sha256"], "OCR dictionary")
         ocr = PaddleOcrCheckpointRecognizer(
             args.ocr_weights, config=args.ocr_config,
@@ -787,6 +798,7 @@ def stage_recognize(args, out: Path, approval_sha: str) -> None:
             "matched_regions": matched,
             "predicted_regions": predictions,
             "raw_exact_matched_regions": correct,
+            "detection_box_recall_at_iou50": matched / GT_REGION_COUNT,
             "iou_threshold": IOU_THRESHOLD,
             "det_confidence": DETECT_CONFIDENCE,
             "imgsz": DETECT_IMGSZ,
