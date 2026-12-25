@@ -1,4 +1,4 @@
-"""Purely synthetic one-time locked_test gate/audit smoke; no real test objects."""
+"""Synthetic-only locked_test gate, runtime, and one-shot audit tests."""
 import hashlib
 import json
 import sys
@@ -28,6 +28,7 @@ def fixture(tmp_path, monkeypatch):
     monkeypatch.setattr(once, "IMAGE_COUNT", 1)
     monkeypatch.setattr(once, "GROUP_COUNT", 1)
     monkeypatch.setattr(once, "GT_REGION_COUNT", 1)
+
     snap = private / "final_locked_test" / once.DATASET_ID
     img = snap / "yolo/images/locked_test/test.png"
     img.parent.mkdir(parents=True)
@@ -45,30 +46,43 @@ def fixture(tmp_path, monkeypatch):
     doc["annotation_sha256"] = "sha256:" + ann_sha
     write_json(ann, doc)
     prefix = f"s3://dateloop-data/datasets/{once.DATASET_ID}/"
-    test_row = {"sample_id": "smp_fake", "group_id": "g_test", "split": "locked_test",
-                "image_uri": prefix + "yolo/images/locked_test/test.png",
-                "annotation_uri": prefix + "annotations/ann_test.json",
-                "annotation_id": "ann_test", "image_sha256": "sha256:" + sha(img),
-                "annotation_sha256": "sha256:" + ann_sha}
+    test_row = {
+        "sample_id": "smp_fake", "group_id": "g_test", "split": "locked_test",
+        "image_uri": prefix + "yolo/images/locked_test/test.png",
+        "annotation_uri": prefix + "annotations/ann_test.json",
+        "annotation_id": "ann_test", "image_sha256": "sha256:" + sha(img),
+        "annotation_sha256": "sha256:" + ann_sha,
+    }
     val_row = {"sample_id": "smp_val", "group_id": "g_val", "split": "val"}
     manifest = write_json(snap / "manifest.json", {
         "dataset_id": once.DATASET_ID, "rows": [test_row, val_row]})
     membership = write_json(snap / "locked_test_list.json", {
         "dataset_id": once.DATASET_ID,
-        "rows": [{k: test_row[k] for k in ("sample_id", "group_id", "image_sha256", "annotation_sha256")}]})
+        "rows": [{k: test_row[k] for k in (
+            "sample_id", "group_id", "image_sha256", "annotation_sha256"
+        )}]})
     monkeypatch.setattr(once, "MANIFEST_SHA", sha(manifest))
     monkeypatch.setattr(once, "LOCK_LIST_SHA", sha(membership))
+
     artifact = private / "models"
     artifact.mkdir(parents=True)
     weights_y = artifact / "best.pt"
     weights_o = artifact / "best_accuracy.pdparams"
     config_o = artifact / "resolved_config.yml"
-    for path, data in [(weights_y, "fake yolo"), (weights_o, "fake paddle"),
-                       (config_o, "Global:\n  character_dict_path: /tmp/synthetic-ocr-dict.txt\n")]:
+    source = private / "PaddleOCR"
+    dictionary = source / "ppocr/utils/ppocr_keys_v1.txt"
+    dictionary.parent.mkdir(parents=True)
+    dictionary.write_text("synthetic dictionary\n", encoding="utf-8")
+    for path, data in [(weights_y, "fake yolo"), (weights_o, "fake paddle")]:
         path.write_text(data)
+    config_o.write_text(
+        "Global:\n  character_dict_path: " + str(dictionary) + "\n",
+        encoding="utf-8",
+    )
     monkeypatch.setattr(once, "YOLO_SHA", sha(weights_y))
     monkeypatch.setattr(once, "OCR_SHA", sha(weights_o))
     monkeypatch.setattr(once, "OCR_CFG_SHA", sha(config_o))
+
     meta_y = write_json(artifact / "yolo.json", {
         "status": "completed", "dataset_version": once.TRAIN_ID,
         "dataset_manifest_sha256": once.TRAIN_SHA,
@@ -81,55 +95,112 @@ def fixture(tmp_path, monkeypatch):
         "paddleocr_source_commit": once.SOURCE_COMMIT})
     monkeypatch.setattr(once, "YOLO_META_SHA", sha(meta_y))
     monkeypatch.setattr(once, "OCR_META_SHA", sha(meta_o))
-    source = private / "PaddleOCR"
-    source.mkdir()
-    monkeypatch.setattr(once.subprocess, "check_output", lambda *a, **kw: once.SOURCE_COMMIT)
-    approval = write_json(private / "final_test_authorizations" / "a-approval.json", once.auth_fields())
-    args = SimpleNamespace(stage="preflight", snapshot=snap,
-        out=private / "evaluations" / "locked-test-once", approval=approval,
-        expected_approval_sha256=sha(approval), yolo_weights=weights_y,
-        yolo_metadata=meta_y, ocr_weights=weights_o, ocr_metadata=meta_o,
-        ocr_config=config_o, paddleocr_source=source)
-    return args, test_row
+
+    monkeypatch.setattr(
+        once.subprocess, "check_output", lambda *a, **kw: once.SOURCE_COMMIT
+    )
+    code = {"git_commit_sha": "a" * 40, "code_file_sha256": {
+        "scripts/model_evolution/eval_locked_test_once.py": "b" * 64,
+        "scripts/model_evolution/eval_real_v0_two_venvs.py": "c" * 64,
+        "scripts/model_evolution/real_backends.py": "d" * 64,
+        "scripts/model_evolution/reference_pipeline.py": "e" * 64,
+    }}
+    runtime = {
+        "schema_version": "dateloop-locked-test-runtime-v1",
+        "yolo": {"probe": {"device": "cpu", "matmul_shape": [128, 128]}},
+        "ocr": {"probe": {"device": "gpu:0", "matmul_shape": [128, 128]}},
+    }
+    monkeypatch.setattr(once, "code_identity", lambda: code)
+    monkeypatch.setattr(once, "runtime_environment_receipt", lambda *a: runtime)
+
+    approval = write_json(
+        private / "final_test_authorizations/a-approval.json",
+        once.auth_fields(sha(dictionary), once.digest_json(runtime)),
+    )
+    args = SimpleNamespace(
+        stage="preflight",
+        snapshot=snap,
+        out=private / "evaluations/locked-test-once",
+        approval=approval,
+        expected_approval_sha256=sha(approval),
+        yolo_weights=weights_y,
+        yolo_metadata=meta_y,
+        ocr_weights=weights_o,
+        ocr_metadata=meta_o,
+        ocr_config=config_o,
+        paddleocr_source=source,
+        yolo_python=private / "venv-yolo/bin/python",
+        ocr_python=private / "venv-ocr/bin/python",
+    )
+    return args, test_row, dictionary
 
 
 def test_preflight_never_opens_test_objects(tmp_path, monkeypatch):
-    a, row = fixture(tmp_path, monkeypatch)
-    img = a.snapshot / "yolo/images/locked_test/test.png"
-    ann = a.snapshot / "annotations/ann_test.json"
-    img.unlink()
-    ann.unlink()
-    snap, out, rows, approval = once.preflight(a)
-    assert len(rows) == 1 and approval == a.expected_approval_sha256
+    args, _, _ = fixture(tmp_path, monkeypatch)
+    (args.snapshot / "yolo/images/locked_test/test.png").unlink()
+    (args.snapshot / "annotations/ann_test.json").unlink()
+    snap, out, rows, approval = once.preflight(args)
+    assert len(rows) == 1 and approval == args.expected_approval_sha256
     assert not (once.PRIVATE_ROOT / "final_test_state/locked_test_once.json").exists()
 
 
 def test_mutated_authorization_fail_closed(tmp_path, monkeypatch):
-    a, _ = fixture(tmp_path, monkeypatch)
-    content = json.loads(a.approval.read_text())
+    args, _, _ = fixture(tmp_path, monkeypatch)
+    content = json.loads(args.approval.read_text())
     content["det_confidence"] = 0.3
-    write_json(a.approval, content)
-    a.expected_approval_sha256 = sha(a.approval)
-    with pytest.raises(once.E2EError, match="scope"):
-        once.preflight(a)
-    assert not a.out.exists()
+    write_json(args.approval, content)
+    args.expected_approval_sha256 = sha(args.approval)
+    with pytest.raises(once.E2EError, match="authorization scope"):
+        once.preflight(args)
+    assert not args.out.exists()
+
+
+def test_dictionary_tampering_rejected_before_test_access(tmp_path, monkeypatch):
+    args, _, dictionary = fixture(tmp_path, monkeypatch)
+    dictionary.write_text("altered dictionary\n", encoding="utf-8")
+    with pytest.raises(once.E2EError, match="authorization scope"):
+        once.preflight(args)
+    assert not (once.PRIVATE_ROOT / "final_test_state/locked_test_once.json").exists()
+
+
+def test_runtime_environment_mismatch_fails_before_detect_claim(tmp_path, monkeypatch):
+    args, _, _ = fixture(tmp_path, monkeypatch)
+    monkeypatch.setattr(once, "runtime_environment_receipt", lambda *a: {
+        "schema_version": "different-runtime",
+    })
+    with pytest.raises(once.E2EError, match="runtime environment differs"):
+        once.preflight(args)
+    assert not (once.PRIVATE_ROOT / "final_test_state/locked_test_once.json").exists()
+
+
+def test_code_commit_or_imported_source_change_rejected(tmp_path, monkeypatch):
+    args, _, _ = fixture(tmp_path, monkeypatch)
+    monkeypatch.setattr(once, "code_identity", lambda: {
+        "git_commit_sha": "f" * 40, "code_file_sha256": {},
+    })
+    with pytest.raises(once.E2EError, match="authorization scope"):
+        once.preflight(args)
 
 
 def test_cross_split_leakage_rejected(tmp_path, monkeypatch):
-    a, _ = fixture(tmp_path, monkeypatch)
-    p = a.snapshot / "manifest.json"
-    d = json.loads(p.read_text())
-    d["rows"][1]["group_id"] = "g_test"
-    write_json(p, d)
-    monkeypatch.setattr(once, "MANIFEST_SHA", sha(p))
-    write_json(a.approval, once.auth_fields())
-    a.expected_approval_sha256 = sha(a.approval)
+    args, _, dictionary = fixture(tmp_path, monkeypatch)
+    manifest_path = args.snapshot / "manifest.json"
+    manifest = json.loads(manifest_path.read_text())
+    manifest["rows"][1]["group_id"] = "g_test"
+    write_json(manifest_path, manifest)
+    monkeypatch.setattr(once, "MANIFEST_SHA", sha(manifest_path))
+    write_json(args.approval, once.auth_fields(
+        sha(dictionary), once.digest_json(once.runtime_environment_receipt(
+            args.yolo_python, args.ocr_python
+        ))
+    ))
+    args.expected_approval_sha256 = sha(args.approval)
     with pytest.raises(once.E2EError, match="group leakage"):
-        once.preflight(a)
+        once.preflight(args)
 
 
 def test_one_time_real_flow_with_synthetic_models(tmp_path, monkeypatch):
-    a, _ = fixture(tmp_path, monkeypatch)
+    args, _, _ = fixture(tmp_path, monkeypatch)
 
     class FakeDetector:
         def __init__(self, *args, **kwargs):
@@ -141,42 +212,111 @@ def test_one_time_real_flow_with_synthetic_models(tmp_path, monkeypatch):
         def __init__(self, *args, **kwargs):
             assert kwargs["device"] == "cuda:0"
         def recognize(self, image):
-            assert image.size == (20, 20)  # predicted crop, not 22x22 GT crop
+            assert image.size == (20, 20)
             return "2026", .97
 
     monkeypatch.setattr(once, "UltralyticsDateDetector", FakeDetector)
     monkeypatch.setattr(once, "PaddleOcrCheckpointRecognizer", FakeRecognizer)
-    snap, out, rows, ap = once.preflight(a)
-    once.stage_detect(a, snap, out, rows, ap)
-    state = once.read_dict(once.PRIVATE_ROOT / "final_test_state/locked_test_once.json")
+    snapshot, out, rows, approval = once.preflight(args)
+    once.stage_detect(args, snapshot, out, rows, approval)
+    state_path = once.PRIVATE_ROOT / "final_test_state/locked_test_once.json"
+    state = once.read_dict(state_path)
     assert state["status"] == "detector_completed"
     assert state["image_object_reads"] == 1
     assert state["annotation_object_reads"] == 1
-    with pytest.raises(FileExistsError):
-        once.stage_detect(a, snap, out, rows, ap)
-    a.stage = "recognize"
-    once.stage_recognize(a, out, ap)
+
+    args.stage = "recognize"
+    once.preflight(args)
+    once.stage_recognize(args, out, approval)
     report = once.read_dict(out / "e2e_locked_test_report.json")
     assert report["status"] == "completed"
     assert report["eval_split"] == "locked_test"
     assert report["e2e_raw_text_exact_recall_at_iou50"] == 1
     assert report["fully_correct_image_rate"] == 1
-    with pytest.raises(once.E2EError):
-        once.stage_recognize(a, out, ap)
+    assert report["ocr_dictionary_sha256"] == args.approval_fields["ocr_dictionary_sha256"]
+    with pytest.raises(FileExistsError):
+        once.stage_recognize(args, out, approval)
+
+
+def test_recognize_claim_is_consumed_when_runtime_fails(tmp_path, monkeypatch):
+    args, _, _ = fixture(tmp_path, monkeypatch)
+
+    class FakeDetector:
+        def __init__(self, *a, **kw): pass
+        def detect(self, image):
+            return [{"xyxy": [10, 10, 30, 30], "confidence": .95, "class_id": 0}]
+
+    monkeypatch.setattr(once, "UltralyticsDateDetector", FakeDetector)
+    snapshot, out, rows, approval = once.preflight(args)
+    once.stage_detect(args, snapshot, out, rows, approval)
+    args.stage = "recognize"
+    once.preflight(args)
+    def fail_runtime(*a):
+        raise once.E2EError("Paddle GPU unavailable")
+    monkeypatch.setattr(once, "runtime_environment_receipt", fail_runtime)
+    with pytest.raises(once.E2EError, match="Paddle GPU unavailable"):
+        once.stage_recognize(args, out, approval)
+    state = once.read_dict(once.PRIVATE_ROOT / "final_test_state/locked_test_once.json")
+    assert state["status"] == "failed"
+    assert (once.PRIVATE_ROOT / "final_test_state/locked_test_recognize_once.claim").is_file()
+    with pytest.raises(FileExistsError):
+        once.stage_recognize(args, out, approval)
 
 
 def test_failure_consumes_claim_and_blocks_retry(tmp_path, monkeypatch):
-    a, _ = fixture(tmp_path, monkeypatch)
-    # Simulate tampered sample after A's metadata has been frozen.
+    args, _, _ = fixture(tmp_path, monkeypatch)
     Image.new("RGB", (60, 60), "black").save(
-        a.snapshot / "yolo/images/locked_test/test.png")
-    monkeypatch.setattr(once, "UltralyticsDateDetector", lambda *a, **kw: object())
-    snap, out, rows, approval = once.preflight(a)
+        args.snapshot / "yolo/images/locked_test/test.png"
+    )
+
+    class FakeDetector:
+        def __init__(self, *a, **kw): pass
+
+    monkeypatch.setattr(once, "UltralyticsDateDetector", FakeDetector)
+    snapshot, out, rows, approval = once.preflight(args)
     with pytest.raises(once.E2EError, match="image SHA mismatch"):
-        once.stage_detect(a, snap, out, rows, approval)
+        once.stage_detect(args, snapshot, out, rows, approval)
     state = once.read_dict(once.PRIVATE_ROOT / "final_test_state/locked_test_once.json")
     assert state["status"] == "failed"
     assert state["image_object_reads"] == 1
     assert state["annotation_object_reads"] == 0
     with pytest.raises(FileExistsError):
-        once.stage_detect(a, snap, out, rows, approval)
+        once.stage_detect(args, snapshot, out, rows, approval)
+
+
+def test_atomic_state_update_ignores_stale_fixed_tmp(tmp_path):
+    state_path = tmp_path / "private/state.json"
+    once.save_state(state_path, {"status": "first"}, create=True)
+    stale = state_path.with_suffix(".tmp")
+    stale.write_text("stale crash residue", encoding="utf-8")
+    once.save_state(state_path, {"status": "second"})
+    assert once.read_dict(state_path)["status"] == "second"
+    assert stale.read_text(encoding="utf-8") == "stale crash residue"
+
+
+def test_runtime_receipt_records_both_venvs_and_kernel_smokes(tmp_path, monkeypatch):
+    yolo = tmp_path / "yolo-python"
+    ocr = tmp_path / "ocr-python"
+    for path in (yolo, ocr):
+        path.write_text("synthetic executable", encoding="utf-8")
+        path.chmod(0o755)
+
+    def fake_run(command, **kwargs):
+        if command[1] == "-c":
+            if command[0] == str(yolo.resolve()):
+                payload = "DATELOOP_YOLO_RUNTIME=" + json.dumps({
+                    "torch": "synthetic", "device": "cpu", "matmul_shape": [128, 128]
+                })
+            else:
+                payload = "DATELOOP_OCR_RUNTIME=" + json.dumps({
+                    "paddle": "synthetic", "cuda_build": True,
+                    "device": "gpu:0", "matmul_shape": [128, 128]
+                })
+            return SimpleNamespace(returncode=0, stdout=payload, stderr="")
+        return SimpleNamespace(returncode=0, stdout="synthetic==1\n", stderr="")
+
+    monkeypatch.setattr(once.subprocess, "run", fake_run)
+    receipt = once.runtime_environment_receipt(yolo, ocr)
+    assert receipt["yolo"]["probe"]["device"] == "cpu"
+    assert receipt["ocr"]["probe"]["device"] == "gpu:0"
+    assert len(once.digest_json(receipt)) == 64
