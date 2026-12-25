@@ -13,6 +13,7 @@ import io
 import json
 import os
 import subprocess
+import tempfile
 from pathlib import Path
 
 from PIL import Image
@@ -70,7 +71,49 @@ def private_path(path: Path, prefix: Path) -> Path:
     return path
 
 
-def auth_fields() -> dict:
+CODE_PATHS = (
+    "scripts/model_evolution/eval_locked_test_once.py",
+    "scripts/model_evolution/eval_real_v0_two_venvs.py",
+    "scripts/model_evolution/real_backends.py",
+    "scripts/model_evolution/reference_pipeline.py",
+)
+
+
+def digest_json(value: dict) -> str:
+    payload = json.dumps(value, ensure_ascii=False, sort_keys=True,
+                         separators=(",", ":"), allow_nan=False).encode("utf-8")
+    return digest(payload)
+
+
+def code_identity() -> dict:
+    """Bind evaluator/backend/pipeline source to one clean immutable commit."""
+    root = Path(__file__).resolve().parents[2]
+    commit = subprocess.check_output(
+        ["git", "-C", str(root), "rev-parse", "HEAD"], text=True
+    ).strip()
+    dirty = subprocess.check_output(
+        ["git", "-C", str(root), "status", "--porcelain", "--untracked-files=no"],
+        text=True,
+    ).strip()
+    if dirty:
+        raise E2EError("tracked working tree is dirty; use the exact reviewed commit")
+    hashes = {}
+    for relative in CODE_PATHS:
+        source = root / relative
+        if not source.is_file():
+            raise E2EError("required evaluator source missing: " + relative)
+        hashes[relative] = sha_file(source)
+    return {"git_commit_sha": commit, "code_file_sha256": hashes}
+
+
+def auth_fields(ocr_dictionary_sha256: str, runtime_environment_sha256: str) -> dict:
+    for label, value in (
+        ("OCR dictionary", ocr_dictionary_sha256),
+        ("runtime environment", runtime_environment_sha256),
+    ):
+        if (not isinstance(value, str) or len(value) != 64
+                or not all(c in "0123456789abcdef" for c in value)):
+            raise E2EError(label + " SHA-256 must be independently frozen")
     return {
         "schema_version": AUTH_SCHEMA,
         "status": "approved",
@@ -85,6 +128,9 @@ def auth_fields() -> dict:
         "yolo_metadata_sha256": YOLO_META_SHA,
         "ocr_metadata_sha256": OCR_META_SHA,
         "runner_sha256": sha_file(Path(__file__)),
+        "code_identity": code_identity(),
+        "ocr_dictionary_sha256": ocr_dictionary_sha256,
+        "runtime_environment_sha256": runtime_environment_sha256,
         "expected_images": IMAGE_COUNT,
         "expected_groups": GROUP_COUNT,
         "expected_regions": GT_REGION_COUNT,
@@ -96,16 +142,18 @@ def auth_fields() -> dict:
     }
 
 
-def validated_approval(path: Path, independent_hash: str) -> dict:
+def validated_approval(path: Path, independent_hash: str,
+                       dictionary_sha256: str, runtime_sha256: str) -> dict:
     if len(independent_hash) != 64 or not all(c in "0123456789abcdef" for c in independent_hash):
         raise E2EError("an independently supplied approval SHA-256 is mandatory")
     if sha_file(path) != independent_hash:
         raise E2EError("A approval SHA-256 mismatch")
     obj = read_dict(path)
-    expected = auth_fields()
+    expected = auth_fields(dictionary_sha256, runtime_sha256)
     if obj != expected:
-        raise E2EError("A authorization scope/immutable candidate/runner mismatch")
+        raise E2EError("A authorization scope/code/dependency/runtime/candidate mismatch")
     return obj
+
 
 
 def frozen_test_rows(snapshot: Path) -> list[dict]:
@@ -143,13 +191,79 @@ def check_file(path: Path, sha: str, role: str) -> None:
         raise E2EError(role + " SHA-256 mismatch")
 
 
-def preflight(args) -> tuple[Path, Path, list[dict], str]:
-    private = PRIVATE_ROOT.resolve()
-    snapshot = private_path(args.snapshot, private / "final_locked_test")
-    output = private_path(args.out, private / "evaluations")
-    private_path(args.approval, private / "final_test_authorizations")
-    validated_approval(args.approval, args.expected_approval_sha256)
-    rows = frozen_test_rows(snapshot)  # METADATA ONLY, no image/GT object reads
+def resolve_ocr_dictionary(config_path: Path, paddleocr_source: Path) -> Path:
+    import yaml
+    config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+    dictionary_value = (config.get("Global", {}).get("character_dict_path")
+                        if isinstance(config, dict) else None)
+    if not isinstance(dictionary_value, str) or not dictionary_value:
+        raise E2EError("resolved OCR config has no character dictionary")
+    raw = Path(dictionary_value).expanduser()
+    if not raw.is_absolute():
+        raw = paddleocr_source / raw
+    dictionary = raw.resolve()
+    source = paddleocr_source.resolve()
+    if not dictionary.is_relative_to(source) or not dictionary.is_file():
+        raise E2EError("OCR dictionary must be a file inside the pinned PaddleOCR source")
+    return dictionary
+
+
+def runtime_environment_receipt(yolo_python: Path, ocr_python: Path) -> dict:
+    """Exercise CPU Torch/Ultralytics and the actual Paddle CUDA kernel before test access."""
+    yolo_script = "\n".join([
+        "import json,sys,torch,ultralytics",
+        "x=torch.randn([128,128],device='cpu'); y=torch.matmul(x,x); shape=list(y.numpy().shape)",
+        "assert shape == [128,128]",
+        "print('DATELOOP_YOLO_RUNTIME='+json.dumps({'python':sys.version.split()[0],"
+        "'torch':torch.__version__,'ultralytics':ultralytics.__version__,"
+        "'device':'cpu','matmul_shape':shape},sort_keys=True))",
+    ])
+    ocr_script = "\n".join([
+        "import json,sys,paddle",
+        "assert paddle.is_compiled_with_cuda(), 'Paddle is not CUDA-enabled'",
+        "paddle.set_device('gpu:0')",
+        "x=paddle.randn([128,128]); y=paddle.matmul(x,x); shape=list(y.numpy().shape)",
+        "assert shape == [128,128] and paddle.get_device() == 'gpu:0'",
+        "print('DATELOOP_OCR_RUNTIME='+json.dumps({'python':sys.version.split()[0],"
+        "'paddle':paddle.__version__,'cuda_build':True,'device':paddle.get_device(),"
+        "'matmul_shape':shape},sort_keys=True))",
+    ])
+
+    def probe(interpreter_path: Path, script: str, marker: str, label: str) -> dict:
+        interpreter = interpreter_path.expanduser().resolve()
+        if not interpreter.is_file() or not os.access(interpreter, os.X_OK):
+            raise E2EError(label + " Python interpreter is unavailable")
+        result = subprocess.run(
+            [str(interpreter), "-c", script], capture_output=True, text=True,
+            timeout=120, check=False,
+        )
+        if result.returncode != 0:
+            raise E2EError(label + " runtime preflight failed: " + result.stderr[-1200:])
+        lines = [line[len(marker):] for line in result.stdout.splitlines()
+                 if line.startswith(marker)]
+        if len(lines) != 1:
+            raise E2EError(label + " runtime preflight returned no unique receipt")
+        packages = subprocess.run(
+            [str(interpreter), "-m", "pip", "freeze", "--all"],
+            capture_output=True, text=True, timeout=120, check=False,
+        )
+        if packages.returncode != 0:
+            raise E2EError(label + " package inventory failed: " + packages.stderr[-1200:])
+        return {
+            "interpreter": str(interpreter),
+            "interpreter_sha256": sha_file(interpreter),
+            "package_inventory_sha256": digest(packages.stdout.encode("utf-8")),
+            "probe": json.loads(lines[0]),
+        }
+
+    return {
+        "schema_version": "dateloop-locked-test-runtime-v1",
+        "yolo": probe(yolo_python, yolo_script, "DATELOOP_YOLO_RUNTIME=", "YOLO"),
+        "ocr": probe(ocr_python, ocr_script, "DATELOOP_OCR_RUNTIME=", "OCR"),
+    }
+
+
+def candidate_inputs(args) -> Path:
     for path, expected, role in (
         (args.yolo_weights, YOLO_SHA, "V1 YOLO weights"),
         (args.yolo_metadata, YOLO_META_SHA, "V1 YOLO metadata"),
@@ -170,31 +284,79 @@ def preflight(args) -> tuple[Path, Path, list[dict], str]:
             or ocr_meta.get("resolved_config_sha256") != OCR_CFG_SHA
             or ocr_meta.get("paddleocr_source_commit") != SOURCE_COMMIT):
         raise E2EError("V1 Active training provenance mismatch")
-    if not args.paddleocr_source.is_dir():
+    source = args.paddleocr_source.resolve()
+    if not source.is_dir():
         raise E2EError("PaddleOCR source missing")
     commit = subprocess.check_output(
-        ["git", "-C", str(args.paddleocr_source), "rev-parse", "HEAD"], text=True
+        ["git", "-C", str(source), "rev-parse", "HEAD"], text=True
     ).strip()
     if commit != SOURCE_COMMIT:
         raise E2EError("PaddleOCR source commit mismatch")
+    return resolve_ocr_dictionary(args.ocr_config, source)
+
+
+def approval_template(args) -> tuple[dict, dict]:
+    dictionary = candidate_inputs(args)
+    runtime = runtime_environment_receipt(args.yolo_python, args.ocr_python)
+    return auth_fields(sha_file(dictionary), digest_json(runtime)), runtime
+
+
+def preflight(args) -> tuple[Path, Path, list[dict], str]:
+    private = PRIVATE_ROOT.resolve()
+    snapshot = private_path(args.snapshot, private / "final_locked_test")
+    output = private_path(args.out, private / "evaluations")
+    private_path(args.approval, private / "final_test_authorizations")
+    dictionary = candidate_inputs(args)
+    approval_doc = read_dict(args.approval)
+    runtime_sha = approval_doc.get("runtime_environment_sha256")
+    approval = validated_approval(
+        args.approval, args.expected_approval_sha256,
+        sha_file(dictionary), runtime_sha,
+    )
+    # Runtime is checked before any locked object read. Recognition claims first,
+    # then rechecks so a late GPU failure permanently consumes the recognition stage.
+    if args.stage != "recognize":
+        runtime = runtime_environment_receipt(args.yolo_python, args.ocr_python)
+        if digest_json(runtime) != approval["runtime_environment_sha256"]:
+            raise E2EError("YOLO/OCR runtime environment differs from A-approved receipt")
+    rows = frozen_test_rows(snapshot)  # METADATA ONLY, no image/GT object reads
     state_file = private / "final_test_state" / "locked_test_once.json"
     if args.stage == "preflight" and state_file.exists():
         raise E2EError("one-time final test was already claimed")
+    args.ocr_dictionary = dictionary
+    args.approval_fields = approval
     return snapshot, output, rows, args.expected_approval_sha256
+
 
 
 def save_state(path: Path, state: dict, *, create: bool = False) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
+    payload = json.dumps(state, indent=2, sort_keys=True) + "\n"
     if create:
-        with path.open("x", encoding="utf-8") as f:
-            json.dump(state, f, indent=2, sort_keys=True)
-            f.write("\n")
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(payload)
+            f.flush()
+            os.fsync(f.fileno())
     else:
-        temp = path.with_suffix(".tmp")
-        with temp.open("x", encoding="utf-8") as f:
-            json.dump(state, f, indent=2, sort_keys=True)
-            f.write("\n")
-        os.replace(temp, path)
+        fd, temporary = tempfile.mkstemp(
+            prefix="." + path.name + ".", suffix=".tmp", dir=str(path.parent)
+        )
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write(payload)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(temporary, path)
+        finally:
+            if os.path.exists(temporary):
+                os.unlink(temporary)
+    directory_fd = os.open(path.parent, os.O_RDONLY)
+    try:
+        os.fsync(directory_fd)
+    finally:
+        os.close(directory_fd)
+
 
 
 def stage_claim(args, output: Path, approval_sha: str) -> tuple[Path, dict]:
@@ -315,12 +477,26 @@ def stage_detect(args, snapshot: Path, out: Path, rows: list, approval_sha: str)
 
 def stage_recognize(args, out: Path, approval_sha: str) -> None:
     state_path = PRIVATE_ROOT.resolve() / "final_test_state/locked_test_once.json"
-    state = read_dict(state_path)
-    if (state.get("status") != "detector_completed"
-            or state.get("out") != str(out)
-            or state.get("approval_sha256") != approval_sha
-            or state.get("runner_sha256") != sha_file(Path(__file__))):
-        raise E2EError("no valid one-time detector claim; resume/retry forbidden")
+    claim_path = PRIVATE_ROOT.resolve() / "final_test_state/locked_test_recognize_once.claim"
+    claim = {
+        "schema_version": STATE_SCHEMA,
+        "status": "recognize_claimed",
+        "approval_sha256": approval_sha,
+        "runner_sha256": sha_file(Path(__file__)),
+    }
+    # O_EXCL is the non-reentrant claim; it remains after success or failure.
+    save_state(claim_path, claim, create=True)
+    state = None
+    try:
+        state = read_dict(state_path)
+        if (state.get("status") != "detector_completed"
+                or state.get("out") != str(out)
+                or state.get("approval_sha256") != approval_sha
+                or state.get("runner_sha256") != sha_file(Path(__file__))):
+            raise E2EError("no valid one-time detector claim; resume/retry forbidden")
+        runtime = runtime_environment_receipt(args.yolo_python, args.ocr_python)
+        if digest_json(runtime) != args.approval_fields["runtime_environment_sha256"]:
+            raise E2EError("YOLO/OCR runtime environment differs from A-approved receipt")
     detector_file = out / "detector_stage.json"
     if sha_file(detector_file) != state.get("detector_stage_sha256"):
         raise E2EError("detector stage mutated")
@@ -338,12 +514,10 @@ def stage_recognize(args, out: Path, approval_sha: str) -> None:
         raise E2EError("detector stage protocol mismatch")
     if (out / "e2e_locked_test_report.json").exists():
         raise FileExistsError("final test report exists; never overwrite")
-    state["status"] = "recognize_running"
-    save_state(state_path, state)
-    try:
-        import yaml
-        cfg = yaml.safe_load(args.ocr_config.read_text(encoding="utf-8"))
-        dictionary = Path(cfg["Global"]["character_dict_path"])
+        state["status"] = "recognize_running"
+        save_state(state_path, state)
+        dictionary = args.ocr_dictionary
+        check_file(dictionary, args.approval_fields["ocr_dictionary_sha256"], "OCR dictionary")
         ocr = PaddleOcrCheckpointRecognizer(args.ocr_weights, config=args.ocr_config,
             dictionary=dictionary, paddleocr_source=args.paddleocr_source, device="cuda:0")
         matched = correct = predictions = correct_images = 0
@@ -406,25 +580,62 @@ def stage_recognize(args, out: Path, approval_sha: str) -> None:
         print(json.dumps({k: v for k, v in report.items() if k != "rows"}, indent=2))
         print("LOCKED TEST E2E: PASS")
     except BaseException:
-        state["status"] = "failed"
-        save_state(state_path, state)
+        try:
+            if state is None:
+                state = read_dict(state_path)
+            state["status"] = "failed"
+            save_state(state_path, state)
+        except BaseException:
+            pass
         raise
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--stage", choices=("preflight", "detect", "recognize"), required=True)
-    parser.add_argument("--snapshot", required=True, type=Path)
-    parser.add_argument("--out", required=True, type=Path)
-    parser.add_argument("--approval", required=True, type=Path)
-    parser.add_argument("--expected-approval-sha256", required=True)
-    parser.add_argument("--yolo-weights", required=True, type=Path)
-    parser.add_argument("--yolo-metadata", required=True, type=Path)
-    parser.add_argument("--ocr-weights", required=True, type=Path)
-    parser.add_argument("--ocr-metadata", required=True, type=Path)
-    parser.add_argument("--ocr-config", required=True, type=Path)
-    parser.add_argument("--paddleocr-source", required=True, type=Path)
+    parser.add_argument("--stage", choices=("runtime-smoke", "approval-template",
+        "preflight", "detect", "recognize"), required=True)
+    parser.add_argument("--snapshot", type=Path)
+    parser.add_argument("--out", type=Path)
+    parser.add_argument("--approval", type=Path)
+    parser.add_argument("--expected-approval-sha256")
+    parser.add_argument("--yolo-weights", type=Path)
+    parser.add_argument("--yolo-metadata", type=Path)
+    parser.add_argument("--ocr-weights", type=Path)
+    parser.add_argument("--ocr-metadata", type=Path)
+    parser.add_argument("--ocr-config", type=Path)
+    parser.add_argument("--paddleocr-source", type=Path)
+    parser.add_argument("--yolo-python", type=Path)
+    parser.add_argument("--ocr-python", type=Path)
     args = parser.parse_args(argv)
+
+    if args.stage == "runtime-smoke":
+        if args.yolo_python is None or args.ocr_python is None:
+            parser.error("runtime-smoke requires --yolo-python and --ocr-python")
+        receipt = runtime_environment_receipt(args.yolo_python, args.ocr_python)
+        print(json.dumps({"receipt": receipt, "receipt_sha256": digest_json(receipt)},
+                         ensure_ascii=False, indent=2))
+        return
+
+    candidate_required = (
+        "yolo_weights", "yolo_metadata", "ocr_weights", "ocr_metadata",
+        "ocr_config", "paddleocr_source", "yolo_python", "ocr_python",
+    )
+    missing = [name for name in candidate_required if getattr(args, name) is None]
+    if missing:
+        parser.error("missing required candidate/runtime arguments: " + ", ".join(missing))
+
+    if args.stage == "approval-template":
+        template, runtime = approval_template(args)
+        print(json.dumps({
+            "approval": template,
+            "runtime_receipt": runtime,
+            "runtime_receipt_sha256": digest_json(runtime),
+        }, ensure_ascii=False, indent=2))
+        return
+
+    for name in ("snapshot", "out", "approval", "expected_approval_sha256"):
+        if getattr(args, name) is None:
+            parser.error("--" + name.replace("_", "-") + " is required for this stage")
     snapshot, out, rows, approval_hash = preflight(args)
     if args.stage == "preflight":
         print("LOCKED TEST METADATA/PERMISSION PREFLIGHT: PASS (0 test objects read)")
@@ -432,6 +643,8 @@ def main(argv=None):
         stage_detect(args, snapshot, out, rows, approval_hash)
     else:
         stage_recognize(args, out, approval_hash)
+
+
 
 
 if __name__ == "__main__":
