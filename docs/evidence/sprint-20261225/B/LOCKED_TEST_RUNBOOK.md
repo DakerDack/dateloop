@@ -1,21 +1,160 @@
 # B locked_test final E2E: single-use runner and A approval protocol
 
-**Status: code and synthetic smoke only. Real locked_test has NOT run; no test objects have been released.**
+**Current status: hardened code submitted for CI/review; synthetic tests are not real-backend evidence. Real locked_test has NOT run, no locked_test objects have been released, and A has NOT issued the final approval SHA.**
 
-The final candidate is V1 Active, selected using the frozen 177-image/191-GT VAL. The final test is 177 images / 177 independent groups (195 OCR locations per A's frozen metadata), and is **not** used for tuning. The runner reuses the existing `match_boxes`, `reviewed_targets`, `crop_xyxy`, and real YOLO/PP-OCRv5 backends, with confidence 0.25, IoU 0.5, imgsz 640, and padding 0. Detection is CPU due to the actual V100/PyTorch CC mismatch; OCR is Paddle GPU (`cuda:0`) after a successful V100 smoke. There is no test-object download implementation in this runner.
+The final candidate remains V1 Active, selected using the common frozen VAL. The final test remains the frozen V0 dataset ds_01M7Z8YXMFND3K9ZVA0MRFZ4F8; locked_test contains 177 images / 177 independent groups / 195 expected GT date regions. The runner does not download test objects. A must stage the separately authorized, byte-identical, read-only snapshot.
 
-## Before A grants final access
+Fixed inference contract: YOLO CPU (V100 CC 7.0 is unsupported by the installed PyTorch CUDA build), PaddleOCR GPU cuda:0 (the V100 Paddle 3.2.0 GPU matmul smoke previously passed), confidence 0.25, IoU 0.50, imgsz 640, crop padding 0, pipeline b-raw-date-pipeline-v0.1. No threshold/model changes and no test-based tuning.
 
-1. Review `scripts/model_evolution/eval_locked_test_once.py` and run `python -m pytest tests/test_eval_locked_test_once.py -q` using *only synthetic fixtures*. These exercise preflight without test objects, A authorization/hash rejection, group leakage rejection, predicted-crop E2E, one-time claim and read audit, failure-consumes-claim semantics.
-2. Fix the runner **before** A issues authorization, then freeze the Git commit and SHA-256 of the runner file. Any subsequent change invalidates A's authorization.
-3. A retains the frozen V0 dataset metadata: dataset ID `ds_01M7Z8YXMFND3K9ZVA0MRFZ4F8`, manifest SHA `0c164ca...52602`, locked_test_list SHA `0d1eb050...168189`, test group count 177. Verify the corresponding private full files and group identity (the runner does this in metadata-only preflight).
-4. The operator privately constructs `approval.json` with **exactly** the keys/values returned by `auth_fields()` in the frozen runner; A reviews and signs off on that exact file hash and controlled test data transfer. **Only A may issue the final authorization.** `status=approved` by itself is not evidence of A approval: the independent SHA-256 must be communicated by A outside the runner and checked using `--expected-approval-sha256`.
-5. A's controlled one-time, read-only release stages the approved objects outside Git under `/workspace/private_dateloop/final_locked_test/<dataset_id>/`, with byte-identical `manifest.json`, `locked_test_list.json`, `yolo/images/locked_test/...` and `annotations/...`. If that private channel is unavailable, report BLOCKED; do not use VAL snapshot or upload raw assets to GitHub.
+## 1. Code gates added in this revision
 
-## Final execution (only AFTER explicit A release)
+- Approval binds the immutable repository commit and SHA-256 of the locked-test runner, VAL evaluator, real backend adapters, and reference pipeline.
+- Approval binds the actual OCR dictionary SHA-256 and a runtime receipt for both venvs. The receipt includes interpreter binary SHA, package-inventory SHA, Python/framework versions, CPU Torch matmul, and Paddle CUDA matmul on gpu:0.
+- The OCR dictionary must resolve to a regular file inside the clean, pinned PaddleOCR source checkout (b03f46425e8ff4442b268ce449e3eef758146cd4).
+- preflight and detect verify the approved runtime before any locked image/annotation read. recognize first creates its own permanent O_EXCL claim, then rechecks runtime; failure consumes the recognition claim.
+- The state guard uses mode 0600 files in a mode 0700 state directory. State updates use unique temporary files, fsync, and atomic replacement.
+- The manifest, locked-test list, images, and annotations must be regular read-only files. The detector and final report bind the same code, dictionary, and runtime identities.
+- Final report requires exactly 177 image reads and 177 annotation reads, and exactly 177 evaluated rows. Any failure leaves the permanent guard in place.
 
-All commands require the same `--snapshot`, `--out`, `--approval`, `--expected-approval-sha256`, `--yolo-weights`, `--yolo-metadata`, `--ocr-weights`, `--ocr-metadata`, `--ocr-config`, `--paddleocr-source`. Use V1 Active **official** weights and metadata, not OCR recovery weights. No auto-retry. First `--stage preflight` validates immutable metadata and both weights without reading a single test image/annotation; `--stage detect` claims `/workspace/private_dateloop/final_test_state/locked_test_once.json` exclusively *before* the first image/annotation read; `--stage recognize` only continues that claimed run and writes `e2e_locked_test_report.json` with its access counts. Detection and recognition must run in the matching YOLO and OCR venvs, respectively.
+## 2. Synthetic CI tests
 
-Outputs/guard/predicted crops/row-level text remain under `/workspace/private_dateloop` and never enter Git. If any stage fails, keep its one-time claim and error evidence and **do not retry** without an explicit new A decision. The audit counts attempted image and annotation file reads; staging/download audit must be supplied independently by A. Publish only aggregated metrics, exact artifact SHA-256, runner commit, permission hash and redacted access counters. Never report VAL figures as TEST.
+After checking out the exact PR branch in Cloud Studio, run:
 
-**Review limitations:** synthetic mocks do not demonstrate true test performance. The explicit A authorization and private object release are not available yet. This code does not cryptographically authenticate the author's identity; reliance is on the independently A-communicated approval SHA and controlled transfer. This code must receive C/B technical review before any locked object access.
+~~~bash
+cd /workspace/dateloop
+git status --short
+python -m pytest tests/test_eval_locked_test_once.py -q
+python -m py_compile scripts/model_evolution/eval_locked_test_once.py
+~~~
+
+The synthetic tests cover metadata-only preflight, writable-snapshot rejection, approval tampering, dictionary tampering, runtime mismatch, code identity mismatch, group leakage, predicted-crop OCR flow, one-time detect/recognize claims, failure-consumes-claim, atomic state updates, and the VAL-only backend-smoke path. They do not prove real model inference.
+
+## 3. Required real-backend smoke on frozen VAL only
+
+This step is mandatory before A issues final authorization. It exercises the actual V1 YOLO CPU backend, actual predicted-box crop code, and actual V1 PaddleOCR GPU backend using the already-approved V0 Gate1 VAL snapshot. It does not read any locked_test image or annotation.
+
+~~~bash
+cd /workspace/dateloop
+
+V0_SNAPSHOT=/workspace/private_dateloop/v0_gate1/ds_01M7Z8YXMFND3K9ZVA0MRFZ4F8
+SMOKE_OUT=/workspace/private_dateloop/evaluations/locked-test-backend-smoke-v1-r01
+
+YOLO_PY=/workspace/dateloop/.venv-yolo/bin/python
+OCR_PY=/workspace/dateloop/.venv-ocr/bin/python
+PADDLEOCR_SOURCE=/workspace/dateloop/third_party/PaddleOCR
+
+YOLO_WEIGHTS=/workspace/dateloop/outputs/model_evolution/v1-offline-r01-active-yolo/train/weights/best.pt
+YOLO_META=/workspace/dateloop/outputs/model_evolution/v1-offline-r01-active-yolo/train/run_metadata.json
+OCR_WEIGHTS=/workspace/dateloop/outputs/model_evolution/v1-offline-r01-active-ocr/ocr/weights/best_accuracy.pdparams
+OCR_META=/workspace/dateloop/outputs/model_evolution/v1-offline-r01-active-ocr/ocr/run_metadata.json
+OCR_CONFIG=/workspace/dateloop/outputs/model_evolution/v1-offline-r01-active-ocr/ocr/resolved_config.yml
+
+COMMON_ARGS=(
+  --snapshot "$V0_SNAPSHOT"
+  --out "$SMOKE_OUT"
+  --yolo-weights "$YOLO_WEIGHTS"
+  --yolo-metadata "$YOLO_META"
+  --ocr-weights "$OCR_WEIGHTS"
+  --ocr-metadata "$OCR_META"
+  --ocr-config "$OCR_CONFIG"
+  --paddleocr-source "$PADDLEOCR_SOURCE"
+  --yolo-python "$YOLO_PY"
+  --ocr-python "$OCR_PY"
+)
+
+"$YOLO_PY" scripts/model_evolution/eval_locked_test_once.py \
+  --stage val-smoke-detect "\${COMMON_ARGS[@]}"
+
+"$OCR_PY" scripts/model_evolution/eval_locked_test_once.py \
+  --stage val-smoke-recognize "\${COMMON_ARGS[@]}"
+
+cat "$SMOKE_OUT/val_backend_smoke_report.json"
+~~~
+
+Expected evidence: status=passed, eval_split=val, at least one real predicted crop recognized by PaddleOCR, and locked_test_object_reads=0. Preserve the private smoke output and send the redacted report plus its SHA to A/C. This is a backend integration smoke, not a VAL accuracy report and not a final-test result.
+
+## 4. Build the exact A approval template
+
+Run only after the VAL backend smoke passes and the repository/PaddleOCR source trees are clean. The template command checks the V1 candidate artifacts, OCR dictionary, exact code commit, both runtime environments, and package inventories. It does not require or inspect locked_test data.
+
+~~~bash
+cd /workspace/dateloop
+mkdir -p /workspace/private_dateloop/final_test_authorizations
+
+"$YOLO_PY" scripts/model_evolution/eval_locked_test_once.py \
+  --stage approval-template \
+  --yolo-weights "$YOLO_WEIGHTS" --yolo-metadata "$YOLO_META" \
+  --ocr-weights "$OCR_WEIGHTS" --ocr-metadata "$OCR_META" \
+  --ocr-config "$OCR_CONFIG" --paddleocr-source "$PADDLEOCR_SOURCE" \
+  --yolo-python "$YOLO_PY" --ocr-python "$OCR_PY" \
+  > /workspace/private_dateloop/final_test_authorizations/approval-template.json
+
+"$YOLO_PY" - <<'PY'
+import json
+from pathlib import Path
+root = Path("/workspace/private_dateloop/final_test_authorizations")
+template = json.loads((root / "approval-template.json").read_text())
+(root / "approval.json").write_text(
+    json.dumps(template["approval"], ensure_ascii=False, indent=2) + "\n"
+)
+print("Runtime receipt SHA256:", template["runtime_receipt_sha256"])
+print("Approval fields:", sorted(template["approval"]))
+PY
+
+sha256sum /workspace/private_dateloop/final_test_authorizations/approval.json
+~~~
+
+Send A the complete approval-template.json (or its runtime_receipt and exact approval object), VAL smoke receipt, new PR head, and the independently computed approval.json SHA-256. Do not self-authorize. A must independently inspect the commit, all source/dependency/dictionary hashes, runtime receipt, private directory policy, and the zero initial object-access audit, then issue the approval SHA outside the runner. A's earlier conditional authorization is not the final approval.
+
+## 5. A-controlled release and metadata-only preflight
+
+Only after A issues the final approval SHA may A stage the byte-identical frozen snapshot under:
+
+~~~
+/workspace/private_dateloop/final_locked_test/ds_01M7Z8YXMFND3K9ZVA0MRFZ4F8/
+~~~
+
+It must contain the exact manifest.json, locked_test_list.json, 177 yolo/images/locked_test/... files and 177 annotations/... files. Files must be regular and read-only (no write permission bits). A separately records the private transfer/staging audit and confirms the initial test-object access count is zero. Do not upload test data to GitHub.
+
+Set the same COMMON_ARGS above, plus:
+
+~~~bash
+APPROVAL=/workspace/private_dateloop/final_test_authorizations/approval.json
+APPROVAL_SHA256='<A independently communicated 64-character SHA-256>'
+FINAL_OUT=/workspace/private_dateloop/evaluations/locked-test-v1-active-once-r01
+~~~
+
+Then run the metadata-only preflight in the YOLO venv:
+
+~~~bash
+"$YOLO_PY" scripts/model_evolution/eval_locked_test_once.py \
+  --stage preflight "\${COMMON_ARGS[@]}" \
+  --approval "$APPROVAL" --expected-approval-sha256 "$APPROVAL_SHA256" \
+  --out "$FINAL_OUT"
+~~~
+
+Expected output is LOCKED TEST METADATA/PERMISSION PREFLIGHT: PASS (0 test objects read). This verifies approval, full source identity, V1 artifacts, dictionary, both runtime environments, frozen manifest/list membership, 177 groups, and read-only metadata. It does not open any test image or annotation.
+
+## 6. Exactly one formal detect → recognize run
+
+Only after preflight PASS and A's private transfer audit is accepted:
+
+~~~bash
+# YOLO venv: this permanently claims the single run before the first test-object read.
+"$YOLO_PY" scripts/model_evolution/eval_locked_test_once.py \
+  --stage detect "\${COMMON_ARGS[@]}" \
+  --approval "$APPROVAL" --expected-approval-sha256 "$APPROVAL_SHA256" \
+  --out "$FINAL_OUT"
+
+# OCR venv: this first creates its own permanent, non-reentrant recognition claim.
+"$OCR_PY" scripts/model_evolution/eval_locked_test_once.py \
+  --stage recognize "\${COMMON_ARGS[@]}" \
+  --approval "$APPROVAL" --expected-approval-sha256 "$APPROVAL_SHA256" \
+  --out "$FINAL_OUT"
+~~~
+
+The locked_test_once.json and locked_test_recognize_once.claim guards are permanent. Any error leaves a failed/claimed state; do not delete guards, reuse outputs, or rerun. No automatic retry. The final report must show 177 image-object reads, 177 annotation-object reads, 177 test images, 195 GT regions, the exact approval SHA, full code identity, dictionary SHA, and runtime receipt SHA.
+
+All crops, row-level text, original images, annotations, state files, and detailed reports stay under /workspace/private_dateloop and never enter Git. Publish only redacted aggregate metrics, report SHA-256, commit, approval SHA, and independently reconciled transfer/read counters.
+
+**Current gate:** code review + CI + synthetic tests + real VAL backend smoke + runtime/dictionary/source identity + A's independent final approval + private read-only release must all pass. Until then, final locked_test remains NOT RUN.
