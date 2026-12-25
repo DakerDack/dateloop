@@ -156,10 +156,21 @@ def validated_approval(path: Path, independent_hash: str,
 
 
 
+def require_read_only(path: Path, role: str) -> None:
+    if path.is_symlink() or not path.is_file():
+        raise E2EError(role + " must be a regular non-symlink file")
+    if path.stat().st_mode & 0o222:
+        raise E2EError(role + " is writable; controlled snapshot must be read-only")
+
+
 def frozen_test_rows(snapshot: Path) -> list[dict]:
-    if sha_file(snapshot / "manifest.json") != MANIFEST_SHA:
+    manifest_path = snapshot / "manifest.json"
+    locked_list_path = snapshot / "locked_test_list.json"
+    require_read_only(manifest_path, "frozen manifest")
+    require_read_only(locked_list_path, "frozen locked_test list")
+    if sha_file(manifest_path) != MANIFEST_SHA:
         raise E2EError("frozen dataset manifest SHA mismatch")
-    if sha_file(snapshot / "locked_test_list.json") != LOCK_LIST_SHA:
+    if sha_file(locked_list_path) != LOCK_LIST_SHA:
         raise E2EError("frozen locked_test membership SHA mismatch")
     manifest = read_dict(snapshot / "manifest.json")
     membership = read_dict(snapshot / "locked_test_list.json")
@@ -292,6 +303,12 @@ def candidate_inputs(args) -> Path:
     ).strip()
     if commit != SOURCE_COMMIT:
         raise E2EError("PaddleOCR source commit mismatch")
+    dirty = subprocess.check_output(
+        ["git", "-C", str(source), "status", "--porcelain", "--untracked-files=no"],
+        text=True,
+    ).strip()
+    if dirty:
+        raise E2EError("PaddleOCR source tree is dirty; use the pinned clean checkout")
     return resolve_ocr_dictionary(args.ocr_config, source)
 
 
@@ -330,7 +347,8 @@ def preflight(args) -> tuple[Path, Path, list[dict], str]:
 
 
 def save_state(path: Path, state: dict, *, create: bool = False) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    os.chmod(path.parent, 0o700)
     payload = json.dumps(state, indent=2, sort_keys=True) + "\n"
     if create:
         fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
@@ -365,6 +383,9 @@ def stage_claim(args, output: Path, approval_sha: str) -> tuple[Path, dict]:
         "schema_version": STATE_SCHEMA, "status": "detect_running",
         "dataset_id": DATASET_ID, "approval_sha256": approval_sha,
         "runner_sha256": sha_file(Path(__file__)),
+        "code_identity": args.approval_fields["code_identity"],
+        "ocr_dictionary_sha256": args.approval_fields["ocr_dictionary_sha256"],
+        "runtime_environment_sha256": args.approval_fields["runtime_environment_sha256"],
         "out": str(output), "image_object_reads": 0, "annotation_object_reads": 0,
     }
     save_state(path, state, create=True)  # permanent, unique claim before any test-object read
@@ -385,8 +406,9 @@ def object_path(snapshot: Path, uri: str, required_prefix: str) -> Path:
     if "\\" in relative or any(p in ("", ".", "..") for p in relative.split("/")):
         raise E2EError("unsafe locked_test object path")
     path = (snapshot / relative).resolve()
-    if not path.is_relative_to(snapshot) or not path.is_file():
+    if not path.is_relative_to(snapshot):
         raise E2EError("authorized test object unavailable")
+    require_read_only(path, "locked_test object")
     return path
 
 
@@ -402,8 +424,10 @@ def stage_detect(args, snapshot: Path, out: Path, rows: list, approval_sha: str)
         raise FileExistsError("final test output exists")
     state_path, state = stage_claim(args, out, approval_sha)
     try:
-        out.mkdir(parents=True, exist_ok=False)
-        (out / "predicted_crops").mkdir()
+        out.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        os.chmod(out.parent, 0o700)
+        out.mkdir(parents=True, exist_ok=False, mode=0o700)
+        (out / "predicted_crops").mkdir(mode=0o700)
         detector = UltralyticsDateDetector(args.yolo_weights, device="cpu",
             confidence=DETECT_CONFIDENCE, imgsz=DETECT_IMGSZ)
         records = []
@@ -453,6 +477,9 @@ def stage_detect(args, snapshot: Path, out: Path, rows: list, approval_sha: str)
             "eval_split": "locked_test", "dataset_id": DATASET_ID,
             "manifest_sha256": MANIFEST_SHA, "approval_sha256": approval_sha,
             "yolo_weights_sha256": YOLO_SHA, "runner_sha256": state["runner_sha256"],
+            "code_identity": args.approval_fields["code_identity"],
+            "ocr_dictionary_sha256": args.approval_fields["ocr_dictionary_sha256"],
+            "runtime_environment_sha256": args.approval_fields["runtime_environment_sha256"],
             "test_images": len(rows), "gt_regions": regions,
             "predicted_regions": predicted, "matched_regions": matched,
             "iou_threshold": IOU_THRESHOLD, "det_confidence": DETECT_CONFIDENCE,
@@ -512,7 +539,10 @@ def stage_recognize(args, out: Path, approval_sha: str) -> None:
                 or doc.get("imgsz") != DETECT_IMGSZ
                 or doc.get("crop_padding") != 0
                 or doc.get("pipeline_version") != PIPELINE_VERSION
-                or doc.get("yolo_weights_sha256") != YOLO_SHA):
+                or doc.get("yolo_weights_sha256") != YOLO_SHA
+                or doc.get("code_identity") != args.approval_fields["code_identity"]
+                or doc.get("ocr_dictionary_sha256") != args.approval_fields["ocr_dictionary_sha256"]
+                or doc.get("runtime_environment_sha256") != args.approval_fields["runtime_environment_sha256"]):
             raise E2EError("detector stage protocol mismatch")
         if (out / "e2e_locked_test_report.json").exists():
             raise FileExistsError("final test report exists; never overwrite")
@@ -564,8 +594,10 @@ def stage_recognize(args, out: Path, approval_sha: str) -> None:
                 "predictions": entries,
             })
         if (matched != doc["matched_regions"] or predictions != doc["predicted_regions"]
-                or len(results) != IMAGE_COUNT):
-            raise E2EError("detector/recognizer count mismatch")
+                or len(results) != IMAGE_COUNT
+                or state["image_object_reads"] != IMAGE_COUNT
+                or state["annotation_object_reads"] != IMAGE_COUNT):
+            raise E2EError("detector/recognizer/object-read count mismatch")
         report = {
             "schema_version": "dateloop-locked-test-e2e-v1",
             "status": "completed",
