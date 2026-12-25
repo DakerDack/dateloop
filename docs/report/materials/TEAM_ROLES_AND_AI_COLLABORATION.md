@@ -22,7 +22,7 @@ A 侧交接说明记录：Codex 用于辅助脚本编写、文件哈希复核、
 
 C 的 IT-64 说明记录：Claude Code/Codex 辅助 ONNX 导出、CPU 基准、VAL 重放脚本和连续演示脚本。C 报告的数字来自本机真实运行输出，保留 JSON；没有使用 Mock 代替 native 推理，也没有将估算值写成实测。
 
-来源：[IT-64 README](../evidence/IT-64/README.md)。
+来源：[IT-64 README](../../evidence/IT-64/README.md)。
 
 ## 4. B 侧 AI 使用记录（需 B 最终确认）
 
