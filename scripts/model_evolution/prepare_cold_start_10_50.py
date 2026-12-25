@@ -156,7 +156,8 @@ def check_nested(small, large, manifest_doc):
                 for name, digest in small_images.items()),
             "10-image train set is not a bytewise subset of 50-image train set")
 
-    train_index, val_index = manifest_index(manifest_doc)
+    indices = manifest_index(manifest_doc)
+    train_index, val_index = indices["train"], indices["val"]
     small_rows, large_rows = [], []
     for label, images, target in (
         ("train_10", small_images, small_rows),
