@@ -8,6 +8,7 @@ on:
   pull_request:
     branches:
       - main
+      - feat/b-locked-test-once-runner-20261225
 
 permissions:
   contents: read
