@@ -24,6 +24,7 @@
 | LIMITATIONS_AND_PENDING_ITEMS.md | 当前缺口、未完成实验、严格表述边界 |
 | FIGURES_AND_SCREENSHOTS.md | Mermaid 图、截图、证据文件和建议图表清单 |
 | TEAM_ROLES_AND_AI_COLLABORATION.md | A/B/C 职责、AI 使用证据与待成员确认项 |
+| REFERENCE_SOURCES.md | 8 篇论文/技术报告与 3 份官方文档候选 |
 | model_metrics.csv | 可直接用于报告表格/绘图的逐版本聚合指标 |
 | dataset_versions.csv | 数据版本与增量规模 |
 | error_breakdown.csv | 错误类别计数，未公开逐样本数据 |
