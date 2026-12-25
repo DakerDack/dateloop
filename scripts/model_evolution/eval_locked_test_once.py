@@ -494,32 +494,37 @@ def stage_recognize(args, out: Path, approval_sha: str) -> None:
                 or state.get("approval_sha256") != approval_sha
                 or state.get("runner_sha256") != sha_file(Path(__file__))):
             raise E2EError("no valid one-time detector claim; resume/retry forbidden")
+
         runtime = runtime_environment_receipt(args.yolo_python, args.ocr_python)
         if digest_json(runtime) != args.approval_fields["runtime_environment_sha256"]:
             raise E2EError("YOLO/OCR runtime environment differs from A-approved receipt")
-    detector_file = out / "detector_stage.json"
-    if sha_file(detector_file) != state.get("detector_stage_sha256"):
-        raise E2EError("detector stage mutated")
-    doc = read_dict(detector_file)
-    if (doc.get("status") != "detector_completed"
-            or doc.get("eval_split") != "locked_test"
-            or doc.get("test_images") != IMAGE_COUNT
-            or doc.get("gt_regions") != GT_REGION_COUNT
-            or doc.get("iou_threshold") != IOU_THRESHOLD
-            or doc.get("det_confidence") != DETECT_CONFIDENCE
-            or doc.get("imgsz") != DETECT_IMGSZ
-            or doc.get("crop_padding") != 0
-            or doc.get("pipeline_version") != PIPELINE_VERSION
-            or doc.get("yolo_weights_sha256") != YOLO_SHA):
-        raise E2EError("detector stage protocol mismatch")
-    if (out / "e2e_locked_test_report.json").exists():
-        raise FileExistsError("final test report exists; never overwrite")
+
+        detector_file = out / "detector_stage.json"
+        if sha_file(detector_file) != state.get("detector_stage_sha256"):
+            raise E2EError("detector stage mutated")
+        doc = read_dict(detector_file)
+        if (doc.get("status") != "detector_completed"
+                or doc.get("eval_split") != "locked_test"
+                or doc.get("test_images") != IMAGE_COUNT
+                or doc.get("gt_regions") != GT_REGION_COUNT
+                or doc.get("iou_threshold") != IOU_THRESHOLD
+                or doc.get("det_confidence") != DETECT_CONFIDENCE
+                or doc.get("imgsz") != DETECT_IMGSZ
+                or doc.get("crop_padding") != 0
+                or doc.get("pipeline_version") != PIPELINE_VERSION
+                or doc.get("yolo_weights_sha256") != YOLO_SHA):
+            raise E2EError("detector stage protocol mismatch")
+        if (out / "e2e_locked_test_report.json").exists():
+            raise FileExistsError("final test report exists; never overwrite")
+
         state["status"] = "recognize_running"
         save_state(state_path, state)
         dictionary = args.ocr_dictionary
         check_file(dictionary, args.approval_fields["ocr_dictionary_sha256"], "OCR dictionary")
-        ocr = PaddleOcrCheckpointRecognizer(args.ocr_weights, config=args.ocr_config,
-            dictionary=dictionary, paddleocr_source=args.paddleocr_source, device="cuda:0")
+        ocr = PaddleOcrCheckpointRecognizer(
+            args.ocr_weights, config=args.ocr_config,
+            dictionary=dictionary, paddleocr_source=args.paddleocr_source, device="cuda:0"
+        )
         matched = correct = predictions = correct_images = 0
         results = []
         for sample in doc["rows"]:
@@ -539,36 +544,59 @@ def stage_recognize(args, out: Path, approval_sha: str) -> None:
                 correct += exact
                 predictions += 1
                 image_correct = image_correct and exact
-                entries.append({"box_index": pred["box_index"],
-                    "gt_box_index": pred["gt_box_index"], "raw_text": text,
-                    "ocr_confidence": confidence, "gt_text": gt, "exact": exact})
+                entries.append({
+                    "box_index": pred["box_index"],
+                    "gt_box_index": pred["gt_box_index"],
+                    "raw_text": text,
+                    "ocr_confidence": confidence,
+                    "gt_text": gt,
+                    "exact": exact,
+                })
+            # An image is correct only if every GT region was detected and every
+            # predicted crop was read exactly; unmatched extra predictions are wrong.
             image_correct = image_correct and sum(
                 pred["gt_box_index"] is not None for pred in sample["predictions"]
             ) == sample["gt_count"]
             correct_images += bool(image_correct)
-            results.append({"sample_id": sample["sample_id"],
-                "exact": bool(image_correct), "predictions": entries})
+            results.append({
+                "sample_id": sample["sample_id"],
+                "exact": bool(image_correct),
+                "predictions": entries,
+            })
         if (matched != doc["matched_regions"] or predictions != doc["predicted_regions"]
                 or len(results) != IMAGE_COUNT):
             raise E2EError("detector/recognizer count mismatch")
         report = {
-            "schema_version": "dateloop-locked-test-e2e-v1", "status": "completed",
-            "eval_split": "locked_test", "dataset_id": DATASET_ID,
-            "manifest_sha256": MANIFEST_SHA, "locked_test_list_sha256": LOCK_LIST_SHA,
-            "approval_sha256": approval_sha, "runner_sha256": state["runner_sha256"],
-            "yolo_weights_sha256": YOLO_SHA, "ocr_weights_sha256": OCR_SHA,
+            "schema_version": "dateloop-locked-test-e2e-v1",
+            "status": "completed",
+            "eval_split": "locked_test",
+            "dataset_id": DATASET_ID,
+            "manifest_sha256": MANIFEST_SHA,
+            "locked_test_list_sha256": LOCK_LIST_SHA,
+            "approval_sha256": approval_sha,
+            "runner_sha256": state["runner_sha256"],
+            "code_identity": args.approval_fields["code_identity"],
+            "ocr_dictionary_sha256": args.approval_fields["ocr_dictionary_sha256"],
+            "runtime_environment_sha256": args.approval_fields["runtime_environment_sha256"],
+            "yolo_weights_sha256": YOLO_SHA,
+            "ocr_weights_sha256": OCR_SHA,
             "detector_stage_sha256": state["detector_stage_sha256"],
-            "pipeline_version": PIPELINE_VERSION, "test_images": len(results),
-            "gt_regions": GT_REGION_COUNT, "matched_regions": matched,
-            "predicted_regions": predictions, "raw_exact_matched_regions": correct,
-            "iou_threshold": IOU_THRESHOLD, "det_confidence": DETECT_CONFIDENCE,
-            "imgsz": DETECT_IMGSZ, "crop_padding": 0,
+            "pipeline_version": PIPELINE_VERSION,
+            "test_images": len(results),
+            "gt_regions": GT_REGION_COUNT,
+            "matched_regions": matched,
+            "predicted_regions": predictions,
+            "raw_exact_matched_regions": correct,
+            "iou_threshold": IOU_THRESHOLD,
+            "det_confidence": DETECT_CONFIDENCE,
+            "imgsz": DETECT_IMGSZ,
+            "crop_padding": 0,
             "e2e_raw_text_exact_recall_at_iou50": correct / GT_REGION_COUNT,
             "fully_correct_images": correct_images,
             "fully_correct_image_rate": correct_images / len(results),
             "image_object_reads": state["image_object_reads"],
             "annotation_object_reads": state["annotation_object_reads"],
-            "note": "GT only scores predicted-box crops. No date-parsing score.",
+            "note": "GT only scores predicted-box crops; unmatched GT or extra predictions make the image incorrect. No date-parsing score.",
             "rows": results,
         }
         with (out / "e2e_locked_test_report.json").open("x", encoding="utf-8") as f:
@@ -588,6 +616,8 @@ def stage_recognize(args, out: Path, approval_sha: str) -> None:
         except BaseException:
             pass
         raise
+
+
 
 
 def main(argv=None):
