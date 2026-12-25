@@ -199,6 +199,7 @@ def test_cross_split_leakage_rejected(tmp_path, monkeypatch):
     manifest_path = args.snapshot / "manifest.json"
     manifest = json.loads(manifest_path.read_text())
     manifest["rows"][1]["group_id"] = "g_test"
+    manifest_path.chmod(0o644)
     write_json(manifest_path, manifest)
     manifest_path.chmod(0o444)
     monkeypatch.setattr(once, "MANIFEST_SHA", sha(manifest_path))
