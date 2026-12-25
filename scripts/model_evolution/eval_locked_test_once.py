@@ -243,7 +243,9 @@ def runtime_environment_receipt(yolo_python: Path, ocr_python: Path) -> dict:
     ])
 
     def probe(interpreter_path: Path, script: str, marker: str, label: str) -> dict:
-        interpreter = interpreter_path.expanduser().resolve()
+        # Preserve the venv launcher path: resolving a symlink to the base
+        # interpreter bypasses pyvenv.cfg and hides packages installed in the venv.
+        interpreter = Path(os.path.abspath(os.fspath(interpreter_path.expanduser())))
         if not interpreter.is_file() or not os.access(interpreter, os.X_OK):
             raise E2EError(label + " Python interpreter is unavailable")
         result = subprocess.run(
