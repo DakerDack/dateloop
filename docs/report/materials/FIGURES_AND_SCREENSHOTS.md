@@ -34,7 +34,7 @@ IT-63 的三张截图来自本机 native V0/V1/V0 演示，商品图区域已模
 - IT-63：最清楚的 V0/V1/V0 切换截图。
 - IT-65：最新完整复合演示回执（correct feedback、wrong feedback、LS task 21、switch/rollback、fail-closed、cold restart），文件 docs/evidence/IT-65/composite_demo_receipt.json。
 
-## 4. 建议图表（从 CSV 生成）
+## 5. 建议图表（从 CSV 生成）
 
 | 建议图 | 数据来源 | 图表形式 | 注意 |
 |---|---|---|---|
@@ -45,7 +45,7 @@ IT-63 的三张截图来自本机 native V0/V1/V0 演示，商品图区域已模
 | 数据版本增量 | dataset_versions.csv | 训练图数与区域数折线/阶梯图 | 标明 V2/V3 来源为 Random 历史组 |
 | ONNX trade-off | LIGHTWEIGHT_REPLAY_AND_ENVIRONMENT.md | detector 延迟、全链路延迟、体积对照 | 不可只画 detector latency；同时显示负结果 |
 
-## 5. 证据目录（完整原始文件在仓库）
+## 6. 证据目录（完整原始文件在仓库）
 
 - docs/evidence/IT-03 至 IT-13：基础部署、API、反馈与标注 smoke。
 - docs/evidence/IT-24、IT-26、IT-27、IT-28：数据 Gate、准入与部署相关验收。
