@@ -25,6 +25,7 @@ INCLUDE_PREFIXES = (
 INCLUDE_FILES = {
     "README.md", "requirements-dev.txt", "pytest.ini",
     "docs/native_adapter_interface.md", "docs/data-sharing.md",
+    "docs/course_code_completion_20261226.md",
 }
 EXCLUDED_PARTS = {
     ".git", "__pycache__", ".pytest_cache", ".mypy_cache", ".venv", ".venv-yolo",
@@ -113,6 +114,11 @@ def make_archive(repo, output):
     for relative, source in files:
         blob = source.read_bytes()
         total += len(blob)
+        # Detect unmistakable credential material in tracked source, not merely
+        # variable names such as "token" or "password" used by the app.
+        danger = (b"-----BEGIN PRIVATE KEY-----", b"-----BEGIN OPENSSH PRIVATE KEY-----")
+        fail_unless(not any(marker in blob for marker in danger),
+                    "private key material found in selected source: " + relative)
         fail_unless(total <= 80 * 1024 * 1024, "source archive exceeds 80 MiB")
         manifest["files"][relative] = {
             "sha256": hashlib.sha256(blob).hexdigest(), "bytes": len(blob)
