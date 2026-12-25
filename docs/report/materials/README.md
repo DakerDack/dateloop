@@ -26,6 +26,7 @@
 | TEAM_ROLES_AND_AI_COLLABORATION.md | A/B/C 职责、AI 使用证据与待成员确认项 |
 | REFERENCE_SOURCES.md | 8 篇论文/技术报告与 3 份官方文档候选 |
 | COURSE_RUBRIC_AND_SUBMISSION_CHECKLIST.md | 五项评分权重、技术硬要求与最终提交核对表 |
+| TRAINING_RUN_SUMMARY.md | 训练完成状态、已确认参数、运行环境与私有工件边界 |
 | model_metrics.csv | 可直接用于报告表格/绘图的逐版本聚合指标 |
 | dataset_versions.csv | 数据版本与增量规模 |
 | error_breakdown.csv | 错误类别计数，未公开逐样本数据 |
