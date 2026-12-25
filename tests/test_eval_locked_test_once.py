@@ -61,6 +61,8 @@ def fixture(tmp_path, monkeypatch):
         "rows": [{k: test_row[k] for k in (
             "sample_id", "group_id", "image_sha256", "annotation_sha256"
         )}]})
+    for frozen in (img, ann, manifest, membership):
+        frozen.chmod(0o444)
     monkeypatch.setattr(once, "MANIFEST_SHA", sha(manifest))
     monkeypatch.setattr(once, "LOCK_LIST_SHA", sha(membership))
 
@@ -97,7 +99,8 @@ def fixture(tmp_path, monkeypatch):
     monkeypatch.setattr(once, "OCR_META_SHA", sha(meta_o))
 
     monkeypatch.setattr(
-        once.subprocess, "check_output", lambda *a, **kw: once.SOURCE_COMMIT
+        once.subprocess, "check_output",
+        lambda command, *a, **kw: "" if "status" in command else once.SOURCE_COMMIT,
     )
     code = {"git_commit_sha": "a" * 40, "code_file_sha256": {
         "scripts/model_evolution/eval_locked_test_once.py": "b" * 64,
@@ -188,6 +191,7 @@ def test_cross_split_leakage_rejected(tmp_path, monkeypatch):
     manifest = json.loads(manifest_path.read_text())
     manifest["rows"][1]["group_id"] = "g_test"
     write_json(manifest_path, manifest)
+    manifest_path.chmod(0o444)
     monkeypatch.setattr(once, "MANIFEST_SHA", sha(manifest_path))
     write_json(args.approval, once.auth_fields(
         sha(dictionary), once.digest_json(once.runtime_environment_receipt(
@@ -265,9 +269,10 @@ def test_recognize_claim_is_consumed_when_runtime_fails(tmp_path, monkeypatch):
 
 def test_failure_consumes_claim_and_blocks_retry(tmp_path, monkeypatch):
     args, _, _ = fixture(tmp_path, monkeypatch)
-    Image.new("RGB", (60, 60), "black").save(
-        args.snapshot / "yolo/images/locked_test/test.png"
-    )
+    image_path = args.snapshot / "yolo/images/locked_test/test.png"
+    image_path.chmod(0o644)
+    Image.new("RGB", (60, 60), "black").save(image_path)
+    image_path.chmod(0o444)
 
     class FakeDetector:
         def __init__(self, *a, **kw): pass
