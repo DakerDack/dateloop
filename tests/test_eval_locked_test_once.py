@@ -147,6 +147,15 @@ def test_preflight_never_opens_test_objects(tmp_path, monkeypatch):
     assert not (once.PRIVATE_ROOT / "final_test_state/locked_test_once.json").exists()
 
 
+def test_preflight_rejects_writable_frozen_metadata(tmp_path, monkeypatch):
+    args, _, _ = fixture(tmp_path, monkeypatch)
+    manifest = args.snapshot / "manifest.json"
+    manifest.chmod(0o644)
+    with pytest.raises(once.E2EError, match="writable"):
+        once.preflight(args)
+    assert not (once.PRIVATE_ROOT / "final_test_state/locked_test_once.json").exists()
+
+
 def test_mutated_authorization_fail_closed(tmp_path, monkeypatch):
     args, _, _ = fixture(tmp_path, monkeypatch)
     content = json.loads(args.approval.read_text())
@@ -287,6 +296,51 @@ def test_failure_consumes_claim_and_blocks_retry(tmp_path, monkeypatch):
     assert state["annotation_object_reads"] == 0
     with pytest.raises(FileExistsError):
         once.stage_detect(args, snapshot, out, rows, approval)
+
+
+def test_real_backend_smoke_stays_on_val_and_uses_predicted_crops(tmp_path, monkeypatch):
+    args, _, dictionary = fixture(tmp_path, monkeypatch)
+    snapshot = once.PRIVATE_ROOT / "v0_gate1" / once.DATASET_ID
+    image_path = snapshot / "yolo/images/val/val-smoke.png"
+    image_path.parent.mkdir(parents=True)
+    Image.new("RGB", (60, 60), "white").save(image_path)
+    row = {
+        "sample_id": "smp_val_smoke",
+        "image_uri": f"s3://dateloop-data/datasets/{once.DATASET_ID}/yolo/images/val/val-smoke.png",
+        "image_sha256": "sha256:" + sha(image_path),
+    }
+    runtime = once.runtime_environment_receipt(args.yolo_python, args.ocr_python)
+    args.ocr_dictionary = dictionary
+    args.approval_fields = {
+        "code_identity": once.code_identity(),
+        "ocr_dictionary_sha256": sha(dictionary),
+        "runtime_environment_sha256": once.digest_json(runtime),
+    }
+
+    class FakeDetector:
+        def __init__(self, *a, **kw):
+            assert kw["device"] == "cpu"
+        def detect(self, image):
+            return [{"xyxy": [10, 10, 30, 30], "confidence": .9, "class_id": 0}]
+
+    class FakeRecognizer:
+        def __init__(self, *a, **kw):
+            assert kw["device"] == "cuda:0"
+        def recognize(self, image):
+            assert image.size == (20, 20)
+            return "2026", .9
+
+    monkeypatch.setattr(once, "frozen_val_rows", lambda p: ({"dataset_id": once.DATASET_ID}, [row]))
+    monkeypatch.setattr(once, "UltralyticsDateDetector", FakeDetector)
+    monkeypatch.setattr(once, "PaddleOcrCheckpointRecognizer", FakeRecognizer)
+    out = once.PRIVATE_ROOT / "evaluations/val-smoke"
+    once.stage_val_smoke_detect(args, snapshot, out, [row])
+    once.stage_val_smoke_recognize(args, out)
+    report = once.read_dict(out / "val_backend_smoke_report.json")
+    assert report["status"] == "passed"
+    assert report["eval_split"] == "val"
+    assert report["locked_test_object_reads"] == 0
+    assert report["predicted_crops_recognized"] == 1
 
 
 def test_atomic_state_update_ignores_stale_fixed_tmp(tmp_path):
