@@ -212,6 +212,8 @@ def resolve_ocr_dictionary(config_path: Path, paddleocr_source: Path) -> Path:
     raw = Path(dictionary_value).expanduser()
     if not raw.is_absolute():
         raw = paddleocr_source / raw
+    if raw.is_symlink():
+        raise E2EError("OCR dictionary must not be a symlink")
     dictionary = raw.resolve()
     source = paddleocr_source.resolve()
     if not dictionary.is_relative_to(source) or not dictionary.is_file():
@@ -342,6 +344,7 @@ def stage_val_smoke_detect(args, snapshot: Path, out: Path, rows: list[dict]) ->
     os.chmod(out.parent, 0o700)
     out.mkdir(parents=True, exist_ok=False, mode=0o700)
     (out / "predicted_crops").mkdir(mode=0o700)
+    check_file(args.yolo_weights, YOLO_SHA, "V1 YOLO weights")
     detector = UltralyticsDateDetector(
         args.yolo_weights, device="cpu",
         confidence=DETECT_CONFIDENCE, imgsz=DETECT_IMGSZ,
@@ -379,6 +382,8 @@ def stage_val_smoke_detect(args, snapshot: Path, out: Path, rows: list[dict]) ->
         "manifest_sha256": MANIFEST_SHA,
         "code_identity": args.approval_fields["code_identity"],
         "runtime_environment_sha256": args.approval_fields["runtime_environment_sha256"],
+        "ocr_dictionary_sha256": args.approval_fields["ocr_dictionary_sha256"],
+        "paddleocr_source_commit": SOURCE_COMMIT,
         "yolo_weights_sha256": YOLO_SHA,
         "pipeline_version": PIPELINE_VERSION,
         "iou_threshold": IOU_THRESHOLD,
@@ -407,9 +412,14 @@ def stage_val_smoke_recognize(args, out: Path) -> None:
             or detector.get("manifest_sha256") != MANIFEST_SHA
             or detector.get("locked_test_object_reads") != 0
             or detector.get("yolo_weights_sha256") != YOLO_SHA
+            or detector.get("ocr_dictionary_sha256") != args.approval_fields["ocr_dictionary_sha256"]
+            or detector.get("paddleocr_source_commit") != SOURCE_COMMIT
             or detector.get("code_identity") != args.approval_fields["code_identity"]
             or detector.get("runtime_environment_sha256") != args.approval_fields["runtime_environment_sha256"]):
         raise E2EError("VAL backend smoke detector receipt invalid")
+    check_file(args.ocr_weights, OCR_SHA, "V1 OCR weights")
+    check_file(args.ocr_config, OCR_CFG_SHA, "V1 OCR config")
+    check_file(args.ocr_dictionary, args.approval_fields["ocr_dictionary_sha256"], "OCR dictionary")
     ocr = PaddleOcrCheckpointRecognizer(
         args.ocr_weights, config=args.ocr_config,
         dictionary=args.ocr_dictionary, paddleocr_source=args.paddleocr_source,
@@ -618,8 +628,16 @@ def stage_detect(args, snapshot: Path, out: Path, rows: list, approval_sha: str)
         report = {
             "schema_version": "dateloop-locked-test-detector-v1", "status": "detector_completed",
             "eval_split": "locked_test", "dataset_id": DATASET_ID,
-            "manifest_sha256": MANIFEST_SHA, "approval_sha256": approval_sha,
-            "yolo_weights_sha256": YOLO_SHA, "runner_sha256": state["runner_sha256"],
+            "manifest_sha256": MANIFEST_SHA,
+            "locked_test_list_sha256": LOCK_LIST_SHA,
+            "approval_sha256": approval_sha,
+            "yolo_weights_sha256": YOLO_SHA,
+            "yolo_metadata_sha256": YOLO_META_SHA,
+            "ocr_weights_sha256": OCR_SHA,
+            "ocr_metadata_sha256": OCR_META_SHA,
+            "ocr_config_sha256": OCR_CFG_SHA,
+            "paddleocr_source_commit": SOURCE_COMMIT,
+            "runner_sha256": state["runner_sha256"],
             "code_identity": args.approval_fields["code_identity"],
             "ocr_dictionary_sha256": args.approval_fields["ocr_dictionary_sha256"],
             "runtime_environment_sha256": args.approval_fields["runtime_environment_sha256"],
@@ -662,7 +680,10 @@ def stage_recognize(args, out: Path, approval_sha: str) -> None:
         if (state.get("status") != "detector_completed"
                 or state.get("out") != str(out)
                 or state.get("approval_sha256") != approval_sha
-                or state.get("runner_sha256") != sha_file(Path(__file__))):
+                or state.get("runner_sha256") != sha_file(Path(__file__))
+                or state.get("code_identity") != args.approval_fields["code_identity"]
+                or state.get("ocr_dictionary_sha256") != args.approval_fields["ocr_dictionary_sha256"]
+                or state.get("runtime_environment_sha256") != args.approval_fields["runtime_environment_sha256"]):
             raise E2EError("no valid one-time detector claim; resume/retry forbidden")
 
         runtime = runtime_environment_receipt(args.yolo_python, args.ocr_python)
@@ -754,7 +775,11 @@ def stage_recognize(args, out: Path, approval_sha: str) -> None:
             "ocr_dictionary_sha256": args.approval_fields["ocr_dictionary_sha256"],
             "runtime_environment_sha256": args.approval_fields["runtime_environment_sha256"],
             "yolo_weights_sha256": YOLO_SHA,
+            "yolo_metadata_sha256": YOLO_META_SHA,
             "ocr_weights_sha256": OCR_SHA,
+            "ocr_metadata_sha256": OCR_META_SHA,
+            "ocr_config_sha256": OCR_CFG_SHA,
+            "paddleocr_source_commit": SOURCE_COMMIT,
             "detector_stage_sha256": state["detector_stage_sha256"],
             "pipeline_version": PIPELINE_VERSION,
             "test_images": len(results),
