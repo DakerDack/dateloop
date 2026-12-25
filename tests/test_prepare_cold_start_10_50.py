@@ -79,8 +79,8 @@ def build_views(tmp_path):
         )
 
     rows = []
-    # V0 frozen train contains 1421 images; the selected 50 are a subset.
-    for i in range(1421):
+    # V0 frozen train contains 1413 images; the selected 50 are a subset.
+    for i in range(1413):
         if i < 50:
             name = f"train_{i:03}.png"
             image_sha = train_image_sha[name]
