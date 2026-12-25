@@ -92,7 +92,7 @@ def code_identity() -> dict:
         ["git", "-C", str(root), "rev-parse", "HEAD"], text=True
     ).strip()
     dirty = subprocess.check_output(
-        ["git", "-C", str(root), "status", "--porcelain", "--untracked-files=no"],
+        ["git", "-C", str(root), "status", "--porcelain", "--untracked-files=all"],
         text=True,
     ).strip()
     if dirty:
@@ -304,7 +304,7 @@ def candidate_inputs(args) -> Path:
     if commit != SOURCE_COMMIT:
         raise E2EError("PaddleOCR source commit mismatch")
     dirty = subprocess.check_output(
-        ["git", "-C", str(source), "status", "--porcelain", "--untracked-files=no"],
+        ["git", "-C", str(source), "status", "--porcelain", "--untracked-files=all"],
         text=True,
     ).strip()
     if dirty:
@@ -347,7 +347,9 @@ def stage_val_smoke_detect(args, snapshot: Path, out: Path, rows: list[dict]) ->
         confidence=DETECT_CONFIDENCE, imgsz=DETECT_IMGSZ,
     )
     selected = None
+    scanned = 0
     for row in rows:
+        scanned += 1
         image_path = val_image_path(snapshot, row)
         with Image.open(image_path) as image:
             rgb = image.convert("RGB")
@@ -383,7 +385,7 @@ def stage_val_smoke_detect(args, snapshot: Path, out: Path, rows: list[dict]) ->
         "det_confidence": DETECT_CONFIDENCE,
         "imgsz": DETECT_IMGSZ,
         "crop_padding": 0,
-        "val_images_scanned": rows.index(next(r for r in rows if r["sample_id"] == selected["sample_id"])) + 1,
+        "val_images_scanned": scanned,
         "predicted_regions": len(selected["predictions"]),
         "row": selected,
         "locked_test_object_reads": 0,
@@ -428,6 +430,8 @@ def stage_val_smoke_recognize(args, out: Path) -> None:
             "raw_text": text,
             "ocr_confidence": confidence,
         })
+    if len(results) != detector.get("predicted_regions"):
+        raise E2EError("VAL smoke detector/OCR crop counts differ")
     if not results:
         raise E2EError("VAL smoke did not exercise the real OCR backend")
     report = {
@@ -541,7 +545,10 @@ def object_path(snapshot: Path, uri: str, required_prefix: str) -> Path:
     relative = uri[len(base):]
     if "\\" in relative or any(p in ("", ".", "..") for p in relative.split("/")):
         raise E2EError("unsafe locked_test object path")
-    path = (snapshot / relative).resolve()
+    raw_path = snapshot / relative
+    if raw_path.is_symlink():
+        raise E2EError("locked_test object must not be a symlink")
+    path = raw_path.resolve()
     if not path.is_relative_to(snapshot):
         raise E2EError("authorized test object unavailable")
     require_read_only(path, "locked_test object")
