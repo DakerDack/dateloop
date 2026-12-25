@@ -13,7 +13,7 @@
 
 禁止将 177 图/191 GT 的 VAL 数字标为 test；禁止推算 test 指标；禁止把 VAL smoke 说成 test smoke。
 
-来源：[PR #32 当前状态](https://github.com/DakerDack/dateloop/pull/32) · [A 最终验收要求](https://github.com/DakerDack/dateloop/pull/32#issuecomment-8038933991)
+来源：[PR #32 当前状态](https://github.com/DakerDack/dateloop/pull/32) · [A 最终验收要求](https://github.com/DakerDack/dateloop/pull/32#issuecomment-8071285610)
 
 ## 2. 真实反馈没有入训
 
