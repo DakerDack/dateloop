@@ -791,7 +791,8 @@ def stage_recognize(args, out: Path, approval_sha: str) -> None:
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--stage", choices=("runtime-smoke", "approval-template",
-        "preflight", "detect", "recognize"), required=True)
+        "val-smoke-detect", "val-smoke-recognize", "preflight", "detect", "recognize"),
+        required=True)
     parser.add_argument("--snapshot", type=Path)
     parser.add_argument("--out", type=Path)
     parser.add_argument("--approval", type=Path)
@@ -829,6 +830,26 @@ def main(argv=None):
             "runtime_receipt": runtime,
             "runtime_receipt_sha256": digest_json(runtime),
         }, ensure_ascii=False, indent=2))
+        return
+
+    if args.stage in ("val-smoke-detect", "val-smoke-recognize"):
+        if args.snapshot is None or args.out is None:
+            parser.error("VAL smoke requires --snapshot and --out")
+        snapshot = private_path(args.snapshot, PRIVATE_ROOT.resolve() / "v0_gate1")
+        out = private_path(args.out, PRIVATE_ROOT.resolve() / "evaluations")
+        dictionary = candidate_inputs(args)
+        runtime = runtime_environment_receipt(args.yolo_python, args.ocr_python)
+        args.ocr_dictionary = dictionary
+        args.approval_fields = {
+            "code_identity": code_identity(),
+            "ocr_dictionary_sha256": sha_file(dictionary),
+            "runtime_environment_sha256": digest_json(runtime),
+        }
+        if args.stage == "val-smoke-detect":
+            _, rows = frozen_val_rows(snapshot)
+            stage_val_smoke_detect(args, snapshot, out, rows)
+        else:
+            stage_val_smoke_recognize(args, out)
         return
 
     for name in ("snapshot", "out", "approval", "expected_approval_sha256"):
