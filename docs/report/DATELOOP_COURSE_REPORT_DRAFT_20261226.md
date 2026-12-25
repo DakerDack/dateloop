@@ -83,8 +83,8 @@ DateLoop 已完成日期检测与识别的真实双模型训练和四代同口�
 
 1. 冻结 VAL 四代 E2E、设备与评估参数：[Issue #28](https://github.com/DakerDack/dateloop/issues/28)，Cloud Studio 私有 `four_generation_summary.json`、`four_generation_summary.csv`、原始逐代 E2E 报告。
 2. 数据版本、组隔离、V2/V3 增量与冷启动视图：[Issue #27](https://github.com/DakerDack/dateloop/issues/27)，A 冻结数据交接证据。
-3. 真实反馈、切换/回滚与重启：[IT-65](../../docs/evidence/IT-65/README.md)、`composite_demo_receipt.json`。
-4. ONNX 轻量化、独立 native 重放与连续演示：[IT-64](../../docs/evidence/IT-64/)；其中 C 与 B 的独立重放匹配算法存在 1 区域差异，不混用数字。
+3. 真实反馈、切换/回滚与重启：[IT-65](../evidence/IT-65/README.md)、`composite_demo_receipt.json`。
+4. ONNX 轻量化、独立 native 重放与连续演示：[IT-64](../evidence/IT-64/)；其中 C 与 B 的独立重放匹配算法存在 1 区域差异，不混用数字。
 5. 真实 V1 Native 系统设计与反馈工程：[C 章节草稿](C_sections_draft.md)、[报告素材索引](README.md)。
 6. 正式 locked_test 当前仅为独立候选冻结和未授权状态：[PR #32](https://github.com/DakerDack/dateloop/pull/32)。本稿没有任何正式测试集准确率。
 7. 最终报告上版前：核对教师答题纸模板、正文页数与字数；确认组员信息和贡献比例；补充来源可核实的 **8–12 条参考文献**，不要伪造书目；补充关键图表及实际演示截图（不得包含私密 token/原图）。
