@@ -91,7 +91,7 @@ V3 相比 V2 的 OCR CER 和字符错误数下降 50%；但该区域级 GT-crop 
 
 ## 6. 来源
 
-- [B 训练参数核对与环境记录](https://github.com/DakerDack/dateloop/issues/28)（Issue #28 中 2026-12-24 09:58 的参数确认评论）
+- [B 训练参数核对与环境记录](https://github.com/DakerDack/dateloop/issues/28#issuecomment-8028952310)（2026-12-24 09:58 的参数确认评论）
 - [B V2 训练完成](https://github.com/DakerDack/dateloop/issues/28#issuecomment-8032302722)
 - [B V3 训练完成](https://github.com/DakerDack/dateloop/issues/28#issuecomment-8033664249)
 - [B V2/V3 OCR 独立 VAL](https://github.com/DakerDack/dateloop/issues/28#issuecomment-8033730232)
