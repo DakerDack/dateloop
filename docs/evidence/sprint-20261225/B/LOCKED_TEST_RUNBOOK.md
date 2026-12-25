@@ -155,15 +155,13 @@ Only after preflight PASS and A's private transfer audit is accepted:
 ~~~bash
 # YOLO venv: this permanently claims the single run before the first test-object read.
 "$YOLO_PY" scripts/model_evolution/eval_locked_test_once.py \
-  --stage detect "\${COMMON_ARGS[@]}" \
-  --approval "$APPROVAL" --expected-approval-sha256 "$APPROVAL_SHA256" \
-  --out "$FINAL_OUT"
+  --stage detect "\${FINAL_COMMON_ARGS[@]}" \
+  --approval "$APPROVAL" --expected-approval-sha256 "$APPROVAL_SHA256"
 
 # OCR venv: this first creates its own permanent, non-reentrant recognition claim.
 "$OCR_PY" scripts/model_evolution/eval_locked_test_once.py \
-  --stage recognize "\${COMMON_ARGS[@]}" \
-  --approval "$APPROVAL" --expected-approval-sha256 "$APPROVAL_SHA256" \
-  --out "$FINAL_OUT"
+  --stage recognize "\${FINAL_COMMON_ARGS[@]}" \
+  --approval "$APPROVAL" --expected-approval-sha256 "$APPROVAL_SHA256"
 ~~~
 
 The locked_test_once.json and locked_test_recognize_once.claim guards are permanent. Any error leaves a failed/claimed state; do not delete guards, reuse outputs, or rerun. No automatic retry. The final report must show 177 image-object reads, 177 annotation-object reads, 177 test images, 195 GT regions, the exact approval SHA, full code identity, dictionary SHA, and runtime receipt SHA.
