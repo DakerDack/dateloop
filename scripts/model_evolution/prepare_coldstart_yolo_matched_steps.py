@@ -386,8 +386,12 @@ run_one() {{
   local label="$1"
   local config="$2"
   echo "===== START: $label =====" | tee -a "$LOG"
+  echo "RUNNING: $label" | tee -a "$STATUS"
   date -Is | tee -a "$LOG"
-  "$PY" scripts/model_evolution/run_yolo.py --config "$config" >> "$LOG" 2>&1
+  if ! "$PY" scripts/model_evolution/run_yolo.py --config "$config" >> "$LOG" 2>&1; then
+    echo "FAIL: $label" | tee -a "$STATUS"
+    return 1
+  fi
   echo "PASS: $label" | tee -a "$STATUS"
 }}
 
