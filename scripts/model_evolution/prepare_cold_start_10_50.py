@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Prepare or execute A-frozen 10/50-image cold-start YOLO + OCR experiments.
 
-The source ZIP, V0 parent manifest, train/VAL membership, group isolation and
-YOLO label bytes are pinned to A's 2026-12-24 handoff. Default mode only
+The source ZIP is A's exact train-only 10/50 handoff. The immutable VAL is
+attached from the Gate 1 frozen V0 snapshot; train membership, group isolation
+and YOLO label bytes are checked before configs are written. Default mode only
 preflights and writes configs. --execute explicitly starts real training.
 Never reads locked_test objects.
 """
@@ -246,6 +247,157 @@ def check_nested(small, large, manifest_doc):
     }
 
 
+
+def _copy_flat_directory(source, destination, suffixes, label):
+    require(source.is_dir() and not source.is_symlink(),
+            f"frozen V0 {label} directory is missing or unsafe")
+    if destination.exists():
+        require(destination.is_dir() and not destination.is_symlink(),
+                f"train-only package {label} destination is not a directory")
+        require(not any(destination.iterdir()),
+                f"train-only package already contains {label}; refusing to overwrite")
+    else:
+        destination.mkdir(parents=True)
+    files = sorted(source.iterdir())
+    require(files, f"frozen V0 {label} directory is empty")
+    copied = {}
+    for item in files:
+        require(item.is_file() and not item.is_symlink(),
+                f"frozen V0 {label} contains a non-regular file")
+        require(item.suffix.lower() in suffixes,
+                f"frozen V0 {label} contains an unsupported file")
+        shutil.copy2(item, destination / item.name)
+        copied[item.name] = filehash(item)
+    return copied
+
+
+def attach_frozen_val(view, snapshot):
+    """Attach only the immutable V0 VAL artifacts to one A train-only view."""
+    source_images = snapshot / "yolo" / "images" / "val"
+    source_labels = snapshot / "yolo" / "labels" / "val"
+    source_ocr_list = snapshot / "ocr" / "val.txt"
+
+    val_images = image_map(snapshot, "val")
+    val_labels = filemap(source_labels, "*.txt")
+    require(len(val_images) == EXPECTED["val_images"],
+            "frozen V0 snapshot must contain exactly 177 VAL images")
+    require(set(val_labels) == {Path(name).stem + ".txt" for name in val_images},
+            "frozen V0 VAL YOLO labels do not match image membership")
+    require(label_regions(snapshot, "val") == EXPECTED["val_regions"],
+            "frozen V0 VAL YOLO labels must contain exactly 191 regions")
+    val_ocr = ocr_list(snapshot, "val")
+    require(len(val_ocr) == EXPECTED["val_regions"],
+            "frozen V0 OCR VAL must contain exactly 191 crops")
+
+    target_images = view / "yolo" / "images" / "val"
+    target_labels = view / "yolo" / "labels" / "val"
+    copied_images = _copy_flat_directory(
+        source_images, target_images,
+        {".jpg", ".jpeg", ".png", ".webp"}, "YOLO VAL images"
+    )
+    copied_labels = _copy_flat_directory(
+        source_labels, target_labels, {".txt"}, "YOLO VAL labels"
+    )
+    require(copied_images == val_images,
+            "copied YOLO VAL images differ from frozen V0 snapshot")
+    require(copied_labels == val_labels,
+            "copied YOLO VAL labels differ from frozen V0 snapshot")
+
+    target_ocr_root = view / "ocr"
+    require(target_ocr_root.is_dir() and not target_ocr_root.is_symlink(),
+            "train-only package OCR directory is missing or unsafe")
+    target_ocr_images = target_ocr_root / "images"
+    require(target_ocr_images.is_dir() and not target_ocr_images.is_symlink(),
+            "train-only package OCR images directory is missing or unsafe")
+    for relative_name, (_, expected_sha) in sorted(val_ocr.items()):
+        relative = Path(relative_name)
+        require(not relative.is_absolute() and ".." not in relative.parts
+                and len(relative.parts) >= 2 and relative.parts[0] == "images",
+                "frozen V0 OCR VAL contains an unsafe crop path")
+        source_candidate = snapshot / "ocr" / relative
+        require(not source_candidate.is_symlink(),
+                "frozen V0 OCR VAL crop symlink is not allowed")
+        source_crop = source_candidate.resolve(strict=True)
+        require(source_crop.is_file()
+                and source_crop.is_relative_to((snapshot / "ocr" / "images").resolve()),
+                "frozen V0 OCR VAL crop is missing or outside OCR images")
+        require(filehash(source_crop) == expected_sha,
+                "frozen V0 OCR VAL crop hash changed")
+        target_crop = target_ocr_root / relative
+        require(not target_crop.exists(),
+                "OCR VAL crop path collides with A training crop; refusing to overwrite")
+        target_crop.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source_crop, target_crop)
+
+    target_list = target_ocr_root / "val.txt"
+    if target_list.exists():
+        require(target_list.is_file() and not target_list.is_symlink()
+                and target_list.stat().st_size == 0,
+                "train-only package already contains OCR VAL labels; refusing to overwrite")
+    shutil.copy2(source_ocr_list, target_list)
+
+    return {
+        "val_images": len(copied_images),
+        "val_yolo_labels": len(copied_labels),
+        "val_regions": EXPECTED["val_regions"],
+        "val_ocr_crops": len(val_ocr),
+        "val_images_sha256": stable_hash(copied_images),
+        "val_yolo_labels_sha256": stable_hash(copied_labels),
+        "val_ocr_list_sha256": filehash(target_list),
+        "val_ocr_crops_sha256": stable_hash({
+            name: {"text_sha256": hashlib.sha256(text.encode()).hexdigest(),
+                   "crop_sha256": crop_sha}
+            for name, (text, crop_sha) in sorted(val_ocr.items())
+        }),
+    }
+
+
+def verify_v0_snapshot(snapshot, manifest, manifest_doc):
+    """Verify Gate 1 and the exact frozen VAL source before copying any files."""
+    require(snapshot.is_dir() and snapshot.name == DATASET_ID,
+            "V0 snapshot directory must be the frozen dataset ID")
+    snapshot_manifest = snapshot / "manifest.json"
+    gate_path = snapshot / "gate1_verified.json"
+    require(snapshot_manifest.is_file() and gate_path.is_file(),
+            "V0 snapshot manifest or Gate 1 receipt is missing")
+    require(filehash(snapshot_manifest) == PARENT_MANIFEST_SHA256
+            and filehash(manifest) == PARENT_MANIFEST_SHA256,
+            "V0 snapshot/parent manifest SHA-256 mismatch")
+    require(snapshot_manifest.read_bytes() == manifest.read_bytes(),
+            "V0 snapshot manifest differs from supplied parent manifest")
+    gate = json.loads(gate_path.read_text(encoding="utf-8"))
+    require(gate.get("schema_version") == "b-gate1-readonly-v1"
+            and gate.get("status") == "passed"
+            and gate.get("formal_train_allowed") is True,
+            "V0 Gate 1 receipt is not a passing formal-train snapshot")
+    require(gate.get("dataset_id") == DATASET_ID
+            and gate.get("manifest_sha256") == "sha256:" + PARENT_MANIFEST_SHA256,
+            "V0 Gate 1 receipt does not bind the frozen manifest")
+    require(gate.get("locked_test_image_reads") == 0
+            and gate.get("locked_test_annotation_reads") == 0,
+            "V0 Gate 1 receipt reports locked_test access")
+    # Validate the snapshot VAL itself against frozen membership and the
+    # expected cardinalities. Only VAL objects are opened; locked_test remains
+    # metadata-only in the manifest.
+    indices = manifest_index(manifest_doc)
+    actual_images = image_map(snapshot, "val")
+    require(set(actual_images.values()) == set(indices["val"]),
+            "V0 snapshot VAL images differ from frozen manifest membership")
+    actual_labels = filemap(snapshot / "yolo" / "labels" / "val", "*.txt")
+    require(set(actual_labels) == {Path(name).stem + ".txt" for name in actual_images},
+            "V0 snapshot VAL labels do not match frozen image membership")
+    require(label_regions(snapshot, "val") == EXPECTED["val_regions"],
+            "V0 snapshot VAL region count is not 191")
+    require(len(ocr_list(snapshot, "val")) == EXPECTED["val_regions"],
+            "V0 snapshot OCR VAL crop count is not 191")
+    return {
+        "gate1_receipt_sha256": filehash(gate_path),
+        "manifest_sha256": filehash(snapshot_manifest),
+        "val_images": len(actual_images),
+        "val_regions": EXPECTED["val_regions"],
+        "val_ocr_crops": EXPECTED["val_regions"],
+    }
+
 def config_for(view, *, dataset_version, manifest, yolo_weights,
                ocr_weights, seed, yolo_epochs, ocr_epochs, size):
     name = f"coldstart-{size}-s{seed}"
@@ -307,6 +459,10 @@ def prepare(args):
     manifest_doc = json.loads(manifest.read_text(encoding="utf-8"))
     require(manifest_doc.get("dataset_id") == DATASET_ID,
             "parent manifest is not the A-frozen V0 dataset")
+    snapshot = args.v0_snapshot.resolve(strict=True)
+    require(snapshot.is_dir() and snapshot.is_relative_to(root),
+            "V0 snapshot must be an existing directory inside private root")
+    snapshot_receipt = verify_v0_snapshot(snapshot, manifest, manifest_doc)
 
     require(args.yolo_epochs > 0 and args.ocr_epochs > 0 and args.seed >= 0,
             "invalid training seed/epochs")
@@ -326,11 +482,13 @@ def prepare(args):
         safe_extract_zip(archive, extracted)
         view10, view50 = locate_views(extracted)
         views = {10: view10, 50: view50}
+        attached_val = {}
         for size, view in views.items():
+            attached_val[size] = attach_frozen_val(view, snapshot)
             report = check_package(view)
             require(report["status"] == "passed" and
                     report["counts"]["train_images"] == size,
-                    f"train_{size} package preflight failed: {report['issues']}")
+                    f"train_{size} package preflight failed after frozen VAL attachment: {report['issues']}")
 
         nested = check_nested(views[10], views[50], manifest_doc)
         configs = {}
@@ -357,6 +515,9 @@ def prepare(args):
             "dataset_version": DATASET_ID,
             "source_archive_sha256": actual_archive_sha,
             "parent_manifest_sha256": actual_manifest_sha,
+            "v0_snapshot": str(snapshot),
+            "v0_snapshot_receipt": snapshot_receipt,
+            "attached_frozen_val": attached_val,
             "initial_weights_sha256": {
                 "yolo": filehash(weights[0]), "ocr": filehash(weights[1]),
             },
@@ -396,6 +557,8 @@ def main():
                    help="A's exact private 10/50 train-only ZIP")
     p.add_argument("--parent-manifest", type=Path, required=True,
                    help="exact frozen V0 parent manifest")
+    p.add_argument("--v0-snapshot", type=Path, required=True,
+                   help="Gate 1 frozen V0 snapshot containing the immutable VAL artifacts")
     p.add_argument("--yolo-weights", type=Path, required=True)
     p.add_argument("--ocr-weights", type=Path, required=True)
     p.add_argument("--yolo-python", type=Path,
