@@ -1,12 +1,13 @@
 """Synthetic tests for A-frozen 10/50 membership and annotation provenance."""
 import hashlib
+import shutil
 import sys
 from pathlib import Path
 
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "model_evolution"))
-from prepare_cold_start_10_50 import check_nested, config_for
+from prepare_cold_start_10_50 import attach_frozen_val, check_nested, config_for
 
 
 def digest(data):
@@ -179,3 +180,51 @@ def test_configs_are_val_only_and_real_train_calls(tmp_path):
     assert ocr["training"]["epochs"] == 11
     assert yolo["status"] == ocr["status"] == "frozen"
     assert "locked_test" not in str((yolo, ocr))
+
+
+def build_train_only_views_and_snapshot(tmp_path):
+    small, large, manifest = build_views(tmp_path)
+    snapshot = tmp_path / "v0_snapshot" / "ds_01M7Z8YXMFND3K9ZVA0MRFZ4F8"
+    for relative in (
+        "yolo/images/val",
+        "yolo/labels/val",
+        "ocr/images",
+    ):
+        shutil.copytree(small / relative, snapshot / relative)
+    (snapshot / "ocr").mkdir(parents=True, exist_ok=True)
+    shutil.copy2(small / "ocr/val.txt", snapshot / "ocr/val.txt")
+
+    val_rows = (small / "ocr/val.txt").read_text().splitlines()
+    for view in (small, large):
+        shutil.rmtree(view / "yolo/images/val")
+        shutil.rmtree(view / "yolo/labels/val")
+        (view / "ocr/val.txt").unlink()
+        for line in val_rows:
+            relative = line.split("\t", 1)[0]
+            (view / "ocr" / relative).unlink()
+    return small, large, manifest, snapshot
+
+
+def test_train_only_archive_views_receive_exact_frozen_v0_val(tmp_path):
+    small, large, manifest, snapshot = build_train_only_views_and_snapshot(tmp_path)
+    attached_small = attach_frozen_val(small, snapshot)
+    attached_large = attach_frozen_val(large, snapshot)
+    receipt = check_nested(small, large, manifest)
+
+    assert attached_small["val_images"] == 177
+    assert attached_small["val_regions"] == 191
+    assert attached_small["val_ocr_crops"] == 191
+    assert attached_large == attached_small
+    assert receipt["val_image_count"] == 177
+    assert receipt["val_region_count"] == 191
+    assert receipt["val_ocr_crop_count"] == 191
+
+
+def test_train_only_archive_refuses_to_overwrite_existing_val(tmp_path):
+    small, _, _, snapshot = build_train_only_views_and_snapshot(tmp_path)
+    target = small / "yolo/images/val"
+    target.mkdir(parents=True)
+    (target / "unexpected.png").write_bytes(b"must not be overwritten")
+
+    with pytest.raises(ValueError, match="already contains YOLO VAL images"):
+        attach_frozen_val(small, snapshot)
