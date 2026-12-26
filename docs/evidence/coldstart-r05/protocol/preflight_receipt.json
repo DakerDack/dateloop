@@ -1,0 +1,89 @@
+{
+  "schema_version": "dateloop-coldstart-yolo-matched-steps-r05-v1",
+  "status": "prepared_not_trained",
+  "eval_split": "val",
+  "locked_test_object_reads": 0,
+  "source_plan": "/workspace/private_dateloop/evaluations/coldstart-plan-r04",
+  "source_plan_receipt_sha256": "8b3d0ee57311614dfc59183e5762693d5b3b2a3522b12c9d149cdfd76c6311ad",
+  "dataset_version": "ds_01M7Z8YXMFND3K9ZVA0MRFZ4F8",
+  "initial_weights": "/workspace/dateloop/yolov8n.pt",
+  "initial_weights_sha256": "f59b3d833e2ff32e194b5bb8e08d211dc7c5bdf144b90d2c8412c47ccfc83b36",
+  "seed": 42,
+  "batch_size": 5,
+  "nominal_batch_size": 5,
+  "processed_training_images_per_run": 1050,
+  "expected_optimizer_steps_per_run": 210,
+  "matched_warmup_batch_steps": 20,
+  "matched_close_mosaic_batch_steps": 70,
+  "counts": {
+    "10": {
+      "train_images": 10,
+      "train_regions": 12,
+      "val_images": 177,
+      "val_regions": 191
+    },
+    "50": {
+      "train_images": 50,
+      "train_regions": 56,
+      "val_images": 177,
+      "val_regions": 191
+    }
+  },
+  "membership_sha256": {
+    "10": {
+      "train_images": "29677f07c692575ac93f80bbac24cfa707d40751a700e2c3948c7bd94d217f2c",
+      "train_labels": "307d069aa1a2b4ca1de263a8876f3319a382cb1f9ece5ccfa863dcfa2f6463d8",
+      "val_images": "cc84fcca3313e74e8b3c5eb0fc61d822d0cd00e47fe5a199a5e250b8971ffcd8",
+      "val_labels": "a336f78cd668dfb8822e486f072b24266653d8788ad9118acffa72e2c43bbbfb"
+    },
+    "50": {
+      "train_images": "ddd00b38ff055c71d6dd1da7763c6d7b5ea9d850d70c4152508a820b46c956c0",
+      "train_labels": "345c8d1c04cef9a1c7047c0e15a49df53d180db8344e070f884f70213be6fd58",
+      "val_images": "cc84fcca3313e74e8b3c5eb0fc61d822d0cd00e47fe5a199a5e250b8971ffcd8",
+      "val_labels": "a336f78cd668dfb8822e486f072b24266653d8788ad9118acffa72e2c43bbbfb"
+    }
+  },
+  "training_schedule": {
+    "10": {
+      "batches_per_epoch": 2,
+      "epochs": 105,
+      "warmup_epochs": 10.0,
+      "close_mosaic_epochs": 35,
+      "expected_batch_end_events": 210,
+      "expected_optimizer_steps": 210,
+      "processed_training_images": 1050,
+      "nominal_image_exposures_per_training_image": 105,
+      "validation_policy": "final_epoch_only"
+    },
+    "50": {
+      "batches_per_epoch": 10,
+      "epochs": 21,
+      "warmup_epochs": 2.0,
+      "close_mosaic_epochs": 7,
+      "expected_batch_end_events": 210,
+      "expected_optimizer_steps": 210,
+      "processed_training_images": 1050,
+      "nominal_image_exposures_per_training_image": 21,
+      "validation_policy": "final_epoch_only"
+    }
+  },
+  "configs_sha256": {
+    "coldstart_10_yolo.yaml": "f41a773e260cfd78d2f976ed7ff770786f77394dd17aa9af82ef4c5c62360db1",
+    "coldstart_50_yolo.yaml": "4291851e523f6c30f6516cd7de13bf492044fcd8f7e024183f1672b576e244d1"
+  },
+  "commands": [
+    [
+      "/workspace/dateloop/.venv-yolo/bin/python",
+      "/workspace/dateloop/scripts/model_evolution/run_yolo.py",
+      "--config",
+      "/workspace/private_dateloop/evaluations/coldstart-yolo-matched-steps-plan-r05/coldstart_10_yolo.yaml"
+    ],
+    [
+      "/workspace/dateloop/.venv-yolo/bin/python",
+      "/workspace/dateloop/scripts/model_evolution/run_yolo.py",
+      "--config",
+      "/workspace/private_dateloop/evaluations/coldstart-yolo-matched-steps-plan-r05/coldstart_50_yolo.yaml"
+    ]
+  ],
+  "note": "R05 controls optimizer updates, full batch size, total image exposures, warmup batch count, mosaic-close batch count, seed, image size, initial weights and frozen VAL. Both datasets are divisible by batch=5, so no partial batches occur. 10-image and 50-image groups intentionally receive different epoch counts. This is a matched-compute/optimizer-update comparison, not an equal-epoch comparison."
+}

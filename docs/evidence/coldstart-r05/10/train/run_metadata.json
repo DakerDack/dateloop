@@ -1,0 +1,36 @@
+{
+  "experiment_id": "coldstart-10-s42-yolo-r05-matched210",
+  "mode": "train",
+  "split": "val",
+  "dataset_version": "ds_01M7Z8YXMFND3K9ZVA0MRFZ4F8",
+  "dataset_manifest_sha256": "0c164ca989a7ea437145dc7833d64154545c4d8b89d375c38cf81c4472b52602",
+  "dataset_yaml_sha256": "4bbcfd62bc936de0bfa336e9a53b5f9128f288088294d5dc945cc5268ef5fd1b",
+  "config_sha256": "f41a773e260cfd78d2f976ed7ff770786f77394dd17aa9af82ef4c5c62360db1",
+  "git_commit": "6a136575e8375a35a801b75a01e1b9548f0b8b3d",
+  "started_at": "2026-12-26T03:47:25.345482+00:00",
+  "status": "completed",
+  "training_audit": {
+    "optimizer_step_count": 210,
+    "optimizer_step_call_count": 210,
+    "batch_end_events": 210,
+    "epoch_end_events": 105,
+    "batches_per_epoch": 2,
+    "configured_epochs": 105,
+    "configured_batch_size": 5,
+    "nominal_batch_size": 5,
+    "accumulate_min": 1,
+    "accumulate_max": 1,
+    "expected_optimizer_steps": 210,
+    "expected_batch_end_events": 210,
+    "expected_epoch_end_events": 105
+  },
+  "weights_sha256": "9a51014d6392ad62704daddd01897220e0e0ac3743775004bd0812a3bdc31913",
+  "weights_path": "/workspace/dateloop/outputs/model_evolution/coldstart-10-s42-yolo-r05-matched210/train/weights/best.pt",
+  "metrics": {
+    "precision": 0.6951882222318413,
+    "recall": 0.4397905759162304,
+    "map50": 0.5212197663152989,
+    "map50_95": 0.2814932436172336
+  },
+  "finished_at": "2026-12-26T03:48:53.987026+00:00"
+}
