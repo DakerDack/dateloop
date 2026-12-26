@@ -176,6 +176,11 @@ def prepare(args: argparse.Namespace) -> None:
         data_doc = read_yaml(data_yaml)
         train = image_files(data_yaml, "train")
         val = image_files(data_yaml, "val")
+        for image in train + val:
+            require(image.is_relative_to(source_plan),
+                    f"train_{size} image escapes the private R04 plan: {image}")
+            require(label_for_image(image).is_relative_to(source_plan),
+                    f"train_{size} label escapes the private R04 plan: {image}")
         train_map = file_map(train)
         val_map = file_map(val)
         train_labels, train_regions = label_map(train)
