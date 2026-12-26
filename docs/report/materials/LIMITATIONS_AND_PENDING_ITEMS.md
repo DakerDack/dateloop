@@ -8,7 +8,7 @@
 - locked_test 元数据已由 A 复核：177 图、177 独立组；195 是元数据中的 OCR 路径条目数，不是本文件确认的 GT 区域数。
 - A 曾给出条件式一次性授权：只有专用 runner、固定候选/源码/环境 SHA、只读交付、持久 guard 和独立初始访问 0 审计全部通过后才开放。
 - B 的 PR #32 已有专用单次 E2E runner；固定 V1 Active 候选；push CI 和 loader smoke 通过；真实非 locked VAL 双环境后端 smoke 通过。
-- PR #32 仍为 Draft；A 的最终 approval SHA 尚未签发。A 要求独立只读源快照、持久 guard 与独立初始访问 0 审计；C 对最终 head 的最终复核也仍需确认。
+- PR #32 仍为 Draft；C 已对固定 head `e9cddd3` 给出代码/审计 PASS，无新增代码阻断。A 的最终 approval SHA 尚未签发；独立只读源快照、持久 guard 与独立初始访问 0 审计仍未由合格保管者证明。
 - 因此：**正式 locked_test 未开放、未读取、未运行，没有任何正式 test accuracy。**
 
 禁止将 177 图/191 GT 的 VAL 数字标为 test；禁止推算 test 指标；禁止把 VAL smoke 说成 test smoke。
