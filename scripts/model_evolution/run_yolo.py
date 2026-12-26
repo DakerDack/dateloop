@@ -217,11 +217,10 @@ def main():
         )
 
     save_record()
+    training_audit = None
 
     try:
         train_cfg = config["training"]
-
-        training_audit = None
 
         if args.mode == "train":
             model = YOLO(config["model"]["initial_weights"])
@@ -241,6 +240,7 @@ def main():
                 nbs=train_cfg.get("nbs", 64),
                 warmup_epochs=train_cfg.get("warmup_epochs", 3.0),
                 close_mosaic=train_cfg.get("close_mosaic", 10),
+                val=train_cfg.get("val", True),
                 deterministic=True,
                 project=str(run_dir),
                 name="train",
