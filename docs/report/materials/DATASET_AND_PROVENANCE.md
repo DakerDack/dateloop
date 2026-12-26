@@ -55,16 +55,16 @@ V1 Random：
 - online_feedback：0
 - split_check：PASS；新增组与父版交集 0；locked_test 对象读取 0。
 
-## 5. 冷启动 10/50 图视图
+## 5. 冷启动 10/50 图视图与 R05 真实训练
 
 - 来源：V0 正式 train 与 Products-Real 原始 train 的交集；A 记录来源为 KIST ExpDate Products-Real，许可 CC BY 4.0。
 - 抽样：按 group_id 排序后以 seed=42 抽取 50 个独立组，前 10 个组组成嵌套子集；每组保留审核编号最小的一张图。
-- 10 图视图：10 张 train 图、12 个日期区域。
-- 50 图视图：50 张 train 图、56 个日期区域。
+- 10 图视图：10 张 train 图、12 个日期区域；50 图视图：50 张 train 图、56 个日期区域。
 - 两视图共用固定 VAL：177 图、191 区域。
-- 私密 train-only ZIP SHA-256：712430535d83ee9e0f808c0d003ab0fd0467a99ac34fa84e9d6c80d359f37cbb。
-- V0 父 manifest SHA-256：0c164ca989a7ea437145dc7833d64154545c4d8b89d375c38cf81c4472b52602。
-- 视图已完成加载/结构预检；PR #35 增加了原始 A ZIP 身份绑定、train/VAL 成员校验与配置生成入口。**目前不能写成 10/50 图模型训练已完成或有性能结果。**
+- 私密 train-only ZIP SHA-256：712430535d83ee9e0f808c0d003ab0fd0467a99ac34fa84e9d6c80d359f37cbb；V0 父 manifest SHA-256：0c164ca989a7ea437145dc7833d64154545c4d8b89d375c38cf81c4472b52602。
+- R05 已完成真实 YOLO 训练：两组均 seed=42、imgsz=640、batch=5、accumulate=1，每组 210 次实际 optimizer updates、1,050 个名义训练图像实例。10 图 mAP50/mAP50-95=0.521220/0.281493；50 图=0.634153/0.404922。Precision/Recall 分别为 0.695188/0.439791 与 0.720405/0.539605。
+- A 已独立复核 81 项归档、训练成员摘要、配置/权重摘要、更新计数和 canonical VAL 指标；结果为单种子 YOLO 检测 VAL pilot，不含 OCR/E2E，不是 locked_test，且不等于严格等 FLOPs。
+- PR #35 提供原始 A ZIP 身份绑定、train/VAL 成员校验与配置生成入口；R05 固定结果和协议见 [证据记录](https://github.com/DakerDack/dateloop/blob/f7b9962eb77b57f5f24b7ac048653918a45bd733/docs/evidence/coldstart_r05_matched_steps_results_20261226.md) 与 [PR #39](https://github.com/DakerDack/dateloop/pull/39)。
 
 ## 6. 真实反馈审核结果
 
