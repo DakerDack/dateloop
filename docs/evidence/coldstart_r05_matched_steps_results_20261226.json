@@ -1,0 +1,120 @@
+{
+  "schema_version": "dateloop-coldstart-r05-results-v1",
+  "recorded_at": "2026-12-26",
+  "status": "completed_audited_val_only",
+  "eval_split": "val",
+  "locked_test_object_reads": 0,
+  "dataset": {
+    "version": "ds_01M7Z8YXMFND3K9ZVA0MRFZ4F8",
+    "manifest_sha256": "0c164ca989a7ea437145dc7833d64154545c4d8b89d375c38cf81c4472b52602",
+    "val_images": 177,
+    "val_regions": 191,
+    "train_10_images": 10,
+    "train_10_regions": 12,
+    "train_50_images": 50,
+    "train_50_regions": 56
+  },
+  "protocol": {
+    "seed": 42,
+    "imgsz": 640,
+    "batch": 5,
+    "nominal_batch_size": 5,
+    "optimizer_updates_per_run": 210,
+    "processed_training_image_instances_per_run": 1050,
+    "warmup_updates": 20,
+    "close_mosaic_updates": 70,
+    "initial_weights_sha256": "f59b3d833e2ff32e194b5bb8e08d211dc7c5bdf144b90d2c8412c47ccfc83b36",
+    "git_commit": "6a136575e8375a35a801b75a01e1b9548f0b8b3d"
+  },
+  "runs": {
+    "r04_10": {
+      "experiment_id": "coldstart-10-s42-yolo",
+      "git_commit": "e838db4ef7e5b49bf88c50fe8ae45af55c8a4567",
+      "status": "completed",
+      "metrics": {
+        "precision": 0.00011299435028248587,
+        "recall": 0.031413612565445025,
+        "map50": 0.000006706862221451411,
+        "map50_95": 0.0000016402474255000872
+      },
+      "weights_sha256": "327ad3a1f3ee42e5037fc901bd569e7005bd0ed38809827a8efde2bf46970c1c",
+      "training_audit": null
+    },
+    "r04_50": {
+      "experiment_id": "coldstart-50-s42-yolo",
+      "git_commit": "e838db4ef7e5b49bf88c50fe8ae45af55c8a4567",
+      "status": "completed",
+      "metrics": {
+        "precision": 0.55700550304323,
+        "recall": 0.49214659685863876,
+        "map50": 0.5305007109416797,
+        "map50_95": 0.292912263439311
+      },
+      "weights_sha256": "4d70dbb1fe001e796cbffda8d1439f0ed31486627d9aac2bb7c43e58c2022b34",
+      "training_audit": null
+    },
+    "r05_10": {
+      "experiment_id": "coldstart-10-s42-yolo-r05-matched210",
+      "git_commit": "6a136575e8375a35a801b75a01e1b9548f0b8b3d",
+      "status": "completed",
+      "metrics": {
+        "precision": 0.6951882222318413,
+        "recall": 0.4397905759162304,
+        "map50": 0.5212197663152989,
+        "map50_95": 0.2814932436172336
+      },
+      "weights_sha256": "9a51014d6392ad62704daddd01897220e0e0ac3743775004bd0812a3bdc31913",
+      "training_audit": {
+        "optimizer_step_count": 210,
+        "optimizer_step_call_count": 210,
+        "batch_end_events": 210,
+        "epoch_end_events": 105,
+        "batches_per_epoch": 2,
+        "configured_epochs": 105,
+        "configured_batch_size": 5,
+        "nominal_batch_size": 5,
+        "accumulate_min": 1,
+        "accumulate_max": 1,
+        "expected_optimizer_steps": 210,
+        "expected_batch_end_events": 210,
+        "expected_epoch_end_events": 105
+      }
+    },
+    "r05_50": {
+      "experiment_id": "coldstart-50-s42-yolo-r05-matched210",
+      "git_commit": "6a136575e8375a35a801b75a01e1b9548f0b8b3d",
+      "status": "completed",
+      "metrics": {
+        "precision": 0.7204050056450773,
+        "recall": 0.5396046958433809,
+        "map50": 0.6341525051850226,
+        "map50_95": 0.40492151312364744
+      },
+      "weights_sha256": "c155b7005ae862cab9482c2e728e3ab3e7b14315b4fec0736fc0239543d775c8",
+      "training_audit": {
+        "optimizer_step_count": 210,
+        "optimizer_step_call_count": 210,
+        "batch_end_events": 210,
+        "epoch_end_events": 21,
+        "batches_per_epoch": 10,
+        "configured_epochs": 21,
+        "configured_batch_size": 5,
+        "nominal_batch_size": 5,
+        "accumulate_min": 1,
+        "accumulate_max": 1,
+        "expected_optimizer_steps": 210,
+        "expected_batch_end_events": 210,
+        "expected_epoch_end_events": 21
+      }
+    }
+  },
+  "conclusion": {
+    "r05_50_minus_10_percentage_points": {
+      "precision": 2.52167834132595,
+      "recall": 9.98141199271505,
+      "map50": 11.29327388697237,
+      "map50_95": 12.342826275641386
+    },
+    "note": "One-seed VAL-only controlled pilot; not a locked-test result or multi-seed statistical conclusion."
+  }
+}
