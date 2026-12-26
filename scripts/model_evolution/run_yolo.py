@@ -273,6 +273,19 @@ def main():
                         "epoch-end count mismatch: "
                         f"{training_audit['epoch_end_events']} != {expected_epochs}"
                     )
+                expected_batches_per_epoch = int(
+                    train_cfg.get("expected_batches_per_epoch", training_audit["batches_per_epoch"])
+                )
+                if training_audit["batches_per_epoch"] != expected_batches_per_epoch:
+                    audit_errors.append(
+                        "batches-per-epoch mismatch: "
+                        f"{training_audit['batches_per_epoch']} != {expected_batches_per_epoch}"
+                    )
+                if training_audit["configured_epochs"] != expected_epochs:
+                    audit_errors.append(
+                        "configured epoch count mismatch: "
+                        f"{training_audit['configured_epochs']} != {expected_epochs}"
+                    )
                 if training_audit["accumulate_min"] != 1 or training_audit["accumulate_max"] != 1:
                     audit_errors.append(
                         "gradient accumulation was not fixed at one: "
