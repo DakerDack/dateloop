@@ -81,6 +81,52 @@ def metrics_to_dict(metrics):
     }
 
 
+def install_optimizer_step_audit(model):
+    """Count real optimizer.step calls and batch/epoch callbacks during training."""
+    audit = {
+        "optimizer_step_count": 0,
+        "batch_end_events": 0,
+        "epoch_end_events": 0,
+        "batches_per_epoch": None,
+        "configured_epochs": None,
+        "configured_batch_size": None,
+        "nominal_batch_size": None,
+        "accumulate_min": None,
+        "accumulate_max": None,
+    }
+
+    def on_train_start(trainer):
+        audit["batches_per_epoch"] = len(trainer.train_loader)
+        audit["configured_epochs"] = int(trainer.epochs)
+        audit["configured_batch_size"] = int(trainer.batch_size)
+        audit["nominal_batch_size"] = int(trainer.args.nbs)
+        initial_accumulate = int(trainer.accumulate)
+        audit["accumulate_min"] = initial_accumulate
+        audit["accumulate_max"] = initial_accumulate
+
+        original_optimizer_step = trainer.optimizer_step
+
+        def counted_optimizer_step(*args, **kwargs):
+            audit["optimizer_step_count"] += 1
+            return original_optimizer_step(*args, **kwargs)
+
+        trainer.optimizer_step = counted_optimizer_step
+
+    def on_train_batch_end(trainer):
+        audit["batch_end_events"] += 1
+        value = int(trainer.accumulate)
+        audit["accumulate_min"] = min(audit["accumulate_min"], value)
+        audit["accumulate_max"] = max(audit["accumulate_max"], value)
+
+    def on_train_epoch_end(trainer):
+        audit["epoch_end_events"] += 1
+
+    model.add_callback("on_train_start", on_train_start)
+    model.add_callback("on_train_batch_end", on_train_batch_end)
+    model.add_callback("on_train_epoch_end", on_train_epoch_end)
+    return audit
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", required=True)
@@ -175,8 +221,13 @@ def main():
     try:
         train_cfg = config["training"]
 
+        training_audit = None
+
         if args.mode == "train":
             model = YOLO(config["model"]["initial_weights"])
+            expected_optimizer_steps = train_cfg.get("expected_optimizer_steps")
+            if expected_optimizer_steps is not None:
+                training_audit = install_optimizer_step_audit(model)
 
             model.train(
                 data=str(data_yaml),
@@ -187,11 +238,53 @@ def main():
                 workers=train_cfg["workers"],
                 device=train_cfg["device"],
                 seed=train_cfg["seed"],
+                nbs=train_cfg.get("nbs", 64),
+                warmup_epochs=train_cfg.get("warmup_epochs", 3.0),
+                close_mosaic=train_cfg.get("close_mosaic", 10),
                 deterministic=True,
                 project=str(run_dir),
                 name="train",
                 exist_ok=True,
             )
+
+            if training_audit is not None:
+                expected_batches = int(
+                    train_cfg.get("expected_batch_end_events", expected_optimizer_steps)
+                )
+                expected_epochs = int(train_cfg["epochs"])
+                training_audit["expected_optimizer_steps"] = int(expected_optimizer_steps)
+                training_audit["expected_batch_end_events"] = expected_batches
+                training_audit["expected_epoch_end_events"] = expected_epochs
+                record["training_audit"] = training_audit
+
+                audit_errors = []
+                if training_audit["optimizer_step_count"] != int(expected_optimizer_steps):
+                    audit_errors.append(
+                        "optimizer step count mismatch: "
+                        f"{training_audit['optimizer_step_count']} != {expected_optimizer_steps}"
+                    )
+                if training_audit["batch_end_events"] != expected_batches:
+                    audit_errors.append(
+                        "batch-end count mismatch: "
+                        f"{training_audit['batch_end_events']} != {expected_batches}"
+                    )
+                if training_audit["epoch_end_events"] != expected_epochs:
+                    audit_errors.append(
+                        "epoch-end count mismatch: "
+                        f"{training_audit['epoch_end_events']} != {expected_epochs}"
+                    )
+                if training_audit["accumulate_min"] != 1 or training_audit["accumulate_max"] != 1:
+                    audit_errors.append(
+                        "gradient accumulation was not fixed at one: "
+                        f"{training_audit['accumulate_min']}..{training_audit['accumulate_max']}"
+                    )
+                if training_audit["configured_batch_size"] != int(train_cfg["batch"]):
+                    audit_errors.append("actual batch size differs from the frozen config")
+                if training_audit["nominal_batch_size"] != int(train_cfg["nbs"]):
+                    audit_errors.append("actual nominal batch size differs from the frozen config")
+
+                if audit_errors:
+                    raise RuntimeError("matched-step audit failed: " + "; ".join(audit_errors))
 
             weights = target / "weights" / "best.pt"
             if not weights.is_file():
@@ -236,6 +329,8 @@ def main():
         print("YOLO RUN: PASS")
 
     except Exception as exc:
+        if training_audit is not None:
+            record["training_audit"] = training_audit
         record["status"] = "failed"
         record["error"] = str(exc)
         save_record()
