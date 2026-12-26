@@ -172,9 +172,9 @@ def test_configs_are_val_only_and_real_train_calls(tmp_path):
         small, dataset_version="ds_01M7Z8YXMFND3K9ZVA0MRFZ4F8",
         manifest=tmp_path / "manifest.json", yolo_weights=tmp_path / "init.pt",
         ocr_weights=tmp_path / "init.pdparams", seed=42,
-        yolo_epochs=10, ocr_epochs=11, size=10,
+        yolo_epochs=10, ocr_epochs=11, yolo_device="0", size=10,
     )
-    assert yolo["training"]["device"] == "cpu"
+    assert yolo["training"]["device"] == 0
     assert yolo["training"]["epochs"] == 10
     assert yolo["evaluation"]["split"] == ocr["evaluation"]["split"] == "val"
     assert ocr["training"]["epochs"] == 11
