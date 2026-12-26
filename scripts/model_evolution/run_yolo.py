@@ -85,6 +85,7 @@ def install_optimizer_step_audit(model):
     """Count real optimizer.step calls and batch/epoch callbacks during training."""
     audit = {
         "optimizer_step_count": 0,
+        "optimizer_step_call_count": 0,
         "batch_end_events": 0,
         "epoch_end_events": 0,
         "batches_per_epoch": None,
@@ -104,13 +105,23 @@ def install_optimizer_step_audit(model):
         audit["accumulate_min"] = initial_accumulate
         audit["accumulate_max"] = initial_accumulate
 
-        original_optimizer_step = trainer.optimizer_step
+        original_trainer_step = trainer.optimizer_step
 
-        def counted_optimizer_step(*args, **kwargs):
+        def counted_trainer_step(*args, **kwargs):
+            audit["optimizer_step_call_count"] += 1
+            return original_trainer_step(*args, **kwargs)
+
+        trainer.optimizer_step = counted_trainer_step
+
+        # Count optimizer.step itself, not only trainer calls. GradScaler may
+        # skip an update on non-finite gradients; this counter detects that.
+        original_optimizer_apply = trainer.optimizer.step
+
+        def counted_optimizer_apply(*args, **kwargs):
             audit["optimizer_step_count"] += 1
-            return original_optimizer_step(*args, **kwargs)
+            return original_optimizer_apply(*args, **kwargs)
 
-        trainer.optimizer_step = counted_optimizer_step
+        trainer.optimizer.step = counted_optimizer_apply
 
     def on_train_batch_end(trainer):
         audit["batch_end_events"] += 1
@@ -260,8 +271,13 @@ def main():
                 audit_errors = []
                 if training_audit["optimizer_step_count"] != int(expected_optimizer_steps):
                     audit_errors.append(
-                        "optimizer step count mismatch: "
+                        "optimizer.apply count mismatch: "
                         f"{training_audit['optimizer_step_count']} != {expected_optimizer_steps}"
+                    )
+                if training_audit["optimizer_step_call_count"] != int(expected_optimizer_steps):
+                    audit_errors.append(
+                        "trainer optimizer-step call count mismatch: "
+                        f"{training_audit['optimizer_step_call_count']} != {expected_optimizer_steps}"
                     )
                 if training_audit["batch_end_events"] != expected_batches:
                     audit_errors.append(
