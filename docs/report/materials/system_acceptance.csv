@@ -6,7 +6,7 @@ IT-64 V1 replay,PASS,2026-12-24,"docs/evidence/IT-64/README.md","C independent V
 IT-64 ONNX lightweight,PARTIAL_NO_OVERALL_GAIN,2026-12-24,"docs/evidence/IT-64/lightweight_report.json","V1 detector ONNX vs native","Detector faster but larger; mAP lower; E2E p50/p95 slower"
 IT-65 composite demo,PASS,2026-12-24,"docs/evidence/IT-65/composite_demo_receipt.json","Correct/wrong feedback; LS task 21; V0/V1 switch/rollback; fail-closed; cold restart","Final active V0; locked_test reads 0"
 V2/V3 training,PASS,2026-12-24,"GitHub Issue #28 comments","YOLO and OCR both completed for V2 and V3","All results reported on fixed VAL; no locked_test"
-Cold-start 10/50 training,NOT_RUN,2026-12-26,"PR #35; docs/report/materials/DATASET_AND_PROVENANCE.md","Views prepared; preflight/config generation only","No model metrics"
+Cold-start 10/50 YOLO training,PASS_YOLO_VAL_PILOT,2026-12-26,"PR #39; docs/evidence/coldstart_r05_matched_steps_results_20261226.md","10/50 images; 210 optimizer updates each; frozen VAL 177 images / 191 regions","One-seed YOLO-only VAL pilot; no OCR/E2E, no locked_test, not equal FLOPs"
 Human annotation efficiency,NOT_RUN,2026-12-08,"Issue #22 closed not_planned","G2 24-image timed trial","No human sessions; no timing or omission-rate results"
 Online feedback included in training,0_SAMPLES,2026-12-24,"Issue #27; A handoff README","Two events reviewed but excluded","No online feedback data entered V2/V3"
 Formal locked_test E2E,NOT_RUN,2026-12-26,"PR #32 Draft; A handoff","177 images / 177 groups; 195 OCR paths in metadata","A final approval SHA and independent snapshot/guard audit not complete"
