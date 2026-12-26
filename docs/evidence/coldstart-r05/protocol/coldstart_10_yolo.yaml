@@ -1,0 +1,26 @@
+experiment_id: coldstart-10-s42-yolo-r05-matched210
+status: frozen
+dataset:
+  version: ds_01M7Z8YXMFND3K9ZVA0MRFZ4F8
+  manifest: /workspace/private_dateloop/v0_gate1/ds_01M7Z8YXMFND3K9ZVA0MRFZ4F8/manifest.json
+  yolo_yaml: /workspace/private_dateloop/evaluations/coldstart-plan-r04/source_views/train_10/yolo/data.yaml
+model:
+  initial_weights: /workspace/dateloop/yolov8n.pt
+training:
+  seed: 42
+  epochs: 105
+  patience: 0
+  imgsz: 640
+  batch: 5
+  workers: 2
+  device: 0
+  nbs: 5
+  warmup_epochs: 10.0
+  close_mosaic: 35
+  val: false
+  expected_optimizer_steps: 210
+  expected_batch_end_events: 210
+  expected_batches_per_epoch: 2
+  expected_train_images: 10
+evaluation:
+  split: val
