@@ -399,7 +399,7 @@ def verify_v0_snapshot(snapshot, manifest, manifest_doc):
     }
 
 def config_for(view, *, dataset_version, manifest, yolo_weights,
-               ocr_weights, seed, yolo_epochs, ocr_epochs, size):
+               ocr_weights, seed, yolo_epochs, ocr_epochs, yolo_device, size):
     name = f"coldstart-{size}-s{seed}"
     yolo = {
         "experiment_id": name + "-yolo", "status": "frozen",
@@ -411,7 +411,9 @@ def config_for(view, *, dataset_version, manifest, yolo_weights,
         "training": {
             "seed": seed, "epochs": yolo_epochs,
             "patience": max(1, min(10, yolo_epochs)),
-            "imgsz": 640, "batch": 8, "workers": 2, "device": "cpu",
+            "imgsz": 640, "batch": 8, "workers": 2,
+            "device": (int(str(yolo_device)) if str(yolo_device).isdigit()
+                       else str(yolo_device)),
         },
         "evaluation": {"split": "val"},
     }
@@ -497,7 +499,8 @@ def prepare(args):
             yolo, ocr = config_for(
                 view, dataset_version=DATASET_ID, manifest=manifest,
                 yolo_weights=weights[0], ocr_weights=weights[1], seed=args.seed,
-                yolo_epochs=args.yolo_epochs, ocr_epochs=args.ocr_epochs, size=size,
+                yolo_epochs=args.yolo_epochs, ocr_epochs=args.ocr_epochs,
+                yolo_device=args.yolo_device, size=size,
             )
             configs[size] = (yolo, ocr)
             for kind, cfg in (("yolo", yolo), ("ocr", ocr)):
@@ -566,6 +569,8 @@ def main():
     p.add_argument("--ocr-python", type=Path,
                    default=ROOT / ".venv-ocr" / "bin" / "python")
     p.add_argument("--seed", type=int, default=42)
+    p.add_argument("--yolo-device", default="0",
+                   help="Ultralytics device, e.g. 0 for CUDA GPU 0 or cpu")
     p.add_argument("--yolo-epochs", type=int, default=30)
     p.add_argument("--ocr-epochs", type=int, default=30)
     p.add_argument("--out", type=Path, required=True)
