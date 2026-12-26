@@ -138,6 +138,12 @@ def prepare(args: argparse.Namespace) -> None:
             "R04 plan does not bind the frozen V0 dataset")
     require(source_receipt.get("locked_test_object_reads") == 0,
             "R04 receipt reports locked_test reads")
+    nested = source_receipt.get("nested_views", {})
+    require(nested.get("train_10_image_count") == 10 and
+            nested.get("train_50_image_count") == 50 and
+            nested.get("train_10_group_count") == 10 and
+            nested.get("train_50_group_count") == 50,
+            "R04 receipt does not prove the expected nested train/group counts")
 
     source_configs = {
         10: load_config(source_plan / "coldstart_10_yolo.yaml"),
@@ -153,12 +159,21 @@ def prepare(args: argparse.Namespace) -> None:
             "R04 YOLO dataset versions differ")
     require(base10["model"]["initial_weights"] == base50["model"]["initial_weights"],
             "R04 initial YOLO weights differ")
+    weights_path = Path(base10["model"]["initial_weights"])
+    if not weights_path.is_absolute():
+        weights_path = ROOT / weights_path
+    require(weights_path.is_file(), f"initial YOLO weights are missing: {weights_path}")
+    require(sha256_file(weights_path) == source_receipt["initial_weights_sha256"]["yolo"],
+            "initial YOLO weights do not match the R04 receipt")
 
     views = {}
     counts = {}
     maps = {}
     for size, config in source_configs.items():
         data_yaml = Path(config["dataset"]["yolo_yaml"]).resolve(strict=True)
+        require(data_yaml.is_relative_to(source_plan),
+                f"train_{size} data.yaml escapes the private R04 plan")
+        data_doc = read_yaml(data_yaml)
         train = image_files(data_yaml, "train")
         val = image_files(data_yaml, "val")
         train_map = file_map(train)
@@ -176,6 +191,11 @@ def prepare(args: argparse.Namespace) -> None:
                 f"train_{size} expected 191 frozen VAL boxes, found {val_regions}")
 
         views[size] = {"data_yaml": data_yaml, "train": train, "val": val}
+        if size == 10:
+            names10 = data_doc.get("names")
+        else:
+            require(data_doc.get("names") == names10,
+                    "10/50 YOLO class-name mappings differ")
         counts[size] = {
             "train_images": len(train),
             "train_regions": train_regions,
@@ -199,7 +219,11 @@ def prepare(args: argparse.Namespace) -> None:
             "10/50 frozen VAL images differ")
     require(maps[10]["val_labels"] == maps[50]["val_labels"],
             "10/50 frozen VAL labels differ")
+    require(names10 is not None and "date_region" in str(names10),
+            "YOLO class mapping does not identify date_region")
 
+    require(args.yolo_python.is_file(),
+            f"YOLO Python interpreter is missing: {args.yolo_python}")
     batch_size = int(args.batch_size)
     require(batch_size > 0 and 10 % batch_size == 0 and 50 % batch_size == 0,
             "R05 batch size must divide both 10-image and 50-image training sets")
@@ -341,6 +365,18 @@ cd "$ROOT"
 : > "$STATUS"
 : > "$LOG"
 
+check_one() {{
+  local label="$1"
+  local config="$2"
+  local output
+  output="$("$PY" scripts/model_evolution/run_yolo.py --config "$config" --check)"
+  echo "$output" | tee -a "$LOG"
+  echo "$output" | grep -q "PREFLIGHT: READY" || {{
+    echo "FAIL: preflight $label" | tee -a "$STATUS"
+    exit 1
+  }}
+}}
+
 run_one() {{
   local label="$1"
   local config="$2"
@@ -350,6 +386,8 @@ run_one() {{
   echo "PASS: $label" | tee -a "$STATUS"
 }}
 
+check_one yolo10 {cfg10}
+check_one yolo50 {cfg50}
 run_one yolo10 {cfg10}
 run_one yolo50 {cfg50}
 echo "ALL TWO MATCHED-STEP YOLO RUNS COMPLETED" | tee -a "$STATUS"
