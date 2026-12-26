@@ -82,7 +82,19 @@ V0→V1 Active：missed GT 减少 2，matched text error 减少 3，extra predic
 
 另有 four_generation_summary.json / CSV 与 version_artifact_sha256.txt；聚合结果校验 PASS。代码生成器已放在 [PR #35](https://github.com/DakerDack/dateloop/pull/35) 的 scripts/model_evolution/summarize_four_gen_val.py，需提供真实私有报告路径才能重新生成归因汇总。
 
-## 7. 来源
+## 7. 冷启动 R05 匹配更新预算 YOLO pilot
+
+R05 使用 V0 冻结 train-only 训练视图，seed=42、imgsz=640、batch=5、accumulate=1；10 图与 50 图组使用相同初始权重和共同 VAL（177 图/191 区域）。两组各完成 210 次实际优化器更新、1,050 个名义训练图像实例。
+
+| 训练组 | Precision | Recall | mAP50 | mAP50-95 |
+|---|---:|---:|---:|---:|
+| 10 图 | 0.695188 | 0.439791 | 0.521220 | 0.281493 |
+| 50 图 | 0.720405 | 0.539605 | 0.634153 | 0.404922 |
+| 50 图相对 10 图 | +2.52 pp | +9.98 pp | +11.29 pp | +12.34 pp |
+
+此处仅是 YOLO 检测器的单种子 VAL pilot；不包含 OCR、E2E 或正式 locked_test。匹配 optimizer updates 和名义图像实例不代表严格等 FLOPs。A 已独立复核 81 项归档、数据成员摘要、配置/权重摘要、实际更新计数和 canonical VAL 指标。详细协议与哈希见 [R05 固定结果记录](https://github.com/DakerDack/dateloop/blob/f7b9962eb77b57f5f24b7ac048653918a45bd733/docs/evidence/coldstart_r05_matched_steps_results_20261226.md) 与 [PR #39](https://github.com/DakerDack/dateloop/pull/39)。
+
+## 8. 来源
 
 - [B 四代 E2E VAL 完成回执](https://github.com/DakerDack/dateloop/issues/28#issuecomment-8035372417)
 - [B 四代汇总工件及 SHA 校验](https://github.com/DakerDack/dateloop/issues/28#issuecomment-8035431031)
