@@ -34,6 +34,10 @@ IT-63 的三张截图来自本机 native V0/V1/V0 演示，商品图区域已模
 - IT-63：最清楚的 V0/V1/V0 切换截图。
 - IT-65：最新完整复合演示回执（correct feedback、wrong feedback、LS task 21、switch/rollback、fail-closed、cold restart），文件 docs/evidence/IT-65/composite_demo_receipt.json。
 
+## 5.1 R05 冷启动 matched-step 对照
+
+R05 的指标来源为 [固定结果记录](https://github.com/DakerDack/dateloop/blob/f7b9962eb77b57f5f24b7ac048653918a45bd733/docs/evidence/coldstart_r05_matched_steps_results_20261226.md)，不是现有四代 E2E CSV。建议单独制作一张 10 图/50 图 YOLO 检测 VAL 对照图，展示 Precision、Recall、mAP50、mAP50-95 四项；图注必须标明 seed=42、每组 210 optimizer updates、共同 VAL 177 图/191 区域、单种子 pilot、非 OCR/E2E、非 locked_test、非严格等 FLOPs。不要把该图与 V0–V3 E2E 指标放在同一纵轴或混作同一任务指标。
+
 ## 5. 建议图表（从 CSV 生成）
 
 | 建议图 | 数据来源 | 图表形式 | 注意 |
