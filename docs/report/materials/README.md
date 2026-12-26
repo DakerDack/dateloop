@@ -6,7 +6,7 @@
 ## 使用顺序
 
 1. 先看 [数据版本与来源血缘](DATASET_AND_PROVENANCE.md)，确认每轮数据是什么、从哪里来、哪些数据没有进入训练。
-2. 用 [模型指标与错误统计](MODEL_METRICS_AND_ERROR_ANALYSIS.md) 生成四代对比表和错误图。配套 CSV 在本目录。
+2. 用 [模型指标与错误统计](MODEL_METRICS_AND_ERROR_ANALYSIS.md) 生成四代对比表、R05 冷启动检测对照和错误图。配套 CSV 在本目录。
 3. 用 [系统验收与演示证据](SYSTEM_VALIDATION_AND_DEMO_EVIDENCE.md) 组织架构、反馈、切换/回滚和真实演示部分。
 4. 用 [轻量化与重放记录](LIGHTWEIGHT_REPLAY_AND_ENVIRONMENT.md) 说明 ONNX 负结果、V1 重放及评测环境。
 5. 用 [未完成项与表述边界](LIMITATIONS_AND_PENDING_ITEMS.md) 避免把未完成实验写成成果。
@@ -26,7 +26,7 @@
 | TEAM_ROLES_AND_AI_COLLABORATION.md | A/B/C 职责、AI 使用证据与待成员确认项 |
 | REFERENCE_SOURCES.md | 8 篇论文/技术报告与 3 份官方文档候选 |
 | COURSE_RUBRIC_AND_SUBMISSION_CHECKLIST.md | 五项评分权重、技术硬要求与最终提交核对表 |
-| TRAINING_RUN_SUMMARY.md | 训练完成状态、已确认参数、运行环境与私有工件边界 |
+| TRAINING_RUN_SUMMARY.md | 四代训练与 R05 冷启动 YOLO pilot、已确认参数、运行环境与私有工件边界 |
 | model_metrics.csv | 可直接用于报告表格/绘图的逐版本聚合指标 |
 | dataset_versions.csv | 数据版本与增量规模 |
 | error_breakdown.csv | 错误类别计数，未公开逐样本数据 |
@@ -48,6 +48,7 @@
 - V0/V1/V2/V3 模型横向对比全部是同一份冻结 VAL：177 张图、191 个 GT 日期区域；不是 locked_test。
 - 端到端 raw exact、GT-crop OCR exact、YOLO mAP 是不同指标，不可互换。
 - V1 Active 是本次四代统一 VAL 的最佳候选；V2/V3 并非单调提升。
+- R05 冷启动 10/50 图是单种子 YOLO 检测 VAL pilot：每组 210 次更新、1,050 个名义图像实例；mAP50 0.521220→0.634153，mAP50-95 0.281493→0.404922；不是 OCR/E2E 或正式 test。
 - V1 Active/Random 对照使用 uncertainty + diversity 代理信号，feedback_score=0；不能称为真实反馈驱动选样。
 - V2/V3 新增图来自已审核的 V1 Random 对照样本组；真实在线反馈入训数为 0。
 - IT-65 是系统复合演示 PASS，不是 locked_test 评估。
@@ -60,4 +61,4 @@
 
 ## 与报告草稿的关系
 
-报告正文草稿由报告负责人维护。本次只增加素材索引、数据表、验收事实和来源链接；不修改 docs/report/DATELOOP_COURSE_REPORT_DRAFT_20261226.md，也不替代队友写作。
+报告正文草稿由报告负责人维护。报告正文草稿由报告负责人维护；本素材目录提供数据表、验收事实和来源链接。R05 最新结果已同步到正文草稿和本目录，不应再沿用早期“10/50 尚无训练结果”的表述。
