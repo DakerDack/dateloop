@@ -200,8 +200,9 @@ def prepare(args: argparse.Namespace) -> None:
     require(maps[10]["val_labels"] == maps[50]["val_labels"],
             "10/50 frozen VAL labels differ")
 
-    batch_size = int(base10["training"]["batch"])
-    require(batch_size == 8, "R05 protocol is currently frozen for batch=8")
+    batch_size = int(args.batch_size)
+    require(batch_size > 0 and 10 % batch_size == 0 and 50 % batch_size == 0,
+            "R05 batch size must divide both 10-image and 50-image training sets")
     expected_steps = int(args.optimizer_steps)
     warmup_steps = int(args.warmup_batches)
     close_mosaic_steps = int(args.close_mosaic_batches)
@@ -213,7 +214,7 @@ def prepare(args: argparse.Namespace) -> None:
     configs = {}
     command_rows = []
     for size in (10, 50):
-        batches_per_epoch = math.ceil(counts[size]["train_images"] / batch_size)
+        batches_per_epoch = counts[size]["train_images"] // batch_size
         require(expected_steps % batches_per_epoch == 0,
                 f"{expected_steps} optimizer steps is not divisible by train_{size} batches/epoch")
         require(warmup_steps % batches_per_epoch == 0,
@@ -230,10 +231,12 @@ def prepare(args: argparse.Namespace) -> None:
         training = config["training"]
         training.update({
             "epochs": epochs,
+            "batch": batch_size,
             "patience": 0,
             "nbs": batch_size,
             "warmup_epochs": float(warmup_epochs),
             "close_mosaic": close_mosaic_epochs,
+            "val": False,
             "expected_optimizer_steps": expected_steps,
             "expected_batch_end_events": expected_steps,
             "expected_batches_per_epoch": batches_per_epoch,
@@ -268,6 +271,7 @@ def prepare(args: argparse.Namespace) -> None:
         "seed": base10["training"]["seed"],
         "batch_size": batch_size,
         "nominal_batch_size": batch_size,
+        "processed_training_images_per_run": expected_steps * batch_size,
         "expected_optimizer_steps_per_run": expected_steps,
         "matched_warmup_batch_steps": warmup_steps,
         "matched_close_mosaic_batch_steps": close_mosaic_steps,
@@ -297,14 +301,20 @@ def prepare(args: argparse.Namespace) -> None:
                 "close_mosaic_epochs": configs[size]["training"]["close_mosaic"],
                 "expected_batch_end_events": expected_steps,
                 "expected_optimizer_steps": expected_steps,
+                "processed_training_images": expected_steps * batch_size,
+                "nominal_image_exposures_per_training_image": (
+                    expected_steps * batch_size // counts[size]["train_images"]
+                ),
+                "validation_policy": "final_epoch_only",
             }
             for size in (10, 50)
         },
         "configs_sha256": config_hashes,
         "commands": command_rows,
         "note": (
-            "R05 controls optimizer updates, batch size, warmup batch count, "
-            "mosaic-close batch count, seed, image size, initial weights and frozen VAL. "
+            "R05 controls optimizer updates, full batch size, total image exposures, "
+            "warmup batch count, mosaic-close batch count, seed, image size, initial weights "
+            "and frozen VAL. Both datasets are divisible by batch=5, so no partial batches occur. "
             "10-image and 50-image groups intentionally receive different epoch counts. "
             "This is a matched-compute/optimizer-update comparison, not an equal-epoch comparison."
         ),
@@ -370,8 +380,9 @@ def main() -> None:
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--yolo-python", type=Path,
                         default=ROOT / ".venv-yolo" / "bin" / "python")
+    parser.add_argument("--batch-size", type=int, default=5)
     parser.add_argument("--optimizer-steps", type=int, default=210)
-    parser.add_argument("--warmup-batches", type=int, default=21)
+    parser.add_argument("--warmup-batches", type=int, default=20)
     parser.add_argument("--close-mosaic-batches", type=int, default=70)
     prepare(parser.parse_args())
 
