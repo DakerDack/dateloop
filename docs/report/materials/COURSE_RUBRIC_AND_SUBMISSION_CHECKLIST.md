@@ -42,7 +42,7 @@
 - [ ] 组件级 YOLO/OCR 指标与 E2E 指标分开。
 - [ ] V1 Active/Random 的代理选样策略和不显著检验如实描述。
 - [ ] V2/V3 的真实在线反馈入训数写为 0。
-- [ ] 10/50 图视图不写成已完成训练；真人计时不编造。
+- [ ] R05 10/50 图结果仅写成单种子 YOLO 检测 VAL pilot；不写成 OCR/E2E、多种子或 locked_test 结果；真人计时不编造。
 - [ ] ONNX 轻量化负结果完整呈现，不只摘 detector 单项加速。
 - [ ] IT-65 本机复合演示与正式 locked_test 评估严格区分。
 - [ ] Docker Mock、native API、默认 admission policy draft 和未授权生产部署边界明确。
@@ -53,6 +53,6 @@
 ## 5. 当前项目状态的重点提醒
 
 - 已完成：V0–V3 YOLO/OCR 训练；共同冻结 VAL 四代 E2E；IT-65 复合演示；V1 历史重放；ONNX 对照（负结果）。
-- 部分完成：轻量化（无压缩/整体提速收益）；冷启动（10/50 图视图准备，尚无训练结果）；报告源材料与复现工具。
+- 部分完成：轻量化（ONNX 未取得压缩/整体提速收益）；冷启动 R05 已完成单种子 YOLO matched-step VAL pilot，但尚无 OCR/E2E、多种子结果；真人计时仍未完成。
 - 未完成：真人预标注效率计时；真实在线反馈进入训练；正式 locked_test E2E；外部生产部署。
 - V1 Active 是四代共同 VAL 上唯一最佳候选；正式 locked_test 仍未运行，PR #32 仍为 Draft 且 A 最终 approval/独立存储审计未完成。
