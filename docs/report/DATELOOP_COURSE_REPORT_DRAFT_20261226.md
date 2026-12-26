@@ -69,7 +69,7 @@ A 侧完成 V2、V3 的合法增量数据审查与版本交接，两轮分别新
 
 在匹配的 210 次优化器更新和 1,050 个名义训练图像实例预算下，50 图组在四项 VAL 检测指标上均高于 10 图组，其中 Recall、mAP50 和 mAP50-95 的差距较明显。A 已对固定 R05 证据进行独立复核：81 项归档文件哈希、训练成员摘要、配置与权重摘要、实际优化器更新计数及 canonical VAL 指标均核对通过。完整结果与协议见 R05 固定证据记录及 [PR #39](https://github.com/DakerDack/dateloop/pull/39)。
 
-该结果仍须严格限定为**单种子、YOLO 检测器、冻结 VAL 的冷启动 pilot**。它不是多种子统计结论，不包含 OCR 或 E2E 指标，也不是正式 locked_test 结果；匹配优化器更新和名义图像实例不等于严格匹配 FLOPs。R04 固定 epoch 对照存在不同数据规模对应不同更新次数的问题，只保留为历史背景，不与 R05 混作同预算对照。该实验支持“本次预算与数据条件下，50 图组的 VAL 检测指标高于 10 图组”，不能单独证明所有任务中增加样本均产生相同幅度收益。
+该结果仍须严格限定为**单种子、YOLO 检测器、冻结 VAL 的冷启动 pilot**。它不是多种子统计结论，不包含 OCR 或 E2E 指标，也不是正式 locked_test 结果；匹配优化器更新和名义图像实例不等于严格匹配 FLOPs。A 的独立复核确认原训练工作区当前权重 SHA 与 R04 preflight 及 R05 固定来源一致，但实际训练的每次权重加载前没有单独记录即时 SHA 事件，因此不追溯性声称对每次加载都做了独立哈希证明。R04 固定 epoch 对照存在不同数据规模对应不同更新次数的问题，只保留为历史背景，不与 R05 混作同预算对照。该实验支持“本次预算与数据条件下，50 图组的 VAL 检测指标高于 10 图组”，不能单独证明所有任务中增加样本均产生相同幅度收益。
 
 此前同预算 V1 Active 与 V1 Random 对照也属于探索性实验：在同一验证集上，Active 原文完全匹配 169/191，Random 为 159/191；但样本量有限，配对探索性检验未证明稳定统计显著性。因此，本项目强调“在本次评估下 Active 优于 Random”，不将其推广为主动学习在所有场景中显著优于随机选样。
 
@@ -123,7 +123,7 @@ DateLoop 已完成日期检测与识别的真实双模型训练和四代同口�
 
 [9] Ultralytics. YOLOv8 Documentation[EB/OL]. https://docs.ultralytics.com/models/yolov8.
 
-[10] PaddlePaddle. PaddleOCR Documentation: PP-OCRv5[EB/OL]. https://www.paddleocr.ai/v3.3.1/en/version3.x/pipeline_usage/OCR.html.
+[10] PaddlePaddle. PaddleOCR Documentation: PP-OCRv5[EB/OL]. https://www.paddleocr.ai/v3.3.1/en/version3.x/pipeline_usage/OCR.html.（项目实际运行版本为 PaddleOCR 3.2.0；此文档仅作为 PP-OCRv5 pipeline 的官方技术背景，具体运行参数以实验 metadata/config_snapshot 为准。）
 
 [11] HumanSignal. Label Studio Documentation: Getting Started and ML Integration[EB/OL]. https://labelstud.io/guide/get_started; https://labelstud.io/guide/ml.
 
