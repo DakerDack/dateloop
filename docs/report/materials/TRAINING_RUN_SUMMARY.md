@@ -97,3 +97,17 @@ V3 相比 V2 的 OCR CER 和字符错误数下降 50%；但该区域级 GT-crop 
 - [B V2/V3 OCR 独立 VAL](https://github.com/DakerDack/dateloop/issues/28#issuecomment-8033730232)
 - [PR #35 账本与复现入口](https://github.com/DakerDack/dateloop/pull/35)
 
+## 6. 冷启动 R05 匹配更新预算 YOLO pilot（2026-12-26）
+
+R05 的真实训练与运行时审计均 PASS，且已由 A 独立复核固定证据。实验只使用合法 train+VAL 视图，locked_test 读取 0。
+
+- 数据版本：`ds_01M7Z8YXMFND3K9ZVA0MRFZ4F8`；manifest SHA-256：`0c164ca989a7ea437145dc7833d64154545c4d8b89d375c38cf81c4472b52602`。
+- 初始 YOLO 权重 SHA-256：`f59b3d833e2ff32e194b5bb8e08d211dc7c5bdf144b90d2c8412c47ccfc83b36`；seed=42；imgsz=640；batch=5；accumulate=1。
+- 两组均在冻结 VAL（177 图/191 区域）评估；每组 210 次实际优化器更新、1,050 个名义训练图像实例。
+- 10 图：105 epochs × 2 batches/epoch；Precision 0.695188，Recall 0.439791，mAP50 0.521220，mAP50-95 0.281493。
+- 50 图：21 epochs × 10 batches/epoch；Precision 0.720405，Recall 0.539605，mAP50 0.634153，mAP50-95 0.404922。
+- 50 图相对 10 图：Precision +2.52 pp、Recall +9.98 pp、mAP50 +11.29 pp、mAP50-95 +12.34 pp。
+- 两组 optimizer_step_count、optimizer_step_call_count 和 batch_end_events 均为 210；未观察到 AMP 跳步。训练代码 commit：`6a136575e8375a35a801b75a01e1b9548f0b8b3d`。
+- 证据：[R05 固定结果](https://github.com/DakerDack/dateloop/blob/f7b9962eb77b57f5f24b7ac048653918a45bd733/docs/evidence/coldstart_r05_matched_steps_results_20261226.md)；[PR #39](https://github.com/DakerDack/dateloop/pull/39)。
+
+解释边界：单种子、YOLO 检测器、VAL-only pilot；不包含 OCR/E2E，不是正式 locked_test；匹配更新数与名义图像实例不等于严格等 FLOPs。R04 固定 epoch 实验更新预算不一致，只作为历史背景，不与 R05 混作同预算比较。
