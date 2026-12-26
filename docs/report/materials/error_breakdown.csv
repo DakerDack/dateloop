@@ -1,0 +1,6 @@
+version,arm,val_gt_regions,matched_gt,raw_exact,missed_gt_regions,matched_text_errors,predicted_regions,extra_predictions,strict_correct_images,val_images,notes
+V0,baseline,191,186,164,5,22,203,17,140,177,"Aggregated counts; not per-sample recovery attribution"
+V1,Active,191,188,169,3,19,205,17,143,177,"Aggregated counts; not per-sample recovery attribution"
+V1,Random,191,186,159,5,27,201,15,137,177,"Aggregated counts; proxy uncertainty/diversity arm"
+V2,incremental,191,188,167,3,21,,,"133",177,"Extra prediction aggregate not available"
+V3,incremental,191,187,166,4,21,,,"135",177,"Extra prediction aggregate not available"
